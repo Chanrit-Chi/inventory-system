@@ -176,7 +176,7 @@ class User extends Authenticatable
      */
     public function hasPermission(string $permission): bool
     {
-        $roleName = $this->role;
+        $roleName = strtoupper(trim((string) $this->role));
         if ($roleName === 'SUPER_ADMIN') {
             return true;
         }
@@ -193,7 +193,9 @@ class User extends Authenticatable
             return $role->hasPermission($permission);
         }
 
-        return false;
+        // Only fall back to canonical role defaults when no Role row exists in DB (e.g. unseeded unit/feature tests).
+        $fallbackGrants = Role::DEFAULT_PERMISSIONS[$roleName] ?? [];
+        return Role::matchPermissionSlugs($fallbackGrants, $permission);
     }
 
     /**
@@ -203,7 +205,7 @@ class User extends Authenticatable
      */
     public function getPermissionsArray(): array
     {
-        $roleName = $this->role;
+        $roleName = strtoupper(trim((string) $this->role));
         if ($roleName === 'SUPER_ADMIN') {
             return ['*'];
         }
@@ -220,7 +222,7 @@ class User extends Authenticatable
             return $role->getPermissionsArray();
         }
 
-        return [];
+        return Role::DEFAULT_PERMISSIONS[$roleName] ?? [];
     }
 
     public function orders(): HasMany

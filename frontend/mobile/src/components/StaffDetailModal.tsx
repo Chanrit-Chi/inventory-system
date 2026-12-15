@@ -61,9 +61,14 @@ export const StaffDetailModal: React.FC<StaffDetailModalProps> = ({
   const { can } = usePermissions()
   const isSelf = !!(currentUser && user && currentUser.id === user.id)
   const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN'
-  const isAdmin = currentUser?.role === 'ADMIN'
-  const canManageStaff = isSuperAdmin || isAdmin || can('users:manage')
-  const canManagePayroll = (isSuperAdmin || isAdmin || can('payroll:manage')) && (!isSelf || isSuperAdmin)
+  const canManageAll = isSuperAdmin || can('users:manage') || can('users:*')
+  const canManageSellers = can('users:manage-sellers')
+  const canManageStaff =
+    isSuperAdmin ||
+    (canManageAll && user?.role !== 'SUPER_ADMIN') ||
+    (canManageSellers && user?.role === 'SELLER')
+  const canViewSalaries = isSelf || isSuperAdmin || can('users:manage') || can('payroll:manage')
+  const canManagePayroll = (isSuperAdmin || can('payroll:manage')) && (!isSelf || isSuperAdmin)
 
   const [activeTab, setActiveTab] = useState<TabKey>('profile')
   const [localUser, setLocalUser] = useState<UserAccount | null>(user)
@@ -198,12 +203,12 @@ export const StaffDetailModal: React.FC<StaffDetailModalProps> = ({
       loadPerformance()
     } else if (activeTab === 'incentives') {
       loadIncentives()
-    } else if (activeTab === 'salary') {
+    } else if (activeTab === 'salary' && canViewSalaries) {
       loadSalaryHistory()
-    } else if (activeTab === 'reserves') {
+    } else if (activeTab === 'reserves' && canViewSalaries) {
       loadReserves()
     }
-  }, [visible, user, activeTab, loadPerformance, loadIncentives, loadSalaryHistory, loadReserves])
+  }, [visible, user, activeTab, canViewSalaries, loadPerformance, loadIncentives, loadSalaryHistory, loadReserves])
 
   const toggleDateExpanded = (date: string) => {
     setExpandedDates((prev) => {
@@ -311,9 +316,13 @@ export const StaffDetailModal: React.FC<StaffDetailModalProps> = ({
                   { key: 'profile', label: 'Profile', icon: 'person-outline' },
                   { key: 'performance', label: 'Performance', icon: 'trending-up-outline' },
                   { key: 'incentives', label: 'Incentives', icon: 'gift-outline' },
-                  { key: 'salary', label: 'Salary History', icon: 'cash-outline' },
-                  { key: 'reserves', label: '13th Mo. Reserves', icon: 'trophy-outline' },
-                ] as const
+                  ...(canViewSalaries
+                    ? [
+                        { key: 'salary', label: 'Salary History', icon: 'cash-outline' },
+                        { key: 'reserves', label: '13th Mo. Reserves', icon: 'trophy-outline' },
+                      ]
+                    : []),
+                ] as { key: TabKey; label: string; icon: keyof typeof Ionicons.glyphMap }[]
               ).map((tab) => {
                 const isActive = activeTab === tab.key
                 return (
@@ -436,12 +445,14 @@ export const StaffDetailModal: React.FC<StaffDetailModalProps> = ({
                     </View>
                   </View>
                   <View style={[styles.twoColGrid, { marginTop: 8 }]}>
-                    <View style={styles.kpiBox}>
-                      <Text style={styles.kpiLabel}>TOTAL NET SALARY PAID</Text>
-                      <Text style={[styles.kpiValue, { color: tokens.colors.statusSuccess }]}>
-                        {formatCurrency(activeUser.stats?.total_net_paid ?? 0)}
-                      </Text>
-                    </View>
+                    {Boolean(canViewSalaries) && (
+                      <View style={styles.kpiBox}>
+                        <Text style={styles.kpiLabel}>TOTAL NET SALARY PAID</Text>
+                        <Text style={[styles.kpiValue, { color: tokens.colors.statusSuccess }]}>
+                          {formatCurrency(activeUser.stats?.total_net_paid ?? 0)}
+                        </Text>
+                      </View>
+                    )}
                     <View style={styles.kpiBox}>
                       <Text style={styles.kpiLabel}>ACCOUNT CREATED</Text>
                       <Text style={styles.kpiValue}>

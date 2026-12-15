@@ -11,6 +11,27 @@ use Illuminate\Support\Facades\DB;
 
 class VariantController extends BaseApiController
 {
+    private function canViewCosts(?\App\Models\User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+        return strtoupper(trim((string) $user->role)) === 'SUPER_ADMIN'
+            || $user->hasPermission('reports:view')
+            || $user->hasPermission('products:create')
+            || $user->hasPermission('products:update')
+            || $user->hasPermission('inventory:restock');
+    }
+
+    private function redactVariantCosts(ProductVariant $variant): void
+    {
+        $variant->cost_price = null;
+        $variant->cost_price_override = null;
+        if ($variant->relationLoaded('product') && $variant->product) {
+            $variant->product->purchase_price = null;
+        }
+    }
+
     /**
      * GET /api/v1/variants
      * Paginated product variant listing with optional filters.
@@ -55,17 +76,25 @@ class VariantController extends BaseApiController
         $perPage = min((int) $request->input('per_page', 25), 200);
         $variants = $query->latest()->paginate($perPage > 0 ? $perPage : 25);
 
+        if (!$this->canViewCosts($request->user())) {
+            $variants->getCollection()->each(fn (ProductVariant $v) => $this->redactVariantCosts($v));
+        }
+
         return $this->paginatedResponse($variants);
     }
 
     /**
      * GET /api/v1/variants/{id}
      */
-    public function show(string $id): JsonResponse
+    public function show(Request $request, string $id): JsonResponse
     {
         $variant = ProductVariant::with(['product.category', 'attributeValues.attribute'])
             ->whereNull('deleted_at')
             ->findOrFail($id);
+
+        if (!$this->canViewCosts($request->user())) {
+            $this->redactVariantCosts($variant);
+        }
 
         return $this->successResponse($variant);
     }

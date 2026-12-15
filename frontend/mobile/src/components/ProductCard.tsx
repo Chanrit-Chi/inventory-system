@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState, useEffect } from 'react'
 import {
   View,
   Text,
@@ -32,6 +32,12 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
   onSetQuantity,
   onPress,
 }) => {
+  const [imageFailed, setImageFailed] = useState(false)
+
+  useEffect(() => {
+    setImageFailed(false)
+  }, [product.image_url])
+
   const price =
     typeof product.selling_price === 'number'
       ? product.selling_price
@@ -52,6 +58,9 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
       product.variants?.[0]?.attribute_values &&
         product.variants[0].attribute_values.length > 0
     )
+
+  const hasCustomOptions =
+    Array.isArray(product.custom_options) && product.custom_options.length > 0
 
   const categoryName = product.category?.name || 'General'
 
@@ -77,21 +86,26 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
   return (
     <TouchableOpacity
       testID={`product-card-${product.id}`}
-      style={[styles.card, isInCart && styles.cardActive]}
+      style={[
+        styles.card,
+        isInCart && styles.cardActive,
+        isOutOfStock && !isInCart && styles.cardOutOfStock,
+      ]}
       onPress={handleCardPress}
       activeOpacity={0.88}
       accessibilityRole="button"
-      accessibilityLabel={`${product.name}, price: $${price.toFixed(2)}, stock: ${totalStock}`}
+      accessibilityLabel={`${product.name}, price: $${price.toFixed(2)}, stock: ${totalStock}${isInCart ? `, ${cartQuantity} in cart` : ''}`}
     >
       {/* === THUMBNAIL === */}
       <View style={styles.thumbnailContainer}>
-        {product.image_url ? (
+        {product.image_url && !imageFailed ? (
           <Image
             source={{ uri: product.image_url }}
             style={styles.thumbnailImage}
             contentFit="cover"
             recyclingKey={product.id}
             transition={150}
+            onError={() => setImageFailed(true)}
           />
         ) : (
           <View style={styles.thumbnailPlaceholder}>
@@ -103,10 +117,12 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
           </View>
         )}
 
-        {/* In-Cart Badge — top-right overlay */}
+        {/* In-Cart Quantity Badge — top-right overlay */}
         {Boolean(isInCart) && (
           <View style={styles.inCartBadge}>
-            <Ionicons name="checkmark" size={10} color={tokens.colors.onPrimary} />
+            <Text style={styles.inCartBadgeText}>
+              {cartQuantity > 99 ? '99+' : cartQuantity}
+            </Text>
           </View>
         )}
 
@@ -193,7 +209,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
           ) : !isInCart ? (
             <TouchableOpacity
               testID={`btn-add-product-${product.id}`}
-              style={[styles.addBtn, isOutOfStock && !isVariable && styles.addBtnDisabled]}
+              style={[styles.addBtn, isOutOfStock && styles.addBtnDisabled]}
               onPress={() => {
                 if (onPress) {
                   onPress(product)
@@ -201,7 +217,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
                   onAddToCart?.(product)
                 }
               }}
-              disabled={isOutOfStock && !isVariable}
+              disabled={isOutOfStock}
               activeOpacity={0.8}
               accessibilityRole="button"
               accessibilityLabel={`Add ${product.name} to cart`}
@@ -209,8 +225,20 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
               <Ionicons
                 name={isVariable ? 'options-outline' : 'add'}
                 size={18}
-                color={isOutOfStock && !isVariable ? tokens.colors.textDisabled : tokens.colors.primaryContainer}
+                color={isOutOfStock ? tokens.colors.textDisabled : tokens.colors.primaryContainer}
               />
+            </TouchableOpacity>
+          ) : (isVariable || hasCustomOptions || !onIncrease || !onDecrease) ? (
+            <TouchableOpacity
+              testID={`btn-in-cart-var-${product.id}`}
+              style={styles.inCartVarPill}
+              onPress={handleCardPress}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={`${cartQuantity} in cart for ${product.name}`}
+            >
+              <Text style={styles.inCartVarText}>{cartQuantity} in cart</Text>
+              <Ionicons name="add" size={13} color={tokens.colors.onPrimary} />
             </TouchableOpacity>
           ) : (
             <View style={styles.stepperPill}>
@@ -283,7 +311,10 @@ const styles = StyleSheet.create({
   },
   cardActive: {
     borderWidth: 1.5,
-    borderColor: tokens.colors.primaryFixedDim,
+    borderColor: tokens.colors.primaryContainer,
+  },
+  cardOutOfStock: {
+    opacity: 0.62,
   },
 
   // ── Thumbnail ──────────────────────────────────────────
@@ -310,13 +341,19 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 7,
     right: 7,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
+    paddingHorizontal: 5,
     backgroundColor: tokens.colors.primaryContainer,
     justifyContent: 'center',
     alignItems: 'center',
     ...tokens.shadows.card,
+  },
+  inCartBadgeText: {
+    color: tokens.colors.onPrimary,
+    fontSize: 11,
+    fontWeight: '800',
   },
   typeBadgeOverlay: {
     position: 'absolute',
@@ -391,7 +428,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   stockDotOk: { backgroundColor: tokens.colors.badgeSuccessBg },
-  stockDotLow: { backgroundColor: tokens.colors.errorContainer },
+  stockDotLow: { backgroundColor: '#FEF3C7' },
   stockDotOos: { backgroundColor: tokens.colors.errorContainer },
   stockDotInactive: { backgroundColor: '#F1F5F9' },
   dot: {
@@ -400,7 +437,7 @@ const styles = StyleSheet.create({
     borderRadius: 2.5,
   },
   dotOk: { backgroundColor: tokens.colors.statusSuccess },
-  dotLow: { backgroundColor: tokens.colors.statusError },
+  dotLow: { backgroundColor: '#D97706' },
   dotOos: { backgroundColor: tokens.colors.statusError },
   dotInactive: { backgroundColor: '#94A3B8' },
   stockLabel: {
@@ -408,7 +445,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   stockLabelOk: { color: tokens.colors.statusSuccess },
-  stockLabelLow: { color: tokens.colors.statusError },
+  stockLabelLow: { color: '#B45309' },
   stockLabelOos: { color: tokens.colors.statusError },
   stockLabelInactive: { color: '#64748B' },
 
@@ -480,5 +517,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderColor: tokens.colors.primaryFixedDim,
+  },
+  inCartVarPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    height: 30,
+    paddingHorizontal: 9,
+    borderRadius: tokens.borderRadius.pill,
+    backgroundColor: tokens.colors.primaryContainer,
+    ...tokens.shadows.card,
+  },
+  inCartVarText: {
+    color: tokens.colors.onPrimary,
+    fontSize: 10.5,
+    fontWeight: '800',
   },
 })

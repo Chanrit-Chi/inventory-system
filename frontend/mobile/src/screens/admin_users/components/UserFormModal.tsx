@@ -28,6 +28,8 @@ export interface UserFormModalProps {
   formIsActive: boolean
   formDailyRate: string
   formThirteenthMonthAccrual: string
+  allowedRoles?: UserRole[]
+  canEditSalary?: boolean
   onClose: () => void
   onSubmit: () => void
 }
@@ -41,6 +43,8 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
   formIsActive,
   formDailyRate,
   formThirteenthMonthAccrual,
+  allowedRoles = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'SELLER'],
+  canEditSalary = true,
   onClose,
   onSubmit,
 }) => {
@@ -255,7 +259,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
 
             <Text style={styles.formLabel}>Assigned Access Role *</Text>
             <View style={styles.rolePickerRow}>
-              {(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'SELLER'] as const).map((r) => (
+              {allowedRoles.map((r) => (
                 <TouchableOpacity
                   key={r}
                   style={[styles.rolePickBtn, formRole === r && styles.rolePickBtnActive]}
@@ -275,47 +279,51 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
               placeholder="e.g. Shift lead, responsible for morning cash drawer"
             />
 
-            {/* SECTION 3: COMPENSATION & BASE SALARY */}
-            <View style={[styles.formSectionHeader, { marginTop: 14 }]}>
-              <Ionicons name="cash-outline" size={16} color={tokens.colors.statusSuccess} />
-              <Text style={[styles.formSectionTitle, { color: tokens.colors.statusSuccess }]}>3. COMPENSATION & SALARY SETUP</Text>
-            </View>
-
-            <ControlledInput
-              name="base_salary"
-              control={control}
-              label="Monthly Base Salary ($)"
-              placeholder="e.g. 350.00"
-              inputProps={{ keyboardType: 'decimal-pad' }}
-            />
-
-            <ControlledInput
-              name="salary_reason"
-              control={control}
-              label="Salary Package / Adjustment Note"
-              placeholder="e.g. Starting Base Package / Annual Review"
-            />
-
-            {/* Live Compensation Accrual Preview Card */}
-            <View style={styles.formAccrualPreview}>
-              <View style={styles.formAccrualHeader}>
-                <Ionicons name="calculator-outline" size={14} color={tokens.colors.primaryContainer} />
-                <Text style={styles.formAccrualTitle}>Live Compensation Accruals</Text>
-              </View>
-              <View style={styles.formAccrualRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.formAccrualLabel}>CALCULATED DAILY (26d)</Text>
-                  <Text style={styles.formAccrualValue}>${formDailyRate} / day</Text>
+            {Boolean(canEditSalary) && (
+              <>
+                {/* SECTION 3: COMPENSATION & BASE SALARY */}
+                <View style={[styles.formSectionHeader, { marginTop: 14 }]}>
+                  <Ionicons name="cash-outline" size={16} color={tokens.colors.statusSuccess} />
+                  <Text style={[styles.formSectionTitle, { color: tokens.colors.statusSuccess }]}>3. COMPENSATION & SALARY SETUP</Text>
                 </View>
-                <View style={styles.formAccrualDivider} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.formAccrualLabel}>13TH MO. MONTHLY ACCRUAL</Text>
-                  <Text style={[styles.formAccrualValue, { color: tokens.colors.statusSuccess }]}>
-                    +${formThirteenthMonthAccrual} / mo
-                  </Text>
+
+                <ControlledInput
+                  name="base_salary"
+                  control={control}
+                  label="Monthly Base Salary ($)"
+                  placeholder="e.g. 350.00"
+                  inputProps={{ keyboardType: 'decimal-pad' }}
+                />
+
+                <ControlledInput
+                  name="salary_reason"
+                  control={control}
+                  label="Salary Package / Adjustment Note"
+                  placeholder="e.g. Starting Base Package / Annual Review"
+                />
+
+                {/* Live Compensation Accrual Preview Card */}
+                <View style={styles.formAccrualPreview}>
+                  <View style={styles.formAccrualHeader}>
+                    <Ionicons name="calculator-outline" size={14} color={tokens.colors.primaryContainer} />
+                    <Text style={styles.formAccrualTitle}>Live Compensation Accruals</Text>
+                  </View>
+                  <View style={styles.formAccrualRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.formAccrualLabel}>CALCULATED DAILY (26d)</Text>
+                      <Text style={styles.formAccrualValue}>${formDailyRate} / day</Text>
+                    </View>
+                    <View style={styles.formAccrualDivider} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.formAccrualLabel}>13TH MO. MONTHLY ACCRUAL</Text>
+                      <Text style={[styles.formAccrualValue, { color: tokens.colors.statusSuccess }]}>
+                        +${formThirteenthMonthAccrual} / mo
+                      </Text>
+                    </View>
+                  </View>
                 </View>
-              </View>
-            </View>
+              </>
+            )}
 
             <TouchableOpacity style={styles.submitBtn} onPress={onSubmit}>
               <Text style={styles.submitBtnText}>{editingUser ? 'Save All Changes' : 'Create Staff Member'}</Text>

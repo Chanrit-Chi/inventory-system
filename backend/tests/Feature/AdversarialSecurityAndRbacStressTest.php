@@ -522,14 +522,16 @@ class AdversarialSecurityAndRbacStressTest extends TestCase
     {
         $endpoints = [
             // Admin only routes
-            ['GET', '/api/v1/users', 'ADMIN_ONLY', null],
             ['POST', '/api/v1/users', 'ADMIN_ONLY', [
                 'name'     => 'Matrix Staff',
                 'email'    => 'matrix.staff@pos.test',
                 'password' => 'MatrixPass123!',
-                'role'     => 'SELLER',
+                'role'     => 'ADMIN',
             ]],
             ['GET', '/api/v1/audit-logs', 'ADMIN_ONLY', null],
+
+            // Manager+ routes
+            ['GET', '/api/v1/users', 'MANAGER_PLUS', null],
 
             // Operations routes (Manager & Admin)
             ['POST', '/api/v1/products', 'MANAGER_PLUS', [
@@ -554,9 +556,9 @@ class AdversarialSecurityAndRbacStressTest extends TestCase
                 'reason'       => 'DAMAGED_GOODS_WRITE_OFF',
             ]],
             ['GET', '/api/v1/expenses', 'MANAGER_PLUS', null],
-            ['GET', '/api/v1/attributes', 'MANAGER_PLUS', null],
 
             // POS Core routes (All roles: Cashier, Manager, Admin, SuperAdmin)
+            ['GET', '/api/v1/attributes', 'ALL_ROLES', null],
             ['GET', '/api/v1/products', 'ALL_ROLES', null],
             ['GET', '/api/v1/orders', 'ALL_ROLES', null],
             ['GET', '/api/v1/customers', 'ALL_ROLES', null],
@@ -607,15 +609,19 @@ class AdversarialSecurityAndRbacStressTest extends TestCase
     {
         $fakeUuid = '00000000-0000-0000-0000-000000000000';
 
-        // 1. Manager probing non-existent user ID -> Must get 403 Forbidden, NOT 404
+        // 1. Manager probing non-existent user ID -> Gets 404 (Manager has users:view)
         $managerProbe = $this->actingAs($this->manager, 'sanctum')->getJson("/api/v1/users/{$fakeUuid}");
-        $managerProbe->assertStatus(403);
+        $managerProbe->assertStatus(404);
 
         // 2. Cashier probing non-existent user ID -> Must get 403 Forbidden, NOT 404
         $cashierProbe = $this->actingAs($this->cashier, 'sanctum')->getJson("/api/v1/users/{$fakeUuid}");
         $cashierProbe->assertStatus(403);
 
-        // 3. Admin probing non-existent user ID -> Gets 404 Resource not found
+        // 3. Cashier probing non-existent role ID -> Must get 403 Forbidden, NOT 404
+        $cashierRoleProbe = $this->actingAs($this->cashier, 'sanctum')->getJson("/api/v1/roles/{$fakeUuid}");
+        $cashierRoleProbe->assertStatus(403);
+
+        // 4. Admin probing non-existent user ID -> Gets 404 Resource not found
         $adminProbe = $this->actingAs($this->admin, 'sanctum')->getJson("/api/v1/users/{$fakeUuid}");
         $adminProbe->assertStatus(404);
     }

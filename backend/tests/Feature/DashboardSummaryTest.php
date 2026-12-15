@@ -83,7 +83,7 @@ class DashboardSummaryTest extends TestCase
 
     public function test_empty_database_returns_zero_metrics(): void
     {
-        Sanctum::actingAs($this->cashierUser);
+        Sanctum::actingAs($this->adminUser);
 
         $response = $this->getJson('/api/v1/dashboard/summary');
 
@@ -105,7 +105,7 @@ class DashboardSummaryTest extends TestCase
 
     public function test_dashboard_summary_calculates_all_metrics_correctly(): void
     {
-        Sanctum::actingAs($this->cashierUser);
+        Sanctum::actingAs($this->adminUser);
 
         // Create variants with various stock levels
         $v1 = ProductVariant::create([
@@ -272,7 +272,7 @@ class DashboardSummaryTest extends TestCase
 
     public function test_revenue_trend_when_yesterday_is_zero_and_today_positive(): void
     {
-        Sanctum::actingAs($this->cashierUser);
+        Sanctum::actingAs($this->adminUser);
 
         $order = Order::create([
             'order_number' => 'ORD-TODAY-GROWTH',
@@ -299,7 +299,7 @@ class DashboardSummaryTest extends TestCase
 
     public function test_revenue_trend_negative_growth(): void
     {
-        Sanctum::actingAs($this->cashierUser);
+        Sanctum::actingAs($this->adminUser);
 
         // Yesterday: 200
         $orderY = Order::create([
@@ -345,7 +345,7 @@ class DashboardSummaryTest extends TestCase
         Sanctum::actingAs($this->cashierUser);
 
         $responseCashier = $this->getJson('/api/v1/dashboard/summary');
-        $responseCashier->assertStatus(200)->assertJson(['success' => true]);
+        $responseCashier->assertStatus(403)->assertJson(['success' => false]);
 
         // Manager and Super Admin access verification
         $managerUser = User::create([
@@ -371,7 +371,7 @@ class DashboardSummaryTest extends TestCase
 
     public function test_end_of_day_and_start_of_day_timestamp_boundaries(): void
     {
-        Sanctum::actingAs($this->cashierUser);
+        Sanctum::actingAs($this->adminUser);
 
         // 1. Order at start of today (00:00:00)
         $orderStartToday = Order::create([
@@ -454,7 +454,7 @@ class DashboardSummaryTest extends TestCase
 
     public function test_low_stock_skus_boundary_values_and_negative_quantities(): void
     {
-        Sanctum::actingAs($this->cashierUser);
+        Sanctum::actingAs($this->adminUser);
 
         // Negative stock: <= 5
         ProductVariant::create([
@@ -509,7 +509,7 @@ class DashboardSummaryTest extends TestCase
 
     public function test_payment_methods_case_whitespace_and_soft_delete_isolation(): void
     {
-        Sanctum::actingAs($this->cashierUser);
+        Sanctum::actingAs($this->adminUser);
 
         // Order 1: Cash with trailing spaces
         $order1 = Order::create([

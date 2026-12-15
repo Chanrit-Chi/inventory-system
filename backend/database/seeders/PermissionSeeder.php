@@ -146,6 +146,24 @@ class PermissionSeeder extends Seeder
                 'module'      => 'sales',
                 'description' => 'View order transactions and payment receipts',
             ],
+            [
+                'name'        => 'Cancel Orders',
+                'slug'        => 'orders:cancel',
+                'module'      => 'sales',
+                'description' => 'Cancel orders and trigger stock and customer spend reversals',
+            ],
+            [
+                'name'        => 'View Team Shift Settlements',
+                'slug'        => 'settlements:view',
+                'module'      => 'sales',
+                'description' => 'View daily team shift settlement summaries across staff',
+            ],
+            [
+                'name'        => 'Manage Shift Settlements',
+                'slug'        => 'settlements:manage',
+                'module'      => 'sales',
+                'description' => 'Confirm and manage daily shift settlements on behalf of staff',
+            ],
 
             // Invoices & Billing
             [
@@ -172,6 +190,12 @@ class PermissionSeeder extends Seeder
                 'module'      => 'invoices',
                 'description' => 'Collect customer installments and record invoice payment transactions',
             ],
+            [
+                'name'        => 'Delete Invoices',
+                'slug'        => 'invoices:delete',
+                'module'      => 'invoices',
+                'description' => 'Delete billing invoices',
+            ],
 
             // Quotations
             [
@@ -185,6 +209,12 @@ class PermissionSeeder extends Seeder
                 'slug'        => 'quotations:create',
                 'module'      => 'quotations',
                 'description' => 'Draft and issue price quotations to customers',
+            ],
+            [
+                'name'        => 'Delete Quotations',
+                'slug'        => 'quotations:delete',
+                'module'      => 'quotations',
+                'description' => 'Delete sales quotations',
             ],
 
             // Customers
@@ -339,6 +369,12 @@ class PermissionSeeder extends Seeder
                 'slug'        => 'users:manage',
                 'module'      => 'users',
                 'description' => 'Create, edit, view, and delete staff accounts and grant salary raises',
+            ],
+            [
+                'name'        => 'Manage Seller Accounts',
+                'slug'        => 'users:manage-sellers',
+                'module'      => 'users',
+                'description' => 'Create, edit, activate/deactivate, and delete Seller accounts without salary access',
             ],
             [
                 'name'        => 'Manage Roles',

@@ -170,6 +170,71 @@ export default function PosScreen({
     onCheckoutStateChange,
   })
 
+  const cartQuantityMap = React.useMemo(() => {
+    const qtyByVariant: Record<string, number> = {}
+    for (const item of cart) {
+      qtyByVariant[item.variantId] = (qtyByVariant[item.variantId] || 0) + item.quantity
+    }
+    const map: Record<string, number> = {}
+    for (const product of filteredProducts) {
+      let sum = 0
+      if (product.variants && product.variants.length > 0) {
+        for (const v of product.variants) {
+          sum += qtyByVariant[v.id] || 0
+        }
+      } else {
+        sum = qtyByVariant[product.id] || 0
+      }
+      if (sum > 0) {
+        map[product.id] = sum
+      }
+    }
+    return map
+  }, [cart, filteredProducts])
+
+  const getSingleEditableVariantId = React.useCallback((product: import('../types').Product): string | null => {
+    const isVariable =
+      Boolean(product.variants && product.variants.length > 1) ||
+      Boolean(product.variants?.[0]?.attribute_values && product.variants[0].attribute_values.length > 0) ||
+      Boolean(Array.isArray(product.custom_options) && product.custom_options.length > 0)
+    if (isVariable) return null
+    return product.variants?.[0]?.id ?? product.id
+  }, [])
+
+  const handleIncreaseSingleProduct = React.useCallback(
+    (product: import('../types').Product) => {
+      const variantId = getSingleEditableVariantId(product)
+      if (variantId) {
+        updateQuantity(variantId, 1)
+      } else {
+        handleSelectProduct(product)
+      }
+    },
+    [getSingleEditableVariantId, updateQuantity, handleSelectProduct]
+  )
+
+  const handleDecreaseSingleProduct = React.useCallback(
+    (product: import('../types').Product) => {
+      const variantId = getSingleEditableVariantId(product)
+      if (variantId) {
+        updateQuantity(variantId, -1)
+      } else {
+        handleSelectProduct(product)
+      }
+    },
+    [getSingleEditableVariantId, updateQuantity, handleSelectProduct]
+  )
+
+  const handleSetSingleProductQuantity = React.useCallback(
+    (product: import('../types').Product, quantity: number) => {
+      const variantId = getSingleEditableVariantId(product)
+      if (variantId) {
+        setItemQuantity(variantId, quantity)
+      }
+    },
+    [getSingleEditableVariantId, setItemQuantity]
+  )
+
   return (
     <View style={styles.container}>
       {!checkoutSheetOpen && (
@@ -199,6 +264,10 @@ export default function PosScreen({
             onScroll={onScroll}
             onRetry={onRefresh}
             onSelectProduct={handleSelectProduct}
+            cartQuantityMap={cartQuantityMap}
+            onIncreaseProduct={handleIncreaseSingleProduct}
+            onDecreaseProduct={handleDecreaseSingleProduct}
+            onSetProductQuantity={handleSetSingleProductQuantity}
             onLoadMore={loadMoreProducts}
             loadingMore={loadingMoreProducts}
             hasMore={hasMoreProducts}

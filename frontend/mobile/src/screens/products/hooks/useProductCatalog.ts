@@ -201,6 +201,19 @@ export function useProductCatalog() {
       : 0
   }, [])
 
+  const lowStockCount = useMemo(
+    () =>
+      products.filter(
+        (p) => p.is_active !== false && getProductTotalStock(p) <= (p.default_reorder_level ?? 10)
+      ).length,
+    [products, getProductTotalStock]
+  )
+
+  const outOfStockCount = useMemo(
+    () => products.filter((p) => p.is_active !== false && getProductTotalStock(p) <= 0).length,
+    [products, getProductTotalStock]
+  )
+
   const filteredProducts = useMemo(() => {
     const q = debouncedSearch.toLowerCase().trim()
     const result = products.filter((p) => {
@@ -286,7 +299,7 @@ export function useProductCatalog() {
     loading, loadingMore, hasMore: Boolean(hasMore),
     refreshing,
     catalogError,
-    filteredProducts, filterCategoryOptions, missingBarcodeCount,
+    filteredProducts, filterCategoryOptions, missingBarcodeCount, lowStockCount, outOfStockCount,
     loadProducts, loadMoreProducts, loadTaxonomyData, onRefresh,
     pendingOfflinePhotosRef, syncPendingOfflinePhotos,
     headerTranslateY, headerOpacity, onScroll, onLayoutHeader, headerHeight,

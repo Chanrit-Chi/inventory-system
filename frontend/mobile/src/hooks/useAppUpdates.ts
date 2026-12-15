@@ -2,6 +2,10 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import * as Updates from 'expo-updates'
 import { useToast } from '../context/ToastContext'
 
+const API_BASE = process.env.EXPO_PUBLIC_API_BASE_URL || ''
+const IS_LOCAL_API =
+  /^https?:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(API_BASE)
+
 export interface UpdateState {
   isEnabled: boolean
   isChecking: boolean
@@ -17,7 +21,7 @@ export interface UpdateState {
 export function useAppUpdates() {
   const { showToast } = useToast()
   const [state, setState] = useState<UpdateState>({
-    isEnabled: Updates.isEnabled,
+    isEnabled: Updates.isEnabled && !IS_LOCAL_API,
     isChecking: false,
     updateAvailable: false,
     isDownloaded: false,
@@ -32,13 +36,18 @@ export function useAppUpdates() {
 
   const checkForUpdate = useCallback(
     async (manual = false) => {
-      // EAS Updates does not run in Expo Go or __DEV__ development mode
-      if (!Updates.isEnabled || __DEV__) {
+      // EAS Updates does not run in Expo Go, __DEV__, or when targeting a local/LAN backend
+      if (!Updates.isEnabled || __DEV__ || IS_LOCAL_API) {
         if (manual) {
-          showToast('OTA updates are inactive in local development mode.', {
-            type: 'info',
-            duration: 4000,
-          })
+          showToast(
+            IS_LOCAL_API
+              ? 'OTA updates are disabled while connected to a local backend.'
+              : 'OTA updates are inactive in local development mode.',
+            {
+              type: 'info',
+              duration: 4000,
+            }
+          )
         }
         return
       }
@@ -121,7 +130,7 @@ export function useAppUpdates() {
   )
 
   const reloadApp = useCallback(async () => {
-    if (!Updates.isEnabled || __DEV__) return
+    if (!Updates.isEnabled || __DEV__ || IS_LOCAL_API) return
     try {
       await Updates.reloadAsync()
     } catch {

@@ -19,6 +19,29 @@ class ProductController extends BaseApiController
         private readonly VariantGeneratorService $variantGenerator
     ) {}
 
+    private function canViewCosts(?\App\Models\User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+        return strtoupper(trim((string) $user->role)) === 'SUPER_ADMIN'
+            || $user->hasPermission('reports:view')
+            || $user->hasPermission('products:create')
+            || $user->hasPermission('products:update')
+            || $user->hasPermission('inventory:restock');
+    }
+
+    private function redactProductCosts(Product $product): void
+    {
+        $product->purchase_price = null;
+        if ($product->relationLoaded('variants')) {
+            foreach ($product->variants as $variant) {
+                $variant->cost_price = null;
+                $variant->cost_price_override = null;
+            }
+        }
+    }
+
     /**
      * GET /api/v1/products
      * Paginated product listing with optional filters.
@@ -83,6 +106,10 @@ class ProductController extends BaseApiController
         $perPage = min((int) $request->input('per_page', 15), 2000);
         $products = $query->paginate($perPage > 0 ? $perPage : 15);
 
+        if (!$this->canViewCosts($request->user())) {
+            $products->getCollection()->each(fn (Product $p) => $this->redactProductCosts($p));
+        }
+
         $stats = [
             'total_active'   => (int) Product::where('is_active', true)->count(),
             'total_variants' => (int) ProductVariant::count(),
@@ -138,9 +165,13 @@ class ProductController extends BaseApiController
     /**
      * GET /api/v1/products/{id}
      */
-    public function show(string $id): JsonResponse
+    public function show(Request $request, string $id): JsonResponse
     {
         $product = Product::forDetail()->findOrFail($id);
+
+        if (!$this->canViewCosts($request->user())) {
+            $this->redactProductCosts($product);
+        }
 
         return $this->successResponse($product);
     }

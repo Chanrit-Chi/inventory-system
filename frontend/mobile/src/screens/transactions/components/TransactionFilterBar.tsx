@@ -23,9 +23,9 @@ export interface TransactionFilterBarProps {
   setSearchQuery: (q: string) => void
   activeFiltersCount: number
   onOpenFilterModal: () => void
-  headerTranslateY: Animated.AnimatedInterpolation<string | number>
-  headerOpacity: Animated.AnimatedInterpolation<string | number>
-  onLayoutHeader: (e: LayoutChangeEvent) => void
+  headerTranslateY?: Animated.AnimatedInterpolation<string | number>
+  headerOpacity?: Animated.AnimatedInterpolation<string | number>
+  onLayoutHeader?: (e: LayoutChangeEvent) => void
   // Active Filter Removers
   sortBy?: TransactionSortOption
   onResetSort?: () => void
@@ -39,6 +39,9 @@ export interface TransactionFilterBarProps {
   paymentMethodFilter?: PaymentMethodFilter
   onResetPaymentMethod?: () => void
   onSelectDateRange?: (mode: DateRangeMode) => void
+  onSelectStatus?: (status: FilterStatus) => void
+  onResetAll?: () => void
+  counts?: { all: number; completed: number; pending: number; cancelled: number }
 }
 
 export const TransactionFilterBar: React.FC<TransactionFilterBarProps> = ({
@@ -46,9 +49,6 @@ export const TransactionFilterBar: React.FC<TransactionFilterBarProps> = ({
   setSearchQuery,
   activeFiltersCount,
   onOpenFilterModal,
-  headerTranslateY,
-  headerOpacity,
-  onLayoutHeader,
   sortBy = 'DEFAULT',
   onResetSort,
   dateRange = 'all',
@@ -61,6 +61,8 @@ export const TransactionFilterBar: React.FC<TransactionFilterBarProps> = ({
   paymentMethodFilter = 'ALL',
   onResetPaymentMethod,
   onSelectDateRange,
+  onSelectStatus,
+  counts,
 }) => {
   const getSortLabel = (key: TransactionSortOption) => {
     switch (key) {
@@ -74,19 +76,6 @@ export const TransactionFilterBar: React.FC<TransactionFilterBarProps> = ({
         return 'Order #: A → Z'
       default:
         return 'Newest'
-    }
-  }
-
-  const getStatusLabel = (key: FilterStatus) => {
-    switch (key) {
-      case 'COMPLETED':
-        return 'Paid'
-      case 'PENDING':
-        return 'Pending'
-      case 'CANCELLED':
-        return 'Cancelled'
-      default:
-        return 'All Statuses'
     }
   }
 
@@ -105,92 +94,63 @@ export const TransactionFilterBar: React.FC<TransactionFilterBarProps> = ({
     }
   }
 
+  const isAllQuickActive = dateRange === 'all' && statusFilter === 'ALL'
+  const isTodayActive = dateRange === 'today'
+  const isYesterdayActive = dateRange === 'yesterday'
+  const isPaidActive = statusFilter === 'COMPLETED'
+  const isPendingActive = statusFilter === 'PENDING'
+  const isCancelledActive = statusFilter === 'CANCELLED'
+
+  const hasCustomDateChip =
+    dateRange !== 'all' && dateRange !== 'today' && dateRange !== 'yesterday'
+  const hasExtraModalFilters =
+    sortBy !== 'DEFAULT' ||
+    channelFilter !== 'ALL' ||
+    paymentMethodFilter !== 'ALL' ||
+    hasCustomDateChip
+
   return (
-    <Animated.View
-      style={[
-        styles.collapsibleHeaderWrap,
-        {
-          transform: [{ translateY: headerTranslateY }],
-          opacity: headerOpacity,
-        },
-      ]}
-      onLayout={onLayoutHeader}
-    >
-      {/* Streamlined Search & Filter Row */}
+    <View style={styles.persistentHeaderWrap}>
+      {/* Row 1: Spacious Search + Filter Trigger */}
       <View style={styles.topToolbar}>
         <View style={styles.searchBox}>
           <Ionicons
             name="search"
-            size={16}
+            size={17}
             color={tokens.colors.secondary}
             style={{ marginRight: 6 }}
           />
           <TextInput
+            testID="input-orders-search"
             style={styles.searchInput}
-            placeholder="Search order #, customer, SKU..."
-            placeholderTextColor={tokens.colors.secondary}
+            placeholder="Search order #, customer, phone..."
+            placeholderTextColor={tokens.colors.textMuted}
             value={searchQuery}
             onChangeText={setSearchQuery}
+            returnKeyType="search"
           />
           {Boolean(searchQuery) && (
             <TouchableOpacity
               onPress={() => setSearchQuery('')}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
             >
-              <Ionicons name="close-circle" size={16} color={tokens.colors.secondary} />
+              <Ionicons name="close-circle" size={17} color={tokens.colors.secondary} />
             </TouchableOpacity>
           )}
         </View>
 
-        {/* Quick Date Filters */}
-        <TouchableOpacity
-          style={[
-            styles.quickFilterBtn,
-            dateRange === 'today' && styles.quickFilterBtnActive,
-          ]}
-          onPress={() => onSelectDateRange?.(dateRange === 'today' ? 'all' : 'today')}
-          activeOpacity={0.75}
-          accessibilityRole="button"
-          accessibilityLabel="Filter today's orders"
-        >
-          <Text
-            style={[
-              styles.quickFilterBtnText,
-              dateRange === 'today' && styles.quickFilterBtnTextActive,
-            ]}
-          >
-            Today
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[
-            styles.quickFilterBtn,
-            dateRange === 'yesterday' && styles.quickFilterBtnActive,
-          ]}
-          onPress={() => onSelectDateRange?.(dateRange === 'yesterday' ? 'all' : 'yesterday')}
-          activeOpacity={0.75}
-          accessibilityRole="button"
-          accessibilityLabel="Filter yesterday's orders"
-        >
-          <Text
-            style={[
-              styles.quickFilterBtnText,
-              dateRange === 'yesterday' && styles.quickFilterBtnTextActive,
-            ]}
-          >
-            Yesterday
-          </Text>
-        </TouchableOpacity>
-
         {/* Filter & Sort Trigger Button */}
         <TouchableOpacity
+          testID="btn-orders-filter"
           style={[
             styles.filterTriggerBtn,
             activeFiltersCount > 0 && styles.filterTriggerBtnActive,
           ]}
           onPress={onOpenFilterModal}
           activeOpacity={0.75}
+          accessibilityRole="button"
           accessibilityLabel="Open filter and sort menu"
         >
           <Ionicons
@@ -218,8 +178,112 @@ export const TransactionFilterBar: React.FC<TransactionFilterBarProps> = ({
         </TouchableOpacity>
       </View>
 
-      {/* Active Filter Chips Scroll (Visible when filters are active) */}
-      {activeFiltersCount > 0 && (
+      {/* Row 2: 1-Tap Date & Status Quick Chips */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.quickFilterStrip}
+        contentContainerStyle={styles.quickFilterStripContent}
+      >
+        <TouchableOpacity
+          style={[styles.quickChip, isAllQuickActive && styles.quickChipActive]}
+          onPress={() => {
+            onResetDate?.()
+            onResetStatus?.()
+          }}
+          activeOpacity={0.75}
+          hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+        >
+          <Text style={[styles.quickChipText, isAllQuickActive && styles.quickChipTextActive]}>
+            All
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.quickChip, isTodayActive && styles.quickChipActive]}
+          onPress={() => onSelectDateRange?.(isTodayActive ? 'all' : 'today')}
+          activeOpacity={0.75}
+          hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+          accessibilityRole="button"
+          accessibilityLabel="Filter today's orders"
+        >
+          <Text style={[styles.quickChipText, isTodayActive && styles.quickChipTextActive]}>
+            Today
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.quickChip, isYesterdayActive && styles.quickChipActive]}
+          onPress={() => onSelectDateRange?.(isYesterdayActive ? 'all' : 'yesterday')}
+          activeOpacity={0.75}
+          hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+          accessibilityRole="button"
+          accessibilityLabel="Filter yesterday's orders"
+        >
+          <Text style={[styles.quickChipText, isYesterdayActive && styles.quickChipTextActive]}>
+            Yesterday
+          </Text>
+        </TouchableOpacity>
+
+        <View style={styles.chipDivider} />
+
+        <TouchableOpacity
+          style={[styles.quickChip, isPaidActive && styles.quickChipGreenActive]}
+          onPress={() => onSelectStatus?.(isPaidActive ? 'ALL' : 'COMPLETED')}
+          activeOpacity={0.75}
+          hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+        >
+          <Text style={[styles.quickChipText, isPaidActive && styles.quickChipTextActive]}>
+            Paid
+          </Text>
+          {counts && counts.completed > 0 ? (
+            <View style={[styles.quickChipCount, isPaidActive && styles.quickChipCountActive]}>
+              <Text style={[styles.quickChipCountText, isPaidActive && styles.quickChipCountTextActive]}>
+                {counts.completed}
+              </Text>
+            </View>
+          ) : null}
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.quickChip, isPendingActive && styles.quickChipAmberActive]}
+          onPress={() => onSelectStatus?.(isPendingActive ? 'ALL' : 'PENDING')}
+          activeOpacity={0.75}
+          hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+        >
+          <Text style={[styles.quickChipText, isPendingActive && styles.quickChipTextActive]}>
+            Pending
+          </Text>
+          {counts && counts.pending > 0 ? (
+            <View style={[styles.quickChipCount, isPendingActive && styles.quickChipCountActive]}>
+              <Text style={[styles.quickChipCountText, isPendingActive && styles.quickChipCountTextActive]}>
+                {counts.pending}
+              </Text>
+            </View>
+          ) : null}
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.quickChip, isCancelledActive && styles.quickChipRedActive]}
+          onPress={() => onSelectStatus?.(isCancelledActive ? 'ALL' : 'CANCELLED')}
+          activeOpacity={0.75}
+          hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+        >
+          <Text style={[styles.quickChipText, isCancelledActive && styles.quickChipTextActive]}>
+            Cancelled
+          </Text>
+          {counts && counts.cancelled > 0 ? (
+            <View style={[styles.quickChipCount, isCancelledActive && styles.quickChipCountActive]}>
+              <Text style={[styles.quickChipCountText, isCancelledActive && styles.quickChipCountTextActive]}>
+                {counts.cancelled}
+              </Text>
+            </View>
+          ) : null}
+        </TouchableOpacity>
+      </ScrollView>
+
+      {/* Row 3: Extra Modal Filter Chips (Sort, Custom Date, Channel, Payment) */}
+      {hasExtraModalFilters && (
         <View style={styles.activeChipsRow}>
           <ScrollView
             horizontal
@@ -238,24 +302,12 @@ export const TransactionFilterBar: React.FC<TransactionFilterBarProps> = ({
               </View>
             )}
 
-            {dateRange !== 'all' && (
+            {hasCustomDateChip && (
               <View style={styles.filterChip}>
                 <Ionicons name="calendar-outline" size={12} color={tokens.colors.primaryContainer} />
                 <Text style={styles.filterChipText}>{dateLabel || dateRange}</Text>
                 {Boolean(onResetDate) && (
                   <TouchableOpacity onPress={onResetDate} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
-                    <Ionicons name="close" size={13} color={tokens.colors.primaryContainer} />
-                  </TouchableOpacity>
-                )}
-              </View>
-            )}
-
-            {statusFilter !== 'ALL' && (
-              <View style={styles.filterChip}>
-                <Ionicons name="radio-button-on" size={12} color={tokens.colors.primaryContainer} />
-                <Text style={styles.filterChipText}>{getStatusLabel(statusFilter)}</Text>
-                {Boolean(onResetStatus) && (
-                  <TouchableOpacity onPress={onResetStatus} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
                     <Ionicons name="close" size={13} color={tokens.colors.primaryContainer} />
                   </TouchableOpacity>
                 )}
@@ -288,6 +340,6 @@ export const TransactionFilterBar: React.FC<TransactionFilterBarProps> = ({
           </ScrollView>
         </View>
       )}
-    </Animated.View>
+    </View>
   )
 }

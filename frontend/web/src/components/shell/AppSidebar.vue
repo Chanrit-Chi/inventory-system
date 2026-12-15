@@ -109,7 +109,7 @@ const navGroups: NavGroup[] = [
         icon: Receipt,
         badge: 'Live',
         badgeVariant: 'primary',
-        permission: 'pos:checkout',
+        permission: 'transactions:view',
       },
       {
         to: '/daily-settlements',
@@ -117,7 +117,7 @@ const navGroups: NavGroup[] = [
         icon: ShieldCheck,
         badge: 'Reconcile',
         badgeVariant: 'success',
-        permission: 'reports:view',
+        permission: 'settlements:view',
       },
     ],
   },
@@ -227,7 +227,7 @@ const navGroups: NavGroup[] = [
         to: '/expenses',
         label: 'Expenses & Costs',
         icon: DollarSign,
-        permission: 'expenses:*',
+        permission: 'expenses:view',
       },
       {
         to: '/bank-accounts',

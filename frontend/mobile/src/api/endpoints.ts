@@ -33,6 +33,8 @@ import type {
   AttributeTaxonomy,
   SellerDailySettlementSummary,
   SellerDailySettlementRecord,
+  PriceCalculation,
+  PriceCalculationPayload,
   TeamDailySettlementSummary,
   PushTokenRecord,
   PushTokenPayload,
@@ -1583,6 +1585,58 @@ export async function deregisterPushToken(
 ): Promise<ApiResponse<null>> {
   const encodedToken = encodeURIComponent(token.trim())
   const response = await apiClient.delete<ApiResponse<null>>(`/push-tokens/${encodedToken}`)
+  return response.data
+}
+
+/**
+ * List saved price calculations (Admin & Super Admin only)
+ * GET /api/v1/price-calculations
+ */
+export async function fetchPriceCalculations(params?: {
+  search?: string
+  per_page?: number
+}): Promise<ApiResponse<PriceCalculation[]>> {
+  const response = await apiClient.get<ApiResponse<PriceCalculation[]>>('/price-calculations', {
+    params,
+  })
+  return response.data
+}
+
+/**
+ * Create and persist a new price calculation
+ * POST /api/v1/price-calculations
+ */
+export async function createPriceCalculation(
+  payload: PriceCalculationPayload
+): Promise<ApiResponse<PriceCalculation>> {
+  const response = await apiClient.post<ApiResponse<PriceCalculation>>(
+    '/price-calculations',
+    payload
+  )
+  return response.data
+}
+
+/**
+ * Update an existing saved price calculation
+ * PUT /api/v1/price-calculations/:id
+ */
+export async function updatePriceCalculation(
+  id: string,
+  payload: PriceCalculationPayload
+): Promise<ApiResponse<PriceCalculation>> {
+  const response = await apiClient.put<ApiResponse<PriceCalculation>>(
+    `/price-calculations/${id}`,
+    payload
+  )
+  return response.data
+}
+
+/**
+ * Delete a saved price calculation
+ * DELETE /api/v1/price-calculations/:id
+ */
+export async function deletePriceCalculation(id: string): Promise<ApiResponse<null>> {
+  const response = await apiClient.delete<ApiResponse<null>>(`/price-calculations/${id}`)
   return response.data
 }
 

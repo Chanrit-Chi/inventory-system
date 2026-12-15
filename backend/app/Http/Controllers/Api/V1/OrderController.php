@@ -195,10 +195,14 @@ class OrderController extends BaseApiController
             // --- RBAC Cancellation Guard ---
             if ($newStatus === 'cancelled') {
                 $user = $request->user();
-                $userRole = strtoupper((string) ($user?->role ?? ''));
                 $canCancel = $user && (
-                    in_array($userRole, ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], true)
-                    || (method_exists($user, 'hasPermission') && ($user->hasPermission('orders:cancel') || $user->hasPermission('orders:*') || $user->hasPermission('*')))
+                    strtoupper(trim((string) $user->role)) === 'SUPER_ADMIN'
+                    || (method_exists($user, 'hasPermission') && (
+                        $user->hasPermission('orders:cancel')
+                        || $user->hasPermission('orders:*')
+                        || $user->hasPermission('sales:*')
+                        || $user->hasPermission('*')
+                    ))
                 );
 
                 if (!$canCancel) {
@@ -321,10 +325,14 @@ class OrderController extends BaseApiController
             // --- RBAC Cancellation Guard ---
             if ($newStatus === 'cancelled') {
                 $user = $request->user();
-                $userRole = strtoupper((string) ($user?->role ?? ''));
                 $canCancel = $user && (
-                    in_array($userRole, ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], true)
-                    || (method_exists($user, 'hasPermission') && ($user->hasPermission('orders:cancel') || $user->hasPermission('orders:*') || $user->hasPermission('*')))
+                    strtoupper(trim((string) $user->role)) === 'SUPER_ADMIN'
+                    || (method_exists($user, 'hasPermission') && (
+                        $user->hasPermission('orders:cancel')
+                        || $user->hasPermission('orders:*')
+                        || $user->hasPermission('sales:*')
+                        || $user->hasPermission('*')
+                    ))
                 );
 
                 if (!$canCancel) {

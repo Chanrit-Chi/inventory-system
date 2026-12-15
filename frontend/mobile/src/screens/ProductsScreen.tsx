@@ -93,7 +93,7 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
     loading, loadingMore, hasMore,
     refreshing,
     catalogError,
-    filteredProducts, filterCategoryOptions, missingBarcodeCount,
+    filteredProducts, filterCategoryOptions, missingBarcodeCount, lowStockCount, outOfStockCount,
     loadProducts, loadMoreProducts, onRefresh,
     headerTranslateY, headerOpacity, onScroll, onLayoutHeader, headerHeight,
   } = useProductCatalog()
@@ -559,25 +559,24 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
 
   return (
     <View style={styles.container}>
-      <View style={styles.compactHeaderRow}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.subTabsScroll}
-          contentContainerStyle={styles.subTabs}
-        >
+      <View style={styles.segmentedBarWrap}>
+        <View style={styles.segmentedBar}>
           {can('products:read') ? (
             <TouchableOpacity
-              style={[styles.subTabBtn, activeSubTab === 'catalog' && styles.subTabBtnActive]}
+              testID="products-subtab-catalog"
+              style={[styles.segmentBtn, activeSubTab === 'catalog' && styles.segmentBtnActive]}
               onPress={() => setActiveSubTab('catalog')}
+              activeOpacity={0.8}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: activeSubTab === 'catalog' }}
             >
               <Ionicons
-                name="cube"
-                size={14}
+                name={activeSubTab === 'catalog' ? 'cube' : 'cube-outline'}
+                size={15}
                 color={activeSubTab === 'catalog' ? tokens.colors.onPrimary : tokens.colors.secondary}
               />
               <Text
-                style={[styles.subTabBtnText, activeSubTab === 'catalog' && styles.subTabBtnTextActive]}
+                style={[styles.segmentBtnText, activeSubTab === 'catalog' && styles.segmentBtnTextActive]}
                 numberOfLines={1}
               >
                 Catalog
@@ -586,16 +585,20 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
           ) : null}
 
           <TouchableOpacity
-            style={[styles.subTabBtn, activeSubTab === 'movements' && styles.subTabBtnActive]}
+            testID="products-subtab-movements"
+            style={[styles.segmentBtn, activeSubTab === 'movements' && styles.segmentBtnActive]}
             onPress={() => setActiveSubTab('movements')}
+            activeOpacity={0.8}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeSubTab === 'movements' }}
           >
             <Ionicons
               name="swap-vertical"
-              size={14}
+              size={15}
               color={activeSubTab === 'movements' ? tokens.colors.onPrimary : tokens.colors.secondary}
             />
             <Text
-              style={[styles.subTabBtnText, activeSubTab === 'movements' && styles.subTabBtnTextActive]}
+              style={[styles.segmentBtnText, activeSubTab === 'movements' && styles.segmentBtnTextActive]}
               numberOfLines={1}
             >
               Stock Log
@@ -604,29 +607,27 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
 
           {(can('purchase-orders:*') || can('purchase-orders:create') || can('suppliers:view') || can('suppliers:manage')) ? (
             <TouchableOpacity
-              style={[styles.subTabBtn, activeSubTab === 'purchaseOrders' && styles.subTabBtnActive]}
-              onPress={() => {
-                if (onOpenPurchaseOrder) {
-                  onOpenPurchaseOrder({ mode: 'list' })
-                } else {
-                  onNavigate('purchase-orders')
-                }
-              }}
+              testID="products-subtab-po"
+              style={[styles.segmentBtn, activeSubTab === 'purchaseOrders' && styles.segmentBtnActive]}
+              onPress={() => setActiveSubTab('purchaseOrders')}
+              activeOpacity={0.8}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: activeSubTab === 'purchaseOrders' }}
             >
               <Ionicons
-                name="document-attach"
-                size={14}
+                name={activeSubTab === 'purchaseOrders' ? 'document-attach' : 'document-attach-outline'}
+                size={15}
                 color={activeSubTab === 'purchaseOrders' ? tokens.colors.onPrimary : tokens.colors.secondary}
               />
               <Text
-                style={[styles.subTabBtnText, activeSubTab === 'purchaseOrders' && styles.subTabBtnTextActive]}
+                style={[styles.segmentBtnText, activeSubTab === 'purchaseOrders' && styles.segmentBtnTextActive]}
                 numberOfLines={1}
               >
-                Purchase Orders
+                POs
               </Text>
             </TouchableOpacity>
           ) : null}
-        </ScrollView>
+        </View>
       </View>
 
       {/* TAB 1: PRODUCT CATALOG */}
@@ -647,6 +648,8 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = ({
           activeFiltersCount={activeFiltersCount}
           resetFilters={resetFilters}
           missingBarcodeCount={missingBarcodeCount}
+          lowStockCount={lowStockCount}
+          outOfStockCount={outOfStockCount}
           search={search}
           setSearch={setSearch}
           loading={loading}

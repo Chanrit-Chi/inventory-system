@@ -377,6 +377,9 @@ export const TransactionsScreen: React.FC<TransactionsScreenProps> = ({
         paymentMethodFilter={paymentMethodFilter}
         onResetPaymentMethod={() => setPaymentMethodFilter('ALL')}
         onSelectDateRange={(mode) => setDateRange(mode)}
+        onSelectStatus={(st) => setStatusFilter(st)}
+        onResetAll={resetFilters}
+        counts={counts}
       />
 
       {/* Main Content Area */}

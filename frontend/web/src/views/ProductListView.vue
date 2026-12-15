@@ -3,6 +3,7 @@ import { ref, onMounted, onActivated, computed } from 'vue'
 import { RouterLink, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { useProductStore, type Product } from '@/stores/productStore'
 import { useToast } from '@/composables/useToast'
+import { usePermissions } from '@/composables/usePermissions'
 
 defineOptions({ name: 'ProductListView' })
 import {
@@ -43,6 +44,14 @@ import {
 const router = useRouter()
 const productStore = useProductStore()
 const toast = useToast()
+const { can } = usePermissions()
+const canCreateProduct = computed(() => can('products:create'))
+const canUpdateProduct = computed(() => can('products:update'))
+const canDeleteProduct = computed(() => can('products:delete'))
+const canAdjustStock = computed(() => can('inventory:adjust'))
+const canViewCosts = computed(() =>
+  can('reports:view') || can('products:create') || can('products:update') || can('inventory:restock')
+)
 
 const search = ref('')
 const activeFilter = ref<string>('all')
@@ -333,7 +342,7 @@ onBeforeRouteLeave(() => {
           <span>Refresh</span>
         </Button>
 
-        <RouterLink to="/products/create">
+        <RouterLink v-if="canCreateProduct" to="/products/create">
           <Button variant="primary" size="sm" class="h-9 px-3.5 gap-1.5 font-semibold">
             <Plus :size="15" />
             <span>New Product</span>
@@ -490,7 +499,7 @@ onBeforeRouteLeave(() => {
         description="No products match your current search query or filter criteria. Try adjusting your search or add a new product line."
       >
         <template #action>
-          <RouterLink to="/products/create">
+          <RouterLink v-if="canCreateProduct" to="/products/create">
             <Button variant="primary" size="sm" class="gap-1.5">
               <Plus :size="15" />
               <span>Create First Product</span>
@@ -509,8 +518,8 @@ onBeforeRouteLeave(() => {
               <th class="px-4 py-3 w-36">Barcode / SKU</th>
               <th class="px-4 py-3 w-40 min-w-[140px]">Variants</th>
               <th class="px-4 py-3 w-36 min-w-[130px]">Stock</th>
-              <th class="px-4 py-3 text-right w-28 font-mono">Cost Price</th>
-              <th class="px-4 py-3 text-right w-44 min-w-[160px] font-mono">Selling Price & Margin</th>
+              <th v-if="canViewCosts" class="px-4 py-3 text-right w-28 font-mono">Cost Price</th>
+              <th class="px-4 py-3 text-right w-44 min-w-[160px] font-mono">{{ canViewCosts ? 'Selling Price & Margin' : 'Selling Price' }}</th>
               <th class="px-4 py-3 text-center w-20">Active</th>
               <th class="px-4 py-3 text-right w-36">Actions</th>
             </tr>
@@ -584,7 +593,7 @@ onBeforeRouteLeave(() => {
                 </div>
               </td>
 
-              <td class="px-4 py-3 text-right font-mono text-xs text-muted-foreground font-medium tabular-nums whitespace-nowrap">
+              <td v-if="canViewCosts" class="px-4 py-3 text-right font-mono text-xs text-muted-foreground font-medium tabular-nums whitespace-nowrap">
                 {{ fmtMoney(p.purchase_price) }}
               </td>
 
@@ -594,7 +603,7 @@ onBeforeRouteLeave(() => {
                     {{ fmtMoney(p.selling_price) }}
                   </span>
                   <Badge
-                    v-if="calcMargin(p.selling_price, p.purchase_price) !== null"
+                    v-if="canViewCosts && calcMargin(p.selling_price, p.purchase_price) !== null"
                     :variant="(calcMargin(p.selling_price, p.purchase_price) ?? 0) > 20 ? 'success' : 'warning'"
                     class="text-xs font-mono font-semibold mt-1"
                   >
@@ -606,7 +615,7 @@ onBeforeRouteLeave(() => {
               <td class="px-4 py-3 text-center">
                 <Switch
                   :checked="p.is_active"
-                  :disabled="productStore.mutating"
+                  :disabled="!canUpdateProduct || productStore.mutating"
                   @update:checked="(checked) => handleToggleStatus(p, checked)"
                 />
               </td>
@@ -614,6 +623,7 @@ onBeforeRouteLeave(() => {
               <td class="px-4 py-3 text-right whitespace-nowrap">
                 <div class="flex items-center justify-end gap-1.5">
                   <Button
+                    v-if="canAdjustStock"
                     variant="ghost"
                     size="sm"
                     class="h-7.5 px-2 text-xs gap-1 text-muted-foreground hover:text-foreground hover:bg-surface-subtle font-semibold"
@@ -624,6 +634,7 @@ onBeforeRouteLeave(() => {
                     <span>Adjust</span>
                   </Button>
                   <Button
+                    v-if="canUpdateProduct"
                     :id="`btn-edit-product-${p.id}`"
                     variant="ghost"
                     size="sm"
@@ -634,6 +645,7 @@ onBeforeRouteLeave(() => {
                     <span>Edit</span>
                   </Button>
                   <Button
+                    v-if="canDeleteProduct"
                     :id="`btn-delete-product-${p.id}`"
                     variant="ghost"
                     size="sm"
@@ -706,14 +718,14 @@ onBeforeRouteLeave(() => {
                   {{ fmtMoney(p.selling_price) }}
                 </span>
                 <span
-                  v-if="calcMargin(p.selling_price, p.purchase_price) !== null"
+                  v-if="canViewCosts && calcMargin(p.selling_price, p.purchase_price) !== null"
                   class="text-3xs font-bold font-mono text-emerald-600"
                 >
                   {{ (calcMargin(p.selling_price, p.purchase_price) ?? 0) > 0 ? `+${calcMargin(p.selling_price, p.purchase_price)}%` : `${calcMargin(p.selling_price, p.purchase_price)}%` }}
                 </span>
               </div>
             </div>
-            <div class="text-right">
+            <div v-if="canViewCosts" class="text-right">
               <span class="text-[10px] text-muted-foreground block uppercase font-medium">Cost</span>
               <span class="font-mono text-xs text-muted-foreground tabular-nums">
                 {{ fmtMoney(p.purchase_price) }}
@@ -723,6 +735,7 @@ onBeforeRouteLeave(() => {
 
           <div class="flex items-center justify-end gap-2 pt-2 border-t border-border/60">
             <Button
+              v-if="canAdjustStock"
               variant="outline"
               size="sm"
               class="h-7 px-2 text-xs gap-1"
@@ -732,6 +745,7 @@ onBeforeRouteLeave(() => {
               <span>Adjust</span>
             </Button>
             <Button
+              v-if="canUpdateProduct"
               variant="outline"
               size="sm"
               class="h-7 px-2.5 text-xs gap-1"
@@ -741,6 +755,7 @@ onBeforeRouteLeave(() => {
               <span>Edit</span>
             </Button>
             <Button
+              v-if="canDeleteProduct"
               variant="ghost"
               size="sm"
               class="h-7 px-2 text-xs text-destructive hover:bg-destructive/10"

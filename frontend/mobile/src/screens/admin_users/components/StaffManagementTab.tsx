@@ -29,6 +29,8 @@ export interface StaffManagementTabProps {
   users: UserAccount[]
   usersLoading: boolean
   canManage: boolean
+  canManageUser?: (u: UserAccount) => boolean
+  canViewSalaries?: boolean
   onSelectUserDetail: (u: UserAccount) => void
   onOpenEdit: (u: UserAccount) => void
   onToggleActive: (u: UserAccount) => void
@@ -40,6 +42,8 @@ export const StaffManagementTab: React.FC<StaffManagementTabProps> = ({
   users,
   usersLoading,
   canManage,
+  canManageUser,
+  canViewSalaries = true,
   onSelectUserDetail,
   onOpenEdit,
   onToggleActive,
@@ -207,11 +211,13 @@ export const StaffManagementTab: React.FC<StaffManagementTabProps> = ({
                 }}
               >
                 <Ionicons name="bar-chart" size={13} color={tokens.colors.primaryContainer} />
-                <Text style={styles.statsPreviewBtnText}>Performance & Raises</Text>
+                <Text style={styles.statsPreviewBtnText}>
+                  {canViewSalaries ? 'Performance & Raises' : 'Performance & Info'}
+                </Text>
                 <Ionicons name="chevron-forward" size={12} color={tokens.colors.primaryContainer} />
               </TouchableOpacity>
 
-              {Boolean(canManage) && (
+              {Boolean(canManageUser ? canManageUser(u) : canManage) && (
                 <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
                   <TouchableOpacity
                     style={styles.cardActionIconBtn}

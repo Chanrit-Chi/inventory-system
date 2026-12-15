@@ -19,7 +19,6 @@ import { styles } from './home/HomeScreen.styles'
 import { HeroFinancialCard } from './home/components/HeroFinancialCard'
 import { PersonalShiftCard } from './home/components/PersonalShiftCard'
 import { LowStockBanner } from './home/components/LowStockBanner'
-import { MetricGlanceRow } from './home/components/MetricGlanceRow'
 import { QuickOperationsGrid } from './home/components/QuickOperationsGrid'
 import { ManagementModulesGrid, ModuleItem } from './home/components/ManagementModulesGrid'
 import { DailyTargetModal } from './home/components/DailyTargetModal'
@@ -127,15 +126,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   // Module items with permission gating
   const allModules: ModuleItem[] = useMemo(
     () => [
-      { tab: 'quotations', title: 'Quotations', sub: 'Estimates & Quotes', icon: 'document-text', color: '#0284C7', bg: '#E0F2FE' },
-      { tab: 'invoices', title: 'Invoices', sub: 'Payments & Due', icon: 'receipt', color: '#15803D', bg: '#E6F4EA' },
-      { tab: 'products', title: 'Products', sub: 'Catalog & POs', icon: 'cube', color: '#B45309', bg: '#FEF3C7' },
-      { tab: 'suppliers', title: 'Suppliers', sub: 'Vendors & Restock', icon: 'briefcase', color: '#65A30D', bg: '#ECFCCB' },
-      { tab: 'categories', title: 'Categories', sub: 'Attributes & Tax', icon: 'pricetags', color: '#EA580C', bg: '#FFEDD5' },
-      { tab: 'customers', title: 'Customers', sub: 'CRM & Profiles', icon: 'people', color: '#5B21B6', bg: '#EDE9FE' },
-      { tab: 'expenses', title: 'Expenses', sub: 'Costs & Utilities', icon: 'cash', color: '#93000A', bg: '#FFDAD6' },
-      { tab: 'reports', title: 'Reports', sub: 'Financial KPIs', icon: 'bar-chart', color: '#0D9488', bg: '#CCFBF1' },
-      { tab: 'admin', title: 'Admin', sub: 'Staff & Matrix', icon: 'shield-checkmark', color: '#4F46E5', bg: '#EEF2FF' },
+      { tab: 'quotations', title: 'Quotations', sub: 'Price estimates', icon: 'document-text-outline', color: '#0369A1', bg: '#E0F2FE' },
+      { tab: 'invoices', title: 'Invoices', sub: 'Payments & due', icon: 'receipt-outline', color: '#15803D', bg: '#E6F4EA' },
+      { tab: 'customers', title: 'Customers', sub: 'CRM & loyalty', icon: 'people-outline', color: '#0369A1', bg: '#E0F2FE' },
+      { tab: 'expenses', title: 'Expenses', sub: 'Daily costs', icon: 'wallet-outline', color: '#924C00', bg: '#FFF3E0' },
+      { tab: 'reports', title: 'Reports', sub: 'Sales & KPIs', icon: 'bar-chart-outline', color: '#0369A1', bg: '#E0F2FE' },
+      { tab: 'admin', title: 'Staff & Access', sub: 'Team & permissions', icon: 'shield-checkmark-outline', color: '#924C00', bg: '#FFF3E0' },
     ],
     []
   )
@@ -182,10 +178,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   useEffect(() => {
     if (isFocused) {
-      fetchDashboardData()
+      if (canViewFinancials) {
+        fetchDashboardData()
+      }
       fetchMyPerformanceData(myPerfPeriod)
     }
-  }, [isFocused, myPerfPeriod, fetchDashboardData, fetchMyPerformanceData])
+  }, [isFocused, myPerfPeriod, canViewFinancials, fetchDashboardData, fetchMyPerformanceData])
 
   const handleLowStockPress = useCallback(() => {
     if (can('products:read')) {
@@ -204,8 +202,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true)
-    await Promise.all([fetchDashboardData(), fetchMyPerformanceData(myPerfPeriod)])
-  }, [myPerfPeriod, fetchDashboardData, fetchMyPerformanceData])
+    const tasks: Promise<unknown>[] = [fetchMyPerformanceData(myPerfPeriod)]
+    if (canViewFinancials) {
+      tasks.push(fetchDashboardData())
+    }
+    await Promise.all(tasks)
+  }, [myPerfPeriod, canViewFinancials, fetchDashboardData, fetchMyPerformanceData])
 
   return (
     <ScrollView
@@ -244,7 +246,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         />
       )}
 
-      {/* Personal Staff Shift & Earnings Card (Hero position for Sellers, shift overview for all) */}
+      {/* Personal Staff Shift & Earnings Card (Hero for Sellers, compact strip for Admins/Managers) */}
       <PersonalShiftCard
         currentUser={currentUser}
         myPerformance={myPerformance}
@@ -252,6 +254,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         setMyPerfPeriod={setMyPerfPeriod}
         onOpenMyPerfModal={() => setMyPerfModalOpen(true)}
         onOpenDailySettlement={() => setDailySettlementModalOpen(true)}
+        compact={canViewFinancials}
       />
 
       {/* Low-Stock Attention Alert Strip */}
@@ -260,16 +263,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         canRestock={Boolean(can('inventory:restock'))}
         canReadProducts={Boolean(can('products:read'))}
         onPress={handleLowStockPress}
-      />
-
-      {/* Redesigned KPI Glanceability Row */}
-      <MetricGlanceRow
-        summary={summary}
-        canRestock={Boolean(can('inventory:restock'))}
-        canReadProducts={Boolean(can('products:read'))}
-        onLowStockPress={handleLowStockPress}
-        isSeller={isSeller}
-        myPerformance={myPerformance}
       />
 
       {/* Quick Operations Grid */}

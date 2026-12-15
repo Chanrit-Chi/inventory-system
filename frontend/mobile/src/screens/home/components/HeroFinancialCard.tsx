@@ -93,20 +93,20 @@ export const HeroFinancialCard: React.FC<HeroFinancialCardProps> = ({
       <View style={styles.heroBreakdownRow}>
         <View style={styles.heroPillItem}>
           <Ionicons name="receipt-outline" size={12} color="#38BDF8" />
-          <Text style={styles.heroPillText}>
-            {summary?.orders_count ?? 0} {summary?.orders_count === 1 ? 'Order' : 'Orders'} Today
+          <Text style={styles.heroPillText} numberOfLines={1}>
+            {summary?.orders_count ?? 0} Orders · {summary?.units_sold ?? 0} Units
           </Text>
         </View>
         <View style={styles.heroPillItem}>
           <Ionicons name="pricetag-outline" size={12} color="#FB923C" />
-          <Text style={styles.heroPillText}>
+          <Text style={styles.heroPillText} numberOfLines={1}>
             ${(summary?.avg_basket_value ?? 0).toFixed(2)} / Sale
           </Text>
         </View>
         <View style={styles.heroPillItem}>
           <Ionicons name="qr-code-outline" size={12} color="#C084FC" />
-          <Text style={styles.heroPillText}>
-            {Math.round(summary?.digital_payment_percentage ?? 0)}% QR/Digital
+          <Text style={styles.heroPillText} numberOfLines={1}>
+            {Math.round(summary?.digital_payment_percentage ?? 0)}% QR
           </Text>
         </View>
       </View>

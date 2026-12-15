@@ -72,6 +72,7 @@ import { DeliveryZonesScreen } from './src/screens/DeliveryZonesScreen'
 import { SalesChannelsScreen } from './src/screens/SalesChannelsScreen'
 import PayrollScreen from './src/screens/PayrollScreen'
 import DailySettlementsScreen from './src/screens/DailySettlementsScreen'
+import PriceCalculatorScreen from './src/screens/PriceCalculatorScreen'
 import type {
   TabType,
   Order,
@@ -122,6 +123,29 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { AppProvider, useAppActions } from './src/context/AppContext'
 
 const Tab = createBottomTabNavigator()
+
+const PRIMARY_ROUTE_SET = new Set(['home', 'pos', 'products', 'transactions', 'hub'])
+
+const SECONDARY_ROUTE_TITLES: Record<string, string> = {
+  quotations: 'Quotations',
+  invoices: 'Invoices & Billing',
+  'purchase-orders': 'Purchase Orders',
+  categories: 'Categories & Attributes',
+  suppliers: 'Suppliers & Vendors',
+  customers: 'Customers',
+  expenses: 'Expenses',
+  reports: 'Reports & Analytics',
+  admin: 'Staff & Permissions',
+  roles: 'Role Permissions',
+  'sales-channels': 'Sales Channels',
+  'bank-accounts': 'Bank & QR Accounts',
+  'delivery-companies': 'Delivery Companies',
+  'delivery-zones': 'Delivery Zones',
+  settings: 'App Settings',
+  payroll: 'Staff Payroll',
+  'daily-settlements': 'Daily Settlements',
+  'price-calculator': 'Price Calculator',
+}
 
 import { useNavigation } from '@react-navigation/native'
 
@@ -198,6 +222,7 @@ const SettingsTab = () => <ScreenWrapper ScreenComponent={SettingsScreen} />
 const HubTab = () => <ScreenWrapper ScreenComponent={HubScreen} />
 const PayrollTab = () => <ScreenWrapper ScreenComponent={PayrollScreen} />
 const DailySettlementsTab = () => <ScreenWrapper ScreenComponent={DailySettlementsScreen} />
+const PriceCalculatorTab = () => <ScreenWrapper ScreenComponent={PriceCalculatorScreen} />
 
 const GlobalHeader = ({
   branding,
@@ -208,33 +233,57 @@ const GlobalHeader = ({
   setAuthModalOpen,
   isCheckoutActive,
   currentRoute,
+  lastPrimaryTab,
 }: any) => {
+  const navigation = useNavigation<any>()
+
   if (currentRoute === 'pos' && isCheckoutActive) {
     return null
   }
+
+  const secondaryTitle = SECONDARY_ROUTE_TITLES[currentRoute]
 
   return (
     <View style={styles.globalHeader}>
       <View style={styles.headerLeftGroup}>
         <View style={styles.headerLeft}>
-          <View style={styles.brandRow}>
-            {branding.logo_url ? (
-              <Image
-                source={{ uri: branding.logo_url }}
-                style={styles.brandLogoImg}
-                contentFit="contain"
-              />
-            ) : (
-              <Image
-                source={require('./assets/KC SHOP-No BG.png')}
-                style={styles.brandLogoImg}
-                contentFit="contain"
-              />
-            )}
-            <Text style={styles.brandName} numberOfLines={1}>
-              {branding.store_name || 'KC Shop'}
-            </Text>
-          </View>
+          {secondaryTitle ? (
+            <TouchableOpacity
+              testID="btn-global-back"
+              style={styles.backHeaderBtn}
+              onPress={() => navigation.navigate(lastPrimaryTab || 'hub')}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel={`Back to ${lastPrimaryTab === 'hub' ? 'More' : lastPrimaryTab}`}
+              activeOpacity={0.75}
+            >
+              <View style={styles.backIconWrap}>
+                <Ionicons name="arrow-back" size={18} color={tokens.colors.onBackground} />
+              </View>
+              <Text style={styles.brandName} numberOfLines={1}>
+                {secondaryTitle}
+              </Text>
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.brandRow}>
+              {branding.logo_url ? (
+                <Image
+                  source={{ uri: branding.logo_url }}
+                  style={styles.brandLogoImg}
+                  contentFit="contain"
+                />
+              ) : (
+                <Image
+                  source={require('./assets/KC SHOP-No BG.png')}
+                  style={styles.brandLogoImg}
+                  contentFit="contain"
+                />
+              )}
+              <Text style={styles.brandName} numberOfLines={1}>
+                {branding.store_name || 'KC Shop'}
+              </Text>
+            </View>
+          )}
         </View>
       </View>
 
@@ -285,6 +334,7 @@ const RootNavigator = React.memo(
     isCheckoutActive,
     totalItemCount,
     currentRoute,
+    lastPrimaryTab,
     networkStatus,
   }: any) => {
     return (
@@ -298,6 +348,7 @@ const RootNavigator = React.memo(
           setAuthModalOpen={setAuthModalOpen}
           isCheckoutActive={isCheckoutActive}
           currentRoute={currentRoute}
+          lastPrimaryTab={lastPrimaryTab}
         />
         {Boolean(networkStatus) && (
           <NetworkStatusBanner
@@ -343,6 +394,7 @@ const RootNavigator = React.memo(
           <Tab.Screen name="settings" component={SettingsTab} />
           <Tab.Screen name="payroll" component={PayrollTab} />
           <Tab.Screen name="daily-settlements" component={DailySettlementsTab} />
+          <Tab.Screen name="price-calculator" component={PriceCalculatorTab} />
         </Tab.Navigator>
       </View>
     )
@@ -362,6 +414,7 @@ function AppShell() {
   const { currentUser, isAuthenticated, isRestoring, updateProfile } = useAuth()
   const { branding } = useBranding()
   const [currentRoute, setCurrentRoute] = useState<string>('home')
+  const [lastPrimaryTab, setLastPrimaryTab] = useState<string>('hub')
   const { canAccessTab } = usePermissions()
   const [activeTab, setActiveTab] = useState<TabType>('home')
   const [isCheckoutActive, setIsCheckoutActive] = useState(false)
@@ -706,7 +759,12 @@ function AppShell() {
             <NavigationContainer
               onStateChange={(state) => {
                 const route = state?.routes[state.index]?.name
-                if (route) setCurrentRoute(route)
+                if (route) {
+                  setCurrentRoute(route)
+                  if (PRIMARY_ROUTE_SET.has(route)) {
+                    setLastPrimaryTab(route)
+                  }
+                }
               }}
             >
               <RootNavigator
@@ -719,6 +777,7 @@ function AppShell() {
                 isCheckoutActive={isCheckoutActive}
                 totalItemCount={cartContext.totalItemCount}
                 currentRoute={currentRoute}
+                lastPrimaryTab={lastPrimaryTab}
                 networkStatus={networkStatus}
               />
             </NavigationContainer>
@@ -917,6 +976,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  backHeaderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 36,
+    flexShrink: 1,
+  },
+  backIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: tokens.colors.surfaceAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   brandLogoImg: {
     width: 32,

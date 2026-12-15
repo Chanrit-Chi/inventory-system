@@ -41,12 +41,20 @@ export const ManagementModulesGrid: React.FC<ManagementModulesGridProps> = ({
             style={styles.moduleCard}
             onPress={() => onNavigate(m.tab)}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={`${m.title}. ${m.sub}`}
           >
             <View style={[styles.moduleIcon, { backgroundColor: m.bg }]}>
-              <Ionicons name={m.icon as any} size={18} color={m.color} />
+              <Ionicons name={m.icon as any} size={19} color={m.color} />
             </View>
-            <Text style={styles.moduleTitle}>{m.title}</Text>
-            <Text style={styles.moduleSub}>{m.sub}</Text>
+            <View style={styles.moduleTextWrap}>
+              <Text style={styles.moduleTitle} numberOfLines={1}>
+                {m.title}
+              </Text>
+              <Text style={styles.moduleSub} numberOfLines={1}>
+                {m.sub}
+              </Text>
+            </View>
           </TouchableOpacity>
         ))}
       </View>

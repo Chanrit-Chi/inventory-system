@@ -5,6 +5,8 @@ import {
   TextInput,
   TouchableOpacity,
   RefreshControl,
+  FlatList,
+  ScrollView,
   Animated,
   LayoutChangeEvent,
   NativeSyntheticEvent,
@@ -37,6 +39,8 @@ interface ProductCatalogTabProps {
   activeFiltersCount: number
   resetFilters: () => void
   missingBarcodeCount: number
+  lowStockCount?: number
+  outOfStockCount?: number
   search: string
   setSearch: (v: string) => void
   loading?: boolean
@@ -47,11 +51,11 @@ interface ProductCatalogTabProps {
   catalogError?: string | null
   onRefresh: () => void
   loadProducts?: () => void
-  headerTranslateY: Animated.AnimatedInterpolation<number>
-  headerOpacity: Animated.AnimatedInterpolation<number>
-  onLayoutHeader: (e: LayoutChangeEvent) => void
-  onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void
-  headerHeight: number
+  headerTranslateY?: Animated.AnimatedInterpolation<number>
+  headerOpacity?: Animated.AnimatedInterpolation<number>
+  onLayoutHeader?: (e: LayoutChangeEvent) => void
+  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void
+  headerHeight?: number
   handleOpenCreateProduct: () => void
   handleOpenProductDetail: (product: Product) => void
   handleQuickScanFromCard: (product: Product) => void
@@ -73,6 +77,8 @@ export function ProductCatalogTab({
   activeFiltersCount,
   resetFilters,
   missingBarcodeCount,
+  lowStockCount = 0,
+  outOfStockCount = 0,
   search,
   setSearch,
   loading = false,
@@ -83,11 +89,6 @@ export function ProductCatalogTab({
   catalogError,
   onRefresh,
   loadProducts,
-  headerTranslateY,
-  headerOpacity,
-  onLayoutHeader,
-  onScroll,
-  headerHeight,
   handleOpenCreateProduct,
   handleOpenProductDetail,
   handleQuickScanFromCard,
@@ -95,100 +96,202 @@ export function ProductCatalogTab({
   const { can } = usePermissions()
   const [filterModalOpen, setFilterModalOpen] = useState(false)
 
+  const isAllActive =
+    stockFilter === 'ALL' &&
+    categoryFilter === 'ALL' &&
+    statusFilter === 'ALL' &&
+    sortBy === 'DEFAULT'
+  const isLowActive = stockFilter === 'LOW_STOCK'
+  const isOutActive = stockFilter === 'OUT_OF_STOCK'
+  const isBarcodeActive = categoryFilter === 'NEEDS_BARCODE'
+
   return (
     <View style={{ flex: 1 }}>
-      {/* Animated Collapsible Toolbar (Search + Filter Button + View Mode Toggle + Add) */}
-      <Animated.View
-        onLayout={onLayoutHeader}
-        style={[
-          styles.collapsibleCatalogToolbar,
-          {
-            transform: [{ translateY: headerTranslateY }],
-            opacity: headerOpacity,
-          },
-        ]}
-      >
-        <View style={styles.catalogToolbar}>
-          <View style={styles.searchRow}>
-            <View style={styles.searchBar}>
-              <Ionicons name="search" size={16} color={tokens.colors.secondary} style={{ marginRight: 5 }} />
-              <TextInput
-                style={styles.searchInput}
-                placeholder="Search products..."
-                value={search}
-                onChangeText={setSearch}
-                placeholderTextColor={tokens.colors.secondary}
-              />
-              {search.length > 0 ? (
-                <TouchableOpacity onPress={() => setSearch('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                  <Ionicons name="close-circle" size={16} color={tokens.colors.secondary} />
-                </TouchableOpacity>
-              ) : null}
-            </View>
-
-            {/* Filter Trigger Button */}
-            <TouchableOpacity
-              style={[styles.filterTriggerBtn, activeFiltersCount > 0 && styles.filterTriggerBtnActive]}
-              onPress={() => setFilterModalOpen(true)}
-              activeOpacity={0.75}
-              accessibilityLabel="Open filter and sort menu"
-            >
-              <Ionicons
-                name="filter"
-                size={15}
-                color={activeFiltersCount > 0 ? tokens.colors.primaryContainer : tokens.colors.secondary}
-              />
-              <Text style={[styles.filterTriggerText, activeFiltersCount > 0 && styles.filterTriggerTextActive]}>
-                Filter
-              </Text>
-              {activeFiltersCount > 0 ? (
-                <View style={styles.filterBadgeCount}>
-                  <Text style={styles.filterBadgeCountText}>{activeFiltersCount}</Text>
-                </View>
-              ) : null}
-            </TouchableOpacity>
-
-            {/* View Mode Toggle (2-column Grid vs List) */}
-            <TouchableOpacity
-              style={styles.viewModeBtn}
-              onPress={() => setViewMode(viewMode === 'grid' ? 'list' : 'grid')}
-              activeOpacity={0.75}
-              accessibilityLabel={`Switch to ${viewMode === 'grid' ? 'list' : 'grid'} view`}
-            >
-              <Ionicons
-                name={viewMode === 'grid' ? 'list-outline' : 'grid-outline'}
-                size={18}
-                color={tokens.colors.onBackground}
-              />
-            </TouchableOpacity>
-
-            {/* Add Product Button */}
-            {can('products:create') ? (
-              <TouchableOpacity
-                style={styles.addProdBtn}
-                onPress={handleOpenCreateProduct}
-                activeOpacity={0.8}
-                accessibilityLabel="Create product"
-              >
-                <Ionicons name="add" size={20} color={tokens.colors.onPrimary} />
+      {/* Always-Visible Search + Filter + View Toggle + Quick Filter Chips */}
+      <View style={styles.catalogToolbar}>
+        <View style={styles.searchRow}>
+          <View style={styles.searchBar}>
+            <Ionicons name="search" size={16} color={tokens.colors.secondary} style={{ marginRight: 2 }} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search products..."
+              value={search}
+              onChangeText={setSearch}
+              placeholderTextColor={tokens.colors.secondary}
+            />
+            {search.length > 0 ? (
+              <TouchableOpacity onPress={() => setSearch('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <Ionicons name="close-circle" size={16} color={tokens.colors.secondary} />
               </TouchableOpacity>
             ) : null}
           </View>
+
+          {/* Filter Trigger Button */}
+          <TouchableOpacity
+            style={[styles.filterTriggerBtn, activeFiltersCount > 0 && styles.filterTriggerBtnActive]}
+            onPress={() => setFilterModalOpen(true)}
+            activeOpacity={0.75}
+            accessibilityLabel="Open filter and sort menu"
+          >
+            <Ionicons
+              name="filter"
+              size={15}
+              color={activeFiltersCount > 0 ? tokens.colors.primaryContainer : tokens.colors.secondary}
+            />
+            <Text style={[styles.filterTriggerText, activeFiltersCount > 0 && styles.filterTriggerTextActive]}>
+              Filter
+            </Text>
+            {activeFiltersCount > 0 ? (
+              <View style={styles.filterBadgeCount}>
+                <Text style={styles.filterBadgeCountText}>{activeFiltersCount}</Text>
+              </View>
+            ) : null}
+          </TouchableOpacity>
+
+          {/* View Mode Toggle (2-column Grid vs List) */}
+          <TouchableOpacity
+            style={styles.viewModeBtn}
+            onPress={() => setViewMode(viewMode === 'grid' ? 'list' : 'grid')}
+            activeOpacity={0.75}
+            accessibilityLabel={`Switch to ${viewMode === 'grid' ? 'list' : 'grid'} view`}
+          >
+            <Ionicons
+              name={viewMode === 'grid' ? 'list-outline' : 'grid-outline'}
+              size={18}
+              color={tokens.colors.onBackground}
+            />
+          </TouchableOpacity>
         </View>
-      </Animated.View>
+
+        {/* 1-Tap Quick Filter Strip */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.quickFilterRow}
+        >
+          <TouchableOpacity
+            style={[styles.quickFilterChip, isAllActive && styles.quickFilterChipActive]}
+            onPress={resetFilters}
+            activeOpacity={0.75}
+            hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+          >
+            <Text style={[styles.quickFilterChipText, isAllActive && styles.quickFilterChipTextActive]}>
+              All
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.quickFilterChip, isLowActive && styles.quickFilterChipAmberActive]}
+            onPress={() => setStockFilter(isLowActive ? 'ALL' : 'LOW_STOCK')}
+            activeOpacity={0.75}
+            hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+          >
+            <Text style={[styles.quickFilterChipText, isLowActive && styles.quickFilterChipTextActive]}>
+              Low Stock
+            </Text>
+            {lowStockCount > 0 ? (
+              <View style={[styles.quickFilterCountPill, isLowActive && styles.quickFilterCountPillActive]}>
+                <Text style={[styles.quickFilterCountText, isLowActive && styles.quickFilterCountTextActive]}>
+                  {lowStockCount}
+                </Text>
+              </View>
+            ) : null}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.quickFilterChip, isOutActive && styles.quickFilterChipRedActive]}
+            onPress={() => setStockFilter(isOutActive ? 'ALL' : 'OUT_OF_STOCK')}
+            activeOpacity={0.75}
+            hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+          >
+            <Text style={[styles.quickFilterChipText, isOutActive && styles.quickFilterChipTextActive]}>
+              Out of Stock
+            </Text>
+            {outOfStockCount > 0 ? (
+              <View style={[styles.quickFilterCountPill, isOutActive && styles.quickFilterCountPillActive]}>
+                <Text style={[styles.quickFilterCountText, isOutActive && styles.quickFilterCountTextActive]}>
+                  {outOfStockCount}
+                </Text>
+              </View>
+            ) : null}
+          </TouchableOpacity>
+
+          {(missingBarcodeCount > 0 || isBarcodeActive) ? (
+            <TouchableOpacity
+              style={[styles.quickFilterChip, isBarcodeActive && styles.quickFilterChipAmberActive]}
+              onPress={() => setCategoryFilter(isBarcodeActive ? 'ALL' : 'NEEDS_BARCODE')}
+              activeOpacity={0.75}
+              hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+            >
+              <Ionicons
+                name="barcode-outline"
+                size={13}
+                color={isBarcodeActive ? tokens.colors.onPrimary : '#B45309'}
+              />
+              <Text style={[styles.quickFilterChipText, isBarcodeActive && styles.quickFilterChipTextActive]}>
+                Needs Barcode
+              </Text>
+              {missingBarcodeCount > 0 ? (
+                <View style={[styles.quickFilterCountPill, isBarcodeActive && styles.quickFilterCountPillActive]}>
+                  <Text style={[styles.quickFilterCountText, isBarcodeActive && styles.quickFilterCountTextActive]}>
+                    {missingBarcodeCount}
+                  </Text>
+                </View>
+              ) : null}
+            </TouchableOpacity>
+          ) : null}
+
+          {categoryFilter !== 'ALL' && categoryFilter !== 'NEEDS_BARCODE' ? (
+            <TouchableOpacity
+              style={[styles.quickFilterChip, styles.quickFilterChipActive]}
+              onPress={() => setCategoryFilter('ALL')}
+              activeOpacity={0.75}
+              hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+            >
+              <Text style={[styles.quickFilterChipText, styles.quickFilterChipTextActive]}>
+                {categoryFilter} ×
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+
+          {statusFilter !== 'ALL' ? (
+            <TouchableOpacity
+              style={[styles.quickFilterChip, styles.quickFilterChipActive]}
+              onPress={() => setStatusFilter('ALL')}
+              activeOpacity={0.75}
+              hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+            >
+              <Text style={[styles.quickFilterChipText, styles.quickFilterChipTextActive]}>
+                {statusFilter === 'ACTIVE' ? 'Active' : 'Deactivated'} ×
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+
+          {sortBy !== 'DEFAULT' ? (
+            <TouchableOpacity
+              style={[styles.quickFilterChip, styles.quickFilterChipActive]}
+              onPress={() => setSortBy('DEFAULT')}
+              activeOpacity={0.75}
+              hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+            >
+              <Text style={[styles.quickFilterChipText, styles.quickFilterChipTextActive]}>
+                Sorted ×
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+        </ScrollView>
+      </View>
 
       {/* Product Items: 2-Column Grid or List */}
-      <Animated.FlatList
+      <FlatList
         key={viewMode}
         numColumns={viewMode === 'grid' ? 2 : 1}
         columnWrapperStyle={viewMode === 'grid' ? styles.gridColumnWrapper : undefined}
         style={styles.list}
         contentContainerStyle={[
           styles.gridContent,
-          { paddingTop: headerHeight > 0 ? headerHeight + 8 : 120 },
+          { paddingTop: 10, paddingBottom: 96 },
         ]}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
         data={filteredProducts}
         extraData={filteredProducts}
         keyExtractor={(item) => item.id}
@@ -203,7 +306,6 @@ export function ProductCatalogTab({
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            progressViewOffset={headerHeight > 0 ? headerHeight : 60}
             tintColor={tokens.colors.primaryContainer}
             colors={[tokens.colors.primaryContainer]}
           />
@@ -254,6 +356,21 @@ export function ProductCatalogTab({
           )
         }
       />
+
+      {/* Always-Reachable Add Product FAB */}
+      {can('products:create') ? (
+        <TouchableOpacity
+          testID="btn-add-product-fab"
+          style={styles.fabAddBtn}
+          onPress={handleOpenCreateProduct}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel="Create product"
+        >
+          <Ionicons name="add" size={20} color={tokens.colors.onPrimary} />
+          <Text style={styles.fabAddBtnText}>New</Text>
+        </TouchableOpacity>
+      ) : null}
 
       {/* Filter & Sort Bottom Sheet Modal */}
       <ProductFilterModal

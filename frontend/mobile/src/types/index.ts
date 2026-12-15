@@ -400,6 +400,7 @@ export type TabType =
   | 'hub'
   | 'payroll'
   | 'daily-settlements'
+  | 'price-calculator'
 
 export interface AttributeTaxonomy {
   id: string
@@ -1097,5 +1098,52 @@ export interface UsePushNotificationsResult {
   permissionStatus: import('expo-notifications').PermissionStatus | 'undetermined'
   isRegistered: boolean
   registerDevice: () => Promise<string | null>
+}
+
+export interface PriceCalculation {
+  id: string
+  style_code?: string | null
+  product_name?: string | null
+  order_price_cny: number
+  exchange_rate: number
+  order_price_usd: number
+  import_delivery_usd: number
+  margin_percent: number
+  margin_price_usd: number
+  marketing_cost_usd: number
+  local_delivery_usd: number
+  staffing_cost_usd: number
+  calculated_sell_price: number
+  total_cost_usd: number
+  final_price_1?: number | null
+  final_price_2?: number | null
+  final_price_3?: number | null
+  net_profit_usd: number
+  net_profit_margin_pct: number
+  notes?: string | null
+  created_by?: string | null
+  creator?: {
+    id: string
+    name: string
+    role: string
+  } | null
+  created_at: string
+  updated_at: string
+}
+
+export interface PriceCalculationPayload {
+  style_code?: string | null
+  product_name?: string | null
+  order_price_cny: number
+  exchange_rate: number
+  import_delivery_usd: number
+  margin_percent: number
+  marketing_cost_usd: number
+  local_delivery_usd: number
+  staffing_cost_usd: number
+  final_price_1?: number | null
+  final_price_2?: number | null
+  final_price_3?: number | null
+  notes?: string | null
 }
 

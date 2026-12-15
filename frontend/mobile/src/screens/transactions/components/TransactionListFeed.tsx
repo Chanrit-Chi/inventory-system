@@ -2,7 +2,7 @@ import React from 'react'
 import {
   View,
   Text,
-  Animated,
+  FlatList,
   RefreshControl,
   ActivityIndicator,
   Platform,
@@ -23,7 +23,7 @@ export interface TransactionListFeedProps {
   loading: boolean
   refreshing: boolean
   fetchError: string | null
-  headerHeight: number
+  headerHeight?: number
   searchQuery: string
   dateRange: DateRangeMode
   dateLabel: string
@@ -31,7 +31,7 @@ export interface TransactionListFeedProps {
   loadingMore: boolean
   hasMore?: boolean
   onLoadMore?: () => void
-  onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void
+  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void
   onRefresh: () => void
   onSelectOrder?: (order: Order) => void
   onClearDateRange: () => void
@@ -42,7 +42,6 @@ export const TransactionListFeed: React.FC<TransactionListFeedProps> = ({
   loading,
   refreshing,
   fetchError,
-  headerHeight,
   searchQuery,
   dateRange,
   dateLabel,
@@ -50,18 +49,15 @@ export const TransactionListFeed: React.FC<TransactionListFeedProps> = ({
   loadingMore,
   hasMore,
   onLoadMore,
-  onScroll,
   onRefresh,
   onSelectOrder,
   onClearDateRange,
 }) => {
   return (
-    <Animated.FlatList
+    <FlatList
       style={styles.scrollArea}
-      contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight + 8 }]}
+      contentContainerStyle={[styles.scrollContent, { paddingTop: 10 }]}
       showsVerticalScrollIndicator={false}
-      onScroll={onScroll}
-      scrollEventThrottle={16}
       data={orders}
       keyExtractor={(item) => item.id}
       initialNumToRender={10}
@@ -72,7 +68,6 @@ export const TransactionListFeed: React.FC<TransactionListFeedProps> = ({
         <RefreshControl
           refreshing={refreshing}
           onRefresh={onRefresh}
-          progressViewOffset={headerHeight}
           tintColor={tokens.colors.primaryContainer}
           colors={[tokens.colors.primaryContainer]}
         />
@@ -104,7 +99,7 @@ export const TransactionListFeed: React.FC<TransactionListFeedProps> = ({
               <Text style={styles.summaryValue}>${summary.totalSales.toFixed(2)}</Text>
             </View>
             <View style={styles.summaryItem}>
-              <Text style={styles.summaryLabel}>ORDERS</Text>
+              <Text style={styles.summaryLabel}>PAID ORDERS</Text>
               <Text style={styles.summaryValue}>{summary.completedCount}</Text>
             </View>
             <View style={styles.summaryItem}>
@@ -116,7 +111,7 @@ export const TransactionListFeed: React.FC<TransactionListFeedProps> = ({
           {/* Section Header */}
           <View style={styles.listSectionHeader}>
             <Text style={styles.listSectionTitle}>
-              Transactions ({orders.length})
+              Orders ({orders.length})
             </Text>
             <Text style={styles.listSectionSub}>Tap for full receipt & details</Text>
           </View>
@@ -129,7 +124,7 @@ export const TransactionListFeed: React.FC<TransactionListFeedProps> = ({
         loading && !refreshing ? (
           <View style={styles.emptyCard}>
             <ActivityIndicator size="large" color={tokens.colors.primaryContainer} />
-            <Text style={styles.loadingText}>Loading transactions...</Text>
+            <Text style={styles.loadingText}>Loading orders...</Text>
           </View>
         ) : fetchError ? (
           <ServerErrorState
@@ -144,7 +139,7 @@ export const TransactionListFeed: React.FC<TransactionListFeedProps> = ({
               size={44}
               color={tokens.colors.secondaryFixedDim}
             />
-            <Text style={styles.emptyTitle}>No matching transactions</Text>
+            <Text style={styles.emptyTitle}>No matching orders</Text>
             <Text style={styles.emptySub}>
               {searchQuery
                 ? 'No results for your search. Try different keywords.'
@@ -159,12 +154,12 @@ export const TransactionListFeed: React.FC<TransactionListFeedProps> = ({
         loadingMore ? (
           <View style={styles.loadingMoreRow}>
             <ActivityIndicator size="small" color={tokens.colors.primaryContainer} />
-            <Text style={styles.loadingMoreText}>Loading more transactions...</Text>
+            <Text style={styles.loadingMoreText}>Loading more orders...</Text>
           </View>
         ) : !hasMore && orders.length > 0 ? (
           <View style={styles.loadingMoreRow}>
             <Ionicons name="checkmark-circle-outline" size={14} color={tokens.colors.secondary} />
-            <Text style={styles.loadingMoreText}>All transactions loaded</Text>
+            <Text style={styles.loadingMoreText}>All orders loaded</Text>
           </View>
         ) : null
       }

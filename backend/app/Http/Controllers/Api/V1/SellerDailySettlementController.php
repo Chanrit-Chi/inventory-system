@@ -29,8 +29,12 @@ class SellerDailySettlementController extends BaseApiController
         $requestedSellerId = $request->input('seller_id');
 
         $role = strtoupper(trim($actor?->role ?? ''));
-        $isManager = in_array($role, ['SUPER_ADMIN', 'SUPERADMIN', 'ADMIN', 'MANAGER'], true)
-            || ($actor && ($actor->hasPermission('settlement:manage') || $actor->hasPermission('settlement:view') || $actor->hasPermission('payroll:view')));
+        $isManager = $actor && (
+            $role === 'SUPER_ADMIN'
+            || $actor->hasPermission('settlements:manage')
+            || $actor->hasPermission('settlements:view')
+            || $actor->hasPermission('payroll:view')
+        );
 
         // If regular staff tries to view someone else's settlement, restrict to their own ID
         if (!$isManager || empty($requestedSellerId)) {
@@ -140,8 +144,8 @@ class SellerDailySettlementController extends BaseApiController
         $targetDate = Carbon::parse($validated['confirmed_date'])->toDateString();
 
         $role = strtoupper(trim($actor->role ?? ''));
-        $isManager = in_array($role, ['SUPER_ADMIN', 'SUPERADMIN', 'ADMIN', 'MANAGER'], true)
-            || $actor->hasPermission('settlement:manage')
+        $isManager = $role === 'SUPER_ADMIN'
+            || $actor->hasPermission('settlements:manage')
             || $actor->hasPermission('payroll:manage');
 
         if ($requestedSellerId !== $actor->id && !$isManager) {

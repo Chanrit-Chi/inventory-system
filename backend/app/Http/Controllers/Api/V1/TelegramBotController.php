@@ -564,7 +564,13 @@ class TelegramBotController extends Controller
         }
 
         $user = $auth['user'];
-        $canSeeCost = in_array(strtoupper(trim((string) $user->role)), ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], true);
+        $canSeeCost = strtoupper(trim((string) $user->role)) === 'SUPER_ADMIN'
+            || $user->hasPermission('reports:view')
+            || $user->hasPermission('products:create')
+            || $user->hasPermission('products:update')
+            || $user->hasPermission('inventory:restock');
+        $canAdjustStock = strtoupper(trim((string) $user->role)) === 'SUPER_ADMIN'
+            || $user->hasPermission('inventory:adjust');
 
         try {
             $result = $this->scannerService->scan($request->input('code'));
@@ -590,7 +596,7 @@ class TelegramBotController extends Controller
                         'reorder_level'    => (int) $variant->reorder_level,
                         'retail_price'     => $sellingPrice,
                         'cost_price'       => $canSeeCost ? $costPrice : null,
-                        'can_adjust_stock' => $canSeeCost,
+                        'can_adjust_stock' => $canAdjustStock,
                         'attributes'       => $variant->attributeValues->map(fn ($av) => [
                             'name'  => $av->attribute?->name ?? 'Attr',
                             'value' => $av->value,
@@ -618,7 +624,7 @@ class TelegramBotController extends Controller
                         'reorder_level'    => (int) $v->reorder_level,
                         'retail_price'     => (float) ($v->selling_price_override ?? $v->selling_price ?? $product->selling_price ?? 0),
                         'cost_price'       => $canSeeCost ? (float) ($v->cost_price_override ?? $v->cost_price ?? $product->cost_price ?? 0) : null,
-                        'can_adjust_stock' => $canSeeCost,
+                        'can_adjust_stock' => $canAdjustStock,
                     ]),
                 ],
             ]);
@@ -655,11 +661,10 @@ class TelegramBotController extends Controller
         }
 
         $user = $auth['user'];
-        $role = strtoupper(trim((string) $user->role));
-        if (!in_array($role, ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], true)) {
+        if (strtoupper(trim((string) $user->role)) !== 'SUPER_ADMIN' && !$user->hasPermission('inventory:adjust')) {
             return response()->json([
                 'success' => false,
-                'message' => 'Permission denied. Only Managers and Administrators can adjust stock.',
+                'message' => 'Permission denied. Inventory adjustment permission is required.',
             ], 403);
         }
 

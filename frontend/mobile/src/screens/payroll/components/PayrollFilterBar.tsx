@@ -138,8 +138,8 @@ export const PayrollFilterBar: React.FC<PayrollFilterBarProps> = ({
       </View>
 
       {/* ── ROW 1: QUICK ACTIONS ───────────────────────────────────────────── */}
-      <View style={filterStyles.actionsRow}>
-        {Boolean(canManage) && (
+      {Boolean(canManage) && (
+        <View style={filterStyles.actionsRow}>
           <TouchableOpacity
             style={filterStyles.generateBtn}
             onPress={onOpenGenerate}
@@ -148,32 +148,32 @@ export const PayrollFilterBar: React.FC<PayrollFilterBarProps> = ({
             <Ionicons name="add" size={17} color="#FFFFFF" />
             <Text style={filterStyles.generateBtnText}>Generate</Text>
           </TouchableOpacity>
-        )}
 
-        <TouchableOpacity
-          style={filterStyles.actionOutlineBtn}
-          onPress={onOpenSalary}
-          activeOpacity={0.75}
-        >
-          <Ionicons name="wallet-outline" size={15} color={tokens.colors.primaryContainer} />
-          <Text style={filterStyles.actionOutlineBtnText}>Salaries & Reserves</Text>
-        </TouchableOpacity>
+          <TouchableOpacity
+            style={filterStyles.actionOutlineBtn}
+            onPress={onOpenSalary}
+            activeOpacity={0.75}
+          >
+            <Ionicons name="wallet-outline" size={15} color={tokens.colors.primaryContainer} />
+            <Text style={filterStyles.actionOutlineBtnText}>Salaries & Reserves</Text>
+          </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[filterStyles.actionOutlineBtn, selectionMode && filterStyles.actionOutlineBtnActive]}
-          onPress={onToggleSelectionMode}
-          activeOpacity={0.75}
-        >
-          <Ionicons
-            name={selectionMode ? 'close-circle' : 'checkbox-outline'}
-            size={15}
-            color={selectionMode ? tokens.colors.onPrimary : tokens.colors.primaryContainer}
-          />
-          <Text style={[filterStyles.actionOutlineBtnText, selectionMode && filterStyles.actionOutlineBtnTextActive]}>
-            {selectionMode ? 'Cancel' : 'Select'}
-          </Text>
-        </TouchableOpacity>
-      </View>
+          <TouchableOpacity
+            style={[filterStyles.actionOutlineBtn, selectionMode && filterStyles.actionOutlineBtnActive]}
+            onPress={onToggleSelectionMode}
+            activeOpacity={0.75}
+          >
+            <Ionicons
+              name={selectionMode ? 'close-circle' : 'checkbox-outline'}
+              size={15}
+              color={selectionMode ? tokens.colors.onPrimary : tokens.colors.primaryContainer}
+            />
+            <Text style={[filterStyles.actionOutlineBtnText, selectionMode && filterStyles.actionOutlineBtnTextActive]}>
+              {selectionMode ? 'Cancel' : 'Select'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* ── ROW 2: SEARCH & CLICK-TO-FILTER PERIOD BUTTON ───────────────────── */}
       <View style={filterStyles.searchRow}>

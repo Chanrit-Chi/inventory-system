@@ -23,7 +23,6 @@ import {
   deletePayroll,
   bulkUpdatePayrollStatus,
   fetchUserSalary,
-  setUserSalary,
   fetch13thMonthSavings,
   fetchCompany13thMonthReserves,
   record13thMonthPayout,
@@ -197,7 +196,6 @@ export default function PayrollScreen() {
   const [salaryDrafts, setSalaryDrafts] = useState<Record<string, string>>({})
   const [staffReserves, setStaffReserves] = useState<Record<string, number>>({})
   const [salaryLoading, setSalaryLoading] = useState(false)
-  const [savingSalaryFor, setSavingSalaryFor] = useState<string | null>(null)
 
   // Standalone Payout Modal
   const [standalonePayoutUser, setStandalonePayoutUser] = useState<UserAccount | null>(null)
@@ -238,7 +236,7 @@ export default function PayrollScreen() {
 
         const [res, usersData] = await Promise.all([
           fetchPayrolls(payrollsParams),
-          fetchUsers(),
+          fetchUsers().catch(() => [] as UserAccount[]),
         ])
 
         let list: Payroll[] = []
@@ -819,31 +817,6 @@ export default function PayrollScreen() {
     }
   }, [users])
 
-  const handleSaveSalary = async (userId: string) => {
-    const raw = salaryDrafts[userId]
-    const value = parseFloat(raw || '0')
-    if (isNaN(value) || value < 0) {
-      Alert.alert('Invalid Input', 'Base salary must be a positive number.')
-      return
-    }
-
-    setSavingSalaryFor(userId)
-    try {
-      await setUserSalary(userId, { base_salary: value })
-      const savingsRes = await fetch13thMonthSavings(userId)
-      const newReserve = savingsRes?.data?.available_balance ?? 0
-      setStaffReserves((prev) => ({ ...prev, [userId]: newReserve }))
-      setSalaryDrafts((prev) => ({ ...prev, [userId]: String(value) }))
-      await loadData()
-      Alert.alert('Saved', 'Base salary updated. Payroll calculations and reserves refreshed.')
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to update base salary.'
-      Alert.alert('Error', message)
-    } finally {
-      setSavingSalaryFor(null)
-    }
-  }
-
   const handleOpenStandalonePayout = (u: UserAccount | StaffThirteenthMonthReserve) => {
     const userId = 'id' in u ? u.id : u.user_id
     const available = 'available_balance' in u ? u.available_balance : staffReserves[userId] ?? 0
@@ -1061,7 +1034,7 @@ export default function PayrollScreen() {
         </>
       )}
 
-      {/* BASE SALARY & 13TH MONTH RESERVES MANAGER MODAL */}
+      {/* BASE SALARY & 13TH MONTH RESERVES OVERVIEW MODAL */}
       <SalaryManagementModal
         visible={salaryVisible}
         onClose={() => setSalaryVisible(false)}
@@ -1069,10 +1042,7 @@ export default function PayrollScreen() {
         salaryLoading={salaryLoading}
         salaryDrafts={salaryDrafts}
         staffReserves={staffReserves}
-        savingSalaryFor={savingSalaryFor}
         canManage={Boolean(can('payroll:manage'))}
-        onSaveSalary={handleSaveSalary}
-        onChangeSalaryDraft={(uid, val) => setSalaryDrafts((prev) => ({ ...prev, [uid]: val }))}
         onOpenStandalonePayout={handleOpenStandalonePayout}
       />
 

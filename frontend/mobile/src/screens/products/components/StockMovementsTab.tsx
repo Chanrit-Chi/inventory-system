@@ -268,8 +268,8 @@ export function StockMovementsTab({
                   activeOpacity={0.8}
                   accessibilityLabel="Stock In"
                 >
-                  <Ionicons name="enter" size={16} color={tokens.colors.onPrimary} />
-                  <Text style={tabStyles.quickActionText}>Stock In</Text>
+                  <Ionicons name="enter" size={16} color="#15803D" />
+                  <Text style={[tabStyles.quickActionText, { color: '#15803D' }]}>Stock In</Text>
                 </TouchableOpacity>
               )}
 
@@ -280,8 +280,8 @@ export function StockMovementsTab({
                   activeOpacity={0.8}
                   accessibilityLabel="Stock Adjustment"
                 >
-                  <Ionicons name="options" size={16} color={tokens.colors.onPrimary} />
-                  <Text style={tabStyles.quickActionText}>Stock Adjustment</Text>
+                  <Ionicons name="options" size={16} color="#924C00" />
+                  <Text style={[tabStyles.quickActionText, { color: '#924C00' }]}>Stock Adjustment</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -371,6 +371,13 @@ export function StockMovementsTab({
         const formattedRef = formatMovementReference(mov.referenceNumber)
         const formattedNotes = formatMovementNotes(mov.notes)
         const formattedTime = formatMovementTime(mov.createdAt)
+        const refToken = formattedRef ? formattedRef.replace(/^#/, '').toLowerCase() : ''
+        const isRedundantNote = Boolean(
+          refToken &&
+          formattedNotes &&
+          formattedNotes.toLowerCase().includes(refToken) &&
+          formattedNotes.length <= 48
+        )
 
         return (
           <View style={tabStyles.card}>
@@ -455,7 +462,7 @@ export function StockMovementsTab({
                 )}
               </View>
 
-              {Boolean(formattedNotes) && (
+              {Boolean(formattedNotes) && !isRedundantNote && (
                 <View style={tabStyles.notesBox}>
                   <Ionicons name="information-circle-outline" size={13} color={tokens.colors.secondary} />
                   <Text style={tabStyles.notesText}>{formattedNotes}</Text>
@@ -492,16 +499,19 @@ const tabStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 9,
+    minHeight: 44,
+    paddingVertical: 10,
     borderRadius: tokens.borderRadius.pill,
+    borderWidth: 1,
     gap: 6,
-    ...tokens.shadows.card,
   },
   stockInBtn: {
-    backgroundColor: tokens.colors.statusSuccess,
+    backgroundColor: '#E6F4EA',
+    borderColor: '#86EFAC',
   },
   adjustmentBtn: {
-    backgroundColor: tokens.colors.primaryContainer,
+    backgroundColor: '#FFF3E0',
+    borderColor: '#FFB781',
   },
   quickActionText: {
     color: tokens.colors.onPrimary,

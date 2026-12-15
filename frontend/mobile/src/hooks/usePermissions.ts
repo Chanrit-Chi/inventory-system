@@ -15,7 +15,7 @@ export const TAB_PERMISSION: Partial<Record<TabType, string>> = {
   suppliers: 'suppliers:view',
   expenses: 'expenses:view',
   reports: 'reports:view',
-  admin: 'users:manage',
+  admin: 'users:view',
   roles: 'roles:manage',
   'sales-channels': 'channels:view',
   'bank-accounts': 'payment-methods:view',
@@ -23,7 +23,7 @@ export const TAB_PERMISSION: Partial<Record<TabType, string>> = {
   'delivery-zones': 'delivery:view',
   settings: 'settings:*',
   payroll: 'payroll:view',
-  'daily-settlements': 'reports:view',
+  'daily-settlements': 'settlements:view',
 }
 
 /**
@@ -60,8 +60,10 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
     'purchase-orders:*',
     'pos:*',
     'sales:*',
-    'transactions:*',
+    'orders:cancel',
     'transactions:view',
+    'settlements:view',
+    'settlements:manage',
     'invoices:*',
     'quotations:*',
     'customers:*',
@@ -75,12 +77,13 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
     'users:*',
     'users:view',
     'users:manage',
-    'roles:manage',
     'audit:view',
     'settings:*',
   ],
   MANAGER: [
     'products:read',
+    'products:create',
+    'products:update',
     'categories:manage',
     'attributes:manage',
     'inventory:adjust',
@@ -90,7 +93,10 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
     'purchase-orders:*',
     'pos:*',
     'sales:*',
+    'orders:cancel',
     'transactions:view',
+    'settlements:view',
+    'settlements:manage',
     'invoices:*',
     'quotations:*',
     'customers:*',
@@ -100,6 +106,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
     'expenses:*',
     'payroll:view',
     'users:view',
+    'users:manage-sellers',
     'reports:view',
     'reports:export',
   ],
@@ -149,6 +156,9 @@ export function usePermissions() {
   const canAccessTab = useCallback((tab: TabType): boolean => {
     if (!currentUser) return false
     if (currentUser.role === 'SUPER_ADMIN') return true
+    if (tab === 'price-calculator') {
+      return currentUser.role === 'ADMIN'
+    }
 
     const required = TAB_PERMISSION[tab]
     if (!required) return true

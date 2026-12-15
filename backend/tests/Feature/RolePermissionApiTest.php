@@ -377,12 +377,12 @@ class RolePermissionApiTest extends TestCase
 
     public function test_user_immediately_gains_and_loses_endpoint_access_when_role_permissions_update(): void
     {
-        // 1. Initially, Manager attempts to create a user -> 403 Forbidden (no users:manage permission)
+        // 1. Initially, Manager attempts to create a MANAGER user -> 403 Forbidden (only has users:manage-sellers, not users:manage)
         $initialRes = $this->actingAs($this->manager, 'sanctum')->postJson('/api/v1/users', [
             'name'     => 'Dynamic Staff',
             'email'    => 'dynamic.staff@inventory.local',
             'password' => 'Pass123456!',
-            'role'     => 'SELLER',
+            'role'     => 'MANAGER',
         ]);
         $initialRes->assertStatus(403);
 
@@ -396,12 +396,12 @@ class RolePermissionApiTest extends TestCase
         );
         $grantRes->assertStatus(200);
 
-        // 3. Manager immediately attempts to create user again -> 201 Created!
+        // 3. Manager immediately attempts to create MANAGER user again -> 201 Created!
         $allowedRes = $this->actingAs($this->manager, 'sanctum')->postJson('/api/v1/users', [
             'name'     => 'Dynamic Staff',
             'email'    => 'dynamic.staff@inventory.local',
             'password' => 'Pass123456!',
-            'role'     => 'SELLER',
+            'role'     => 'MANAGER',
         ]);
         $allowedRes->assertStatus(201)
             ->assertJson([
@@ -419,12 +419,12 @@ class RolePermissionApiTest extends TestCase
         );
         $revokeRes->assertStatus(200);
 
-        // 5. Manager immediately attempts to create another user -> 403 Forbidden!
+        // 5. Manager immediately attempts to create another MANAGER user -> 403 Forbidden!
         $blockedRes = $this->actingAs($this->manager, 'sanctum')->postJson('/api/v1/users', [
             'name'     => 'Another Staff',
             'email'    => 'another.staff@inventory.local',
             'password' => 'Pass123456!',
-            'role'     => 'SELLER',
+            'role'     => 'MANAGER',
         ]);
         $blockedRes->assertStatus(403);
     }

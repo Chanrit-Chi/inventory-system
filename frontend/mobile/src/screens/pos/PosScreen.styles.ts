@@ -6,6 +6,12 @@ export const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: tokens.colors.background,
   },
+  persistentHeaderWrap: {
+    backgroundColor: tokens.colors.background,
+    borderBottomWidth: 1,
+    borderBottomColor: tokens.colors.borderSubtle,
+    zIndex: 10,
+  },
   collapsibleHeaderWrap: {
     position: 'absolute',
     top: 0,
@@ -83,9 +89,8 @@ export const styles = StyleSheet.create({
     paddingVertical: 0,
   },
   categoriesWrapper: {
-    paddingVertical: tokens.spacing.xs + 2,
-    borderBottomWidth: 1,
-    borderBottomColor: tokens.colors.borderSubtle,
+    paddingTop: 2,
+    paddingBottom: 8,
   },
   categoriesList: {
     paddingHorizontal: tokens.spacing.md,

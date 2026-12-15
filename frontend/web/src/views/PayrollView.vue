@@ -3,6 +3,7 @@ import { onMounted, ref, computed, watch } from 'vue'
 import { usePayrollStore, type Payroll, type StaffThirteenthMonthReserve } from '@/stores/payrollStore'
 import { useUserStore } from '@/stores/userStore'
 import { useToast } from '@/composables/useToast'
+import { usePermissions } from '@/composables/usePermissions'
 import {
   Users,
   Plus,
@@ -62,6 +63,8 @@ import PayrollBaseSalaryModal from '@/components/payroll/PayrollBaseSalaryModal.
 const toast = useToast()
 const store = usePayrollStore()
 const userStore = useUserStore()
+const { can } = usePermissions()
+const canManagePayroll = computed(() => can('payroll:manage'))
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -128,9 +131,8 @@ const singleStaffId = ref('')
 const multiSelectedStaffIds = ref<Set<string>>(new Set())
 const isGenerating = ref(false)
 
-// Base Salary Management State
+// Base Salary Overview State
 const salaryDrafts = ref<Record<string, number>>({})
-const salarySavingUser = ref<string | null>(null)
 
 // Standalone 13th-Month Payout State
 const standaloneUserId = ref('')
@@ -359,7 +361,7 @@ async function loadData() {
         year: filterYear.value !== 'ALL' ? filterYear.value : undefined,
         status: filterStatus.value !== 'ALL' ? filterStatus.value : undefined,
       }),
-      userStore.fetchUsers()
+      userStore.fetchUsers().catch(() => {}),
     ])
   } catch (err) {
     const e = err as { message?: string }
@@ -607,24 +609,6 @@ function openSalaryManagement() {
   showSalaryModal.value = true
 }
 
-async function saveSalaryForUser(userId: string) {
-  const amount = salaryDrafts.value[userId]
-  if (amount === undefined || isNaN(amount) || amount < 0) {
-    toast.error('Please enter a valid base salary')
-    return
-  }
-  salarySavingUser.value = userId
-  try {
-    await store.setUserSalary(userId, { base_salary: amount, currency: 'USD' })
-    toast.success('Base salary updated')
-  } catch (err) {
-    const e = err as { message?: string }
-    toast.error(e.message || 'Failed to save base salary')
-  } finally {
-    salarySavingUser.value = null
-  }
-}
-
 // 13th-Month Reserves Tab Handlers
 async function switchTabToReserves() {
   activeMainTab.value = 'RESERVES'
@@ -728,7 +712,7 @@ onMounted(async () => {
       </div>
 
       <div class="flex items-center gap-2 flex-wrap">
-        <Button variant="outline" size="sm" class="h-9 px-3 gap-1.5 text-xs" @click="openSalaryManagement">
+        <Button v-if="canManagePayroll" variant="outline" size="sm" class="h-9 px-3 gap-1.5 text-xs" @click="openSalaryManagement">
           <CreditCard :size="14" />
           <span>Base Salaries</span>
         </Button>
@@ -736,7 +720,7 @@ onMounted(async () => {
           <Gift :size="14" />
           <span>13th-Month Reserves</span>
         </Button>
-        <Button variant="primary" size="sm" class="h-9 px-3.5 gap-1.5" @click="showGenerateModal = true">
+        <Button v-if="canManagePayroll" variant="primary" size="sm" class="h-9 px-3.5 gap-1.5" @click="showGenerateModal = true">
           <Plus :size="15" />
           <span>Generate Payroll</span>
         </Button>
@@ -864,7 +848,7 @@ onMounted(async () => {
         </div>
 
         <!-- Bulk Action Bar when rows are selected -->
-        <div v-if="selectedIds.size > 0" class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border bg-primary/5 -mx-4 -mb-4 p-3 rounded-b-xl">
+        <div v-if="canManagePayroll && selectedIds.size > 0" class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border bg-primary/5 -mx-4 -mb-4 p-3 rounded-b-xl">
           <div class="flex items-center gap-2 flex-wrap">
             <Badge variant="primary" class="font-mono text-xs font-bold">{{ selectedIds.size }} Selected</Badge>
             <div class="flex items-center gap-1.5 text-xs">
@@ -942,7 +926,7 @@ onMounted(async () => {
           description="No staff payroll entries found for the selected period or filter criteria."
         >
           <template #action>
-            <Button variant="primary" size="sm" class="gap-1.5 mt-2" @click="showGenerateModal = true">
+            <Button v-if="canManagePayroll" variant="primary" size="sm" class="gap-1.5 mt-2" @click="showGenerateModal = true">
               <Plus :size="15" />
               <span>Generate Payroll</span>
             </Button>
@@ -953,7 +937,7 @@ onMounted(async () => {
           <Table>
             <TableHeader>
               <TableRow class="bg-muted/40">
-                <TableHead class="w-10 text-center">
+                <TableHead v-if="canManagePayroll" class="w-10 text-center">
                   <input
                     type="checkbox"
                     class="rounded border-input text-primary focus:ring-primary h-3.5 w-3.5"
@@ -981,7 +965,7 @@ onMounted(async () => {
                 ]"
               >
                 <!-- Checkbox -->
-                <TableCell class="text-center">
+                <TableCell v-if="canManagePayroll" class="text-center">
                   <input
                     type="checkbox"
                     class="rounded border-input text-primary focus:ring-primary h-3.5 w-3.5"
@@ -1076,6 +1060,7 @@ onMounted(async () => {
                     <!-- DRAFT Row Actions: Finalize + Edit + Slip + Delete -->
                     <template v-if="p.status === 'DRAFT'">
                       <Button
+                        v-if="canManagePayroll"
                         variant="outline"
                         size="sm"
                         class="h-7 px-2.5 text-xs gap-1 text-primary border-primary/30 hover:bg-primary/10 font-medium"
@@ -1090,11 +1075,11 @@ onMounted(async () => {
                         variant="ghost"
                         size="sm"
                         class="h-7 px-2 text-xs gap-1 text-muted-foreground hover:text-foreground"
-                        title="View / Edit Calculation"
+                        :title="canManagePayroll ? 'View / Edit Calculation' : 'View Calculation'"
                         @click="openDetail(p)"
                       >
                         <Edit3 :size="12" />
-                        <span>Edit</span>
+                        <span>{{ canManagePayroll ? 'Edit' : 'View' }}</span>
                       </Button>
 
                       <Button
@@ -1109,6 +1094,7 @@ onMounted(async () => {
                       </Button>
 
                       <Button
+                        v-if="canManagePayroll"
                         variant="ghost"
                         size="sm"
                         class="h-7 w-7 p-0 text-destructive hover:bg-destructive/10"
@@ -1122,6 +1108,7 @@ onMounted(async () => {
                     <!-- FINALIZED Row Actions: Reopen + Pay + View + Slip -->
                     <template v-else-if="p.status === 'FINALIZED'">
                       <Button
+                        v-if="canManagePayroll"
                         variant="outline"
                         size="sm"
                         class="h-7 px-2 text-xs gap-1 text-muted-foreground hover:text-foreground font-medium"
@@ -1133,6 +1120,7 @@ onMounted(async () => {
                       </Button>
 
                       <Button
+                        v-if="canManagePayroll"
                         variant="primary"
                         size="sm"
                         class="h-7 px-2.5 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white border-0 shadow-xs font-semibold"
@@ -1414,6 +1402,7 @@ onMounted(async () => {
                 <TableCell class="text-right">
                   <div class="flex items-center justify-end gap-1.5">
                     <Button
+                      v-if="canManagePayroll"
                       variant="primary"
                       size="sm"
                       class="h-8 px-3 text-xs gap-1 font-semibold"
@@ -1668,7 +1657,7 @@ onMounted(async () => {
                 min="1"
                 max="31"
                 class="h-9 font-mono"
-                :disabled="editingPayroll.status !== 'DRAFT'"
+                :disabled="!canManagePayroll || editingPayroll.status !== 'DRAFT'"
                 placeholder="26"
               />
             </div>
@@ -1690,7 +1679,7 @@ onMounted(async () => {
                   min="0"
                   step="0.5"
                   class="h-9 font-mono"
-                  :disabled="editingPayroll.status !== 'DRAFT'"
+                  :disabled="!canManagePayroll || editingPayroll.status !== 'DRAFT'"
                   placeholder="0"
                 />
                 <span class="text-[10px] text-emerald-600 dark:text-emerald-400 block mt-1 font-medium">
@@ -1705,7 +1694,7 @@ onMounted(async () => {
                   min="0"
                   step="0.5"
                   class="h-9 font-mono"
-                  :disabled="editingPayroll.status !== 'DRAFT'"
+                  :disabled="!canManagePayroll || editingPayroll.status !== 'DRAFT'"
                   placeholder="0"
                 />
                 <span class="text-[10px] text-destructive block mt-1 font-medium">
@@ -1731,7 +1720,7 @@ onMounted(async () => {
                     ? 'bg-primary text-primary-foreground shadow-xs'
                     : 'text-muted-foreground hover:text-foreground'
                 ]"
-                :disabled="editingPayroll.status !== 'DRAFT'"
+                :disabled="!canManagePayroll || editingPayroll.status !== 'DRAFT'"
                 @click="incentiveMode = 'AUTO'"
               >
                 <Zap :size="12" />
@@ -1745,7 +1734,7 @@ onMounted(async () => {
                     ? 'bg-primary text-primary-foreground shadow-xs'
                     : 'text-muted-foreground hover:text-foreground'
                 ]"
-                :disabled="editingPayroll.status !== 'DRAFT'"
+                :disabled="!canManagePayroll || editingPayroll.status !== 'DRAFT'"
                 @click="incentiveMode = 'MANUAL'"
               >
                 <Edit3 :size="12" />
@@ -1771,7 +1760,7 @@ onMounted(async () => {
                 min="0"
                 step="5"
                 class="h-9 font-mono"
-                :disabled="editingPayroll.status !== 'DRAFT'"
+                :disabled="!canManagePayroll || editingPayroll.status !== 'DRAFT'"
                 placeholder="0.00"
               />
             </div>
@@ -1799,7 +1788,7 @@ onMounted(async () => {
                     min="0"
                     step="5"
                     class="h-9 font-mono pl-6"
-                    :disabled="editingPayroll.status !== 'DRAFT'"
+                    :disabled="!canManagePayroll || editingPayroll.status !== 'DRAFT'"
                     placeholder="0.00"
                   />
                 </div>
@@ -1819,7 +1808,7 @@ onMounted(async () => {
                     min="0"
                     step="5"
                     class="h-9 font-mono pl-6"
-                    :disabled="editingPayroll.status !== 'DRAFT'"
+                    :disabled="!canManagePayroll || editingPayroll.status !== 'DRAFT'"
                     placeholder="0.00"
                   />
                 </div>
@@ -1839,7 +1828,7 @@ onMounted(async () => {
                     min="0"
                     step="5"
                     class="h-9 font-mono pl-6"
-                    :disabled="editingPayroll.status !== 'DRAFT'"
+                    :disabled="!canManagePayroll || editingPayroll.status !== 'DRAFT'"
                     placeholder="0.00"
                   />
                 </div>
@@ -1859,7 +1848,7 @@ onMounted(async () => {
                     min="0"
                     step="5"
                     class="h-9 font-mono pl-6"
-                    :disabled="editingPayroll.status !== 'DRAFT'"
+                    :disabled="!canManagePayroll || editingPayroll.status !== 'DRAFT'"
                     placeholder="0.00"
                   />
                 </div>
@@ -1902,7 +1891,7 @@ onMounted(async () => {
                 ]"
                 role="switch"
                 :aria-checked="includeThirteenthPayout"
-                :disabled="editingPayroll.status !== 'DRAFT'"
+                :disabled="!canManagePayroll || editingPayroll.status !== 'DRAFT'"
                 @click="() => { if (editingPayroll!.status === 'DRAFT') includeThirteenthPayout = !includeThirteenthPayout }"
               >
                 <span
@@ -1932,7 +1921,7 @@ onMounted(async () => {
                 min="0"
                 step="10"
                 class="h-9 font-mono"
-                :disabled="editingPayroll.status !== 'DRAFT'"
+                :disabled="!canManagePayroll || editingPayroll.status !== 'DRAFT'"
                 placeholder="0.00"
               />
               <p class="text-[10px] text-muted-foreground">
@@ -2029,8 +2018,12 @@ onMounted(async () => {
 
         <!-- Lifecycle-aware Action Bar -->
         <DialogFooter class="gap-2 mt-4 flex-wrap sm:flex-nowrap">
+          <template v-if="!canManagePayroll">
+            <Button variant="primary" class="w-full sm:w-auto" @click="showDetailModal = false">Close</Button>
+          </template>
+
           <!-- DRAFT: Delete (left) | Save Draft | Finalize -->
-          <template v-if="editingPayroll?.status === 'DRAFT'">
+          <template v-else-if="editingPayroll?.status === 'DRAFT'">
             <Button
               variant="outline"
               class="text-destructive border-destructive/40 hover:bg-destructive/8 gap-1 sm:mr-auto"
@@ -2081,8 +2074,6 @@ onMounted(async () => {
       v-model:open="showSalaryModal"
       :active-staff-users="activeStaffUsers"
       :salary-drafts="salaryDrafts"
-      :salary-saving-user="salarySavingUser"
-      @save="saveSalaryForUser"
     />
 
     <!-- ========================================================================= -->

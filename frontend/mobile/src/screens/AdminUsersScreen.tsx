@@ -15,7 +15,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { adminUserSchema, AdminUserFormValues } from '../utils/validation'
 import { useAuth } from '../context/AuthContext'
 import { useDebounce } from '../hooks/useDebounce'
-import { usePermissions } from '../hooks/usePermissions'
+import { usePermissions, ROLE_DEFAULT_PERMISSIONS } from '../hooks/usePermissions'
 import { useToast } from '../context/ToastContext'
 import { copyToClipboard } from '../utils/clipboard'
 import { generateSecureTemporaryPassword } from '../utils/password'
@@ -60,62 +60,23 @@ const DEFAULT_GROUPS: PermissionGroup[] = [
     name: 'Administrator',
     slug: 'ADMIN',
     description: 'Operations administrator with broad management access',
-    permissions: [
-      'products:*',
-      'suppliers:*',
-      'purchase-orders:*',
-      'inventory:*',
-      'sales:*',
-      'invoices:*',
-      'quotations:*',
-      'customers:*',
-      'expenses:*',
-      'payroll:*',
-      'reports:*',
-      'users:*',
-      'roles:manage',
-      'settings:*',
-    ],
+    permissions: ROLE_DEFAULT_PERMISSIONS.ADMIN,
     userCount: 0,
   },
   {
     id: 'grp-manager',
     name: 'Store Manager',
     slug: 'MANAGER',
-    description: 'Store manager handling inventory, suppliers, sales, and daily operations',
-    permissions: [
-      'products:read',
-      'suppliers:view',
-      'purchase-orders:*',
-      'inventory:adjust',
-      'inventory:restock',
-      'pos:*',
-      'sales:*',
-      'invoices:*',
-      'quotations:*',
-      'customers:*',
-      'expenses:*',
-      'payroll:view',
-      'reports:view',
-      'reports:export',
-    ],
+    description: 'Store manager handling catalog, inventory, operations, seller accounts, and reports',
+    permissions: ROLE_DEFAULT_PERMISSIONS.MANAGER,
     userCount: 0,
   },
   {
     id: 'grp-seller',
     name: 'Sales Floor / Cashier',
     slug: 'SELLER',
-    description: 'Cashier & floor sales associate with POS, quotes, and catalog access',
-    permissions: [
-      'pos:checkout',
-      'products:read',
-      'inventory:scan',
-      'quotations:create',
-      'invoices:view',
-      'invoices:record-payment',
-      'customers:view',
-      'transactions:view',
-    ],
+    description: 'Cashier & floor sales associate with POS, quotes, and invoice collection access',
+    permissions: ROLE_DEFAULT_PERMISSIONS.SELLER,
     userCount: 0,
   },
 ]
@@ -123,7 +84,28 @@ const DEFAULT_GROUPS: PermissionGroup[] = [
 export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({ onNavigate }) => {
   const { showToast } = useToast()
   const { currentUser } = useAuth()
-  const { can } = usePermissions()
+  const { can, isSuperAdmin } = usePermissions()
+  const canManageAll = can('users:manage') || can('users:*')
+  const canManageSellers = can('users:manage-sellers')
+  const canCreateUsers = canManageAll || canManageSellers
+  const canViewSalaries = isSuperAdmin || can('users:manage') || can('payroll:manage')
+
+  const allowedRoles = useMemo<UserRole[]>(() => {
+    if (isSuperAdmin) return ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'SELLER']
+    if (canManageAll) return ['ADMIN', 'MANAGER', 'SELLER']
+    return ['SELLER']
+  }, [isSuperAdmin, canManageAll])
+
+  const canManageUser = useCallback(
+    (u: UserAccount): boolean => {
+      if (isSuperAdmin) return true
+      if (canManageAll) return u.role !== 'SUPER_ADMIN'
+      if (canManageSellers) return u.role === 'SELLER'
+      return false
+    },
+    [isSuperAdmin, canManageAll, canManageSellers]
+  )
+
   const [activeTab, setActiveTab] = useState<'users' | 'permissions' | 'audit'>('users')
   const [users, setUsers] = useState<UserAccount[]>([])
   const [usersLoading, setUsersLoading] = useState(false)
@@ -546,8 +528,7 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({ onNavigate }
             hire_date: data.hire_date || '',
             probation_exempt: data.probation_exempt,
             notes: data.notes || '',
-            base_salary: parsedSalary,
-            salary_reason: data.salary_reason || '',
+            ...(canViewSalaries ? { base_salary: parsedSalary, salary_reason: data.salary_reason || '' } : {}),
             isActive: data.isActive,
             is_test_account: data.is_test_account,
           })
@@ -592,8 +573,12 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({ onNavigate }
             hire_date: data.hire_date || new Date().toISOString().split('T')[0],
             probation_exempt: data.probation_exempt,
             notes: data.notes,
-            base_salary: parsedSalary,
-            salary_reason: data.salary_reason || 'Initial Starting Salary Package',
+            ...(canViewSalaries
+              ? {
+                  base_salary: parsedSalary,
+                  salary_reason: data.salary_reason || 'Initial Starting Salary Package',
+                }
+              : {}),
             is_test_account: data.is_test_account,
           })
         } catch {
@@ -674,7 +659,7 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({ onNavigate }
     }
   }
 
-  if (currentUser && currentUser.role !== 'SUPER_ADMIN' && currentUser.role !== 'ADMIN') {
+  if (currentUser && !can('users:view') && !can('users:manage') && !can('users:manage-sellers')) {
     return (
       <View style={[styles.container, styles.unauthorizedContainer]}>
         <View style={styles.unauthorizedBox}>
@@ -683,7 +668,7 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({ onNavigate }
           </View>
           <Text style={styles.unauthorizedTitle}>Access Restricted</Text>
           <Text style={styles.unauthorizedSub}>
-            Staff & User Management is strictly restricted to Administrators.
+            Staff & User Directory access requires staff viewing or management permissions.
           </Text>
           <TouchableOpacity
             style={styles.backHomeBtn}
@@ -726,7 +711,7 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({ onNavigate }
             </TouchableOpacity>
           )}
         </View>
-        {Boolean(activeTab === 'users' && can('users:manage')) && (
+        {Boolean(activeTab === 'users' && canCreateUsers) && (
           <TouchableOpacity style={styles.addIconBtn} onPress={handleOpenCreate} accessibilityLabel="Add User">
             <Ionicons name="person-add" size={17} color={tokens.colors.onPrimary} />
           </TouchableOpacity>
@@ -761,7 +746,9 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({ onNavigate }
             <StaffManagementTab
               users={users}
               usersLoading={usersLoading}
-              canManage={Boolean(can('users:manage'))}
+              canManage={Boolean(canCreateUsers)}
+              canManageUser={canManageUser}
+              canViewSalaries={canViewSalaries}
               onSelectUserDetail={(u) => {
                 setSelectedDetailUser(u)
                 setDetailModalOpen(true)
@@ -793,6 +780,8 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({ onNavigate }
         formIsActive={formIsActive}
         formDailyRate={formDailyRate}
         formThirteenthMonthAccrual={formThirteenthMonthAccrual}
+        allowedRoles={allowedRoles}
+        canEditSalary={canViewSalaries}
         onClose={() => setUserModalOpen(false)}
         onSubmit={handleSubmit(onSubmit)}
       />

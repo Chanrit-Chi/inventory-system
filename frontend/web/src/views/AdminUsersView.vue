@@ -3,6 +3,7 @@ import { ref, computed, onMounted, reactive, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import api, { ApiError } from '@/api/axios'
 import { useToast } from '@/composables/useToast'
+import { usePermissions, ROLE_DEFAULT_PERMISSIONS } from '@/composables/usePermissions'
 import {
   Users,
   Shield,
@@ -56,6 +57,21 @@ import ResetPasswordModal from '@/components/admin/ResetPasswordModal.vue'
 
 const router = useRouter()
 const toast = useToast()
+const { can, isSuperAdmin } = usePermissions()
+
+const canManageAllUsers = computed(() => can('users:manage') || can('users:*'))
+const canManageSellers = computed(() => can('users:manage-sellers'))
+const canCreateUsers = computed(() => canManageAllUsers.value || canManageSellers.value)
+const canViewSalaries = computed(() => isSuperAdmin.value || can('users:manage') || can('payroll:manage'))
+const canViewRolesTab = computed(() => can('roles:manage'))
+const canViewAuditTab = computed(() => can('audit:view'))
+
+function canEditTarget(u: UserAccount): boolean {
+  if (isSuperAdmin.value) return true
+  if (canManageAllUsers.value) return u.role !== 'SUPER_ADMIN'
+  if (canManageSellers.value) return u.role === 'SELLER'
+  return false
+}
 
 // --- Types ---
 type UserRole = 'SUPER_ADMIN' | 'ADMIN' | 'MANAGER' | 'SELLER'
@@ -292,8 +308,12 @@ const auditDatePresetOptions = [
   { label: 'Custom Range', value: 'custom' },
 ]
 
-const ROLE_OPTIONS: UserRole[] = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'SELLER']
-const roleSelectOptions = computed(() => ROLE_OPTIONS.map(r => ({ label: r, value: r })))
+const availableRoles = computed<UserRole[]>(() => {
+  if (isSuperAdmin.value) return ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'SELLER']
+  if (canManageAllUsers.value) return ['ADMIN', 'MANAGER', 'SELLER']
+  return ['SELLER']
+})
+const roleSelectOptions = computed(() => availableRoles.value.map(r => ({ label: r, value: r })))
 
 const DEPARTMENT_OPTIONS = [
   'Main Counter',
@@ -326,62 +346,23 @@ const PERMISSION_GROUPS: PermissionGroup[] = [
     name: 'Administrator',
     slug: 'ADMIN',
     description: 'Operations administrator with broad system management and staff permissions',
-    permissions: [
-      'products:*',
-      'suppliers:*',
-      'purchase-orders:*',
-      'inventory:*',
-      'sales:*',
-      'invoices:*',
-      'quotations:*',
-      'customers:*',
-      'expenses:*',
-      'payroll:*',
-      'reports:*',
-      'users:*',
-      'roles:manage',
-      'settings:*',
-    ],
+    permissions: ROLE_DEFAULT_PERMISSIONS.ADMIN,
     userCount: 0,
   },
   {
     id: 'grp-manager',
     name: 'Store Manager',
     slug: 'MANAGER',
-    description: 'Store manager handling inventory, suppliers, sales, and daily operations',
-    permissions: [
-      'products:read',
-      'suppliers:view',
-      'purchase-orders:*',
-      'inventory:adjust',
-      'inventory:restock',
-      'pos:*',
-      'sales:*',
-      'invoices:*',
-      'quotations:*',
-      'customers:*',
-      'expenses:*',
-      'payroll:view',
-      'reports:view',
-      'reports:export',
-    ],
+    description: 'Store manager handling catalog, inventory, operations, seller accounts, and reports',
+    permissions: ROLE_DEFAULT_PERMISSIONS.MANAGER,
     userCount: 0,
   },
   {
     id: 'grp-seller',
     name: 'Sales Floor / Cashier',
     slug: 'SELLER',
-    description: 'Cashier & floor sales associate with POS, quotes, and catalog access',
-    permissions: [
-      'pos:checkout',
-      'products:read',
-      'inventory:scan',
-      'quotations:create',
-      'invoices:view',
-      'invoices:record-payment',
-      'customers:view',
-      'transactions:view',
-    ],
+    description: 'Cashier & floor sales associate with POS, quotes, and invoice collection access',
+    permissions: ROLE_DEFAULT_PERMISSIONS.SELLER,
     userCount: 0,
   },
 ]
@@ -718,12 +699,16 @@ async function submitUserForm() {
         department: userForm.department.trim() || null,
         hire_date: userForm.hire_date || null,
         probation_exempt: Boolean(userForm.probation_exempt),
-        base_salary: parsedSalary,
-        salary_reason: userForm.salary_reason.trim() || undefined,
         notes: userForm.notes.trim() || null,
         is_active: Boolean(userForm.is_active),
         isActive: Boolean(userForm.is_active),
         is_test_account: Boolean(userForm.is_test_account),
+      }
+      if (canViewSalaries.value) {
+        payload.base_salary = parsedSalary
+        if (userForm.salary_reason.trim()) {
+          payload.salary_reason = userForm.salary_reason.trim()
+        }
       }
       if (userForm.password && userForm.password.length >= 8) {
         payload.password = userForm.password
@@ -745,11 +730,13 @@ async function submitUserForm() {
         department: userForm.department.trim() || null,
         hire_date: userForm.hire_date || new Date().toISOString().slice(0, 10),
         probation_exempt: Boolean(userForm.probation_exempt),
-        base_salary: parsedSalary,
-        salary_reason: userForm.salary_reason.trim() || 'Initial Starting Salary Package',
         notes: userForm.notes.trim() || null,
         password: userForm.password,
         is_test_account: Boolean(userForm.is_test_account),
+      }
+      if (canViewSalaries.value) {
+        payload.base_salary = parsedSalary
+        payload.salary_reason = userForm.salary_reason.trim() || 'Initial Starting Salary Package'
       }
       const res = await api.post('/users', payload)
       const created: UserAccount | undefined = res.data?.data
@@ -1111,7 +1098,7 @@ onMounted(() => {
           <span>Refresh</span>
         </Button>
         <Button
-          v-if="activeTab === 'staff'"
+          v-if="activeTab === 'staff' && canCreateUsers"
           id="btn-open-create-user"
           variant="primary"
           size="sm"
@@ -1125,7 +1112,7 @@ onMounted(() => {
     </div>
 
     <!-- Top KPI StatCards -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" :class="canViewSalaries ? 'lg:grid-cols-4' : 'lg:grid-cols-3'">
       <StatCard
         label="Total Staff"
         :value="users.length"
@@ -1141,6 +1128,7 @@ onMounted(() => {
         icon-variant="success"
       />
       <StatCard
+        v-if="canViewSalaries"
         label="Monthly Payroll Base"
         :value="fmtMoney(totalPayrollBase)"
         sub="Base salary commitment"
@@ -1169,6 +1157,7 @@ onMounted(() => {
       </button>
 
       <button
+        v-if="canViewRolesTab"
         id="tab-permissions"
         class="px-4 py-2 text-xs font-semibold border-b-2 transition-colors flex items-center gap-1.5 cursor-pointer"
         :class="activeTab === 'permissions' ? 'border-cta text-primary font-bold' : 'border-transparent text-muted-foreground hover:text-foreground'"
@@ -1179,6 +1168,7 @@ onMounted(() => {
       </button>
 
       <button
+        v-if="canViewAuditTab"
         id="tab-audit"
         class="px-4 py-2 text-xs font-semibold border-b-2 transition-colors flex items-center gap-1.5 cursor-pointer"
         :class="activeTab === 'audit' ? 'border-cta text-primary font-bold' : 'border-transparent text-muted-foreground hover:text-foreground'"
@@ -1258,7 +1248,7 @@ onMounted(() => {
           :description="userSearch.trim() ? 'No staff match your search query.' : 'Add your first staff member to start managing your team.'"
         >
           <template #action>
-            <Button v-if="!userSearch.trim()" variant="primary" size="sm" class="gap-1.5 font-bold" @click="openCreateModal">
+            <Button v-if="!userSearch.trim() && canCreateUsers" variant="primary" size="sm" class="gap-1.5 font-bold" @click="openCreateModal">
               <Plus :size="15" />
               <span>Add Staff Member</span>
             </Button>
@@ -1274,7 +1264,7 @@ onMounted(() => {
                 <TableHead>Access Role</TableHead>
                 <TableHead>Department / Branch</TableHead>
                 <TableHead>Hire Date</TableHead>
-                <TableHead class="font-mono">Monthly Base</TableHead>
+                <TableHead v-if="canViewSalaries" class="font-mono">Monthly Base</TableHead>
                 <TableHead class="text-center">Status</TableHead>
                 <TableHead class="text-right">Actions</TableHead>
               </TableRow>
@@ -1329,7 +1319,7 @@ onMounted(() => {
                 <TableCell class="text-xs font-mono text-muted-foreground">
                   {{ fmtDateOnly(u.hire_date) }}
                 </TableCell>
-                <TableCell class="font-mono text-xs font-semibold text-foreground tabular-nums">
+                <TableCell v-if="canViewSalaries" class="font-mono text-xs font-semibold text-foreground tabular-nums">
                   {{ fmtMoney(u.base_salary) }}
                 </TableCell>
                 <TableCell class="text-center">
@@ -1342,6 +1332,7 @@ onMounted(() => {
                       {{ isUserActive(u) ? 'ACTIVE' : 'INACTIVE' }}
                     </Badge>
                     <Switch
+                      v-if="canEditTarget(u)"
                       :checked="isUserActive(u)"
                       :disabled="toggleLoadingId === u.id || u.role === 'SUPER_ADMIN'"
                       @update:checked="() => toggleUserActive(u)"
@@ -1354,13 +1345,14 @@ onMounted(() => {
                       variant="ghost"
                       size="sm"
                       class="h-8 px-2 text-xs gap-1 text-primary hover:bg-surface-subtle hover:text-cta"
-                      title="View Performance & Salary Raises"
+                      :title="canViewSalaries ? 'View Performance & Salary Raises' : 'View Staff Profile & Performance'"
                       @click="openDetailModal(u)"
                     >
                       <BarChart2 :size="13" />
                       <span>Details</span>
                     </Button>
                     <Button
+                      v-if="canEditTarget(u)"
                       :id="`btn-edit-user-${u.id}`"
                       variant="ghost"
                       size="sm"
@@ -1371,6 +1363,7 @@ onMounted(() => {
                       <span>Edit</span>
                     </Button>
                     <Button
+                      v-if="canEditTarget(u)"
                       :id="`btn-reset-pwd-${u.id}`"
                       variant="ghost"
                       size="sm"
@@ -1382,6 +1375,7 @@ onMounted(() => {
                       <span>Reset Pwd</span>
                     </Button>
                     <Button
+                      v-if="canEditTarget(u)"
                       :id="`btn-delete-user-${u.id}`"
                       variant="ghost"
                       size="sm"
@@ -1416,6 +1410,7 @@ onMounted(() => {
               {{ PERMISSION_GROUPS.length }} Roles
             </Badge>
             <Button
+              v-if="canViewRolesTab"
               variant="primary"
               size="sm"
               class="h-8 px-3 gap-1.5 text-xs font-bold"
@@ -1904,7 +1899,7 @@ onMounted(() => {
               </div>
               <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <button
-                  v-for="r in ROLE_OPTIONS"
+                  v-for="r in availableRoles"
                   :key="r"
                   type="button"
                   class="p-2.5 rounded-lg border text-left flex flex-col gap-1 transition-all cursor-pointer select-none"
@@ -1939,7 +1934,7 @@ onMounted(() => {
           </div>
 
           <!-- SECTION 3: COMPENSATION & SALARY SETUP -->
-          <div class="rounded-xl border border-border bg-card p-4 flex flex-col gap-3 shadow-2xs">
+          <div v-if="canViewSalaries" class="rounded-xl border border-border bg-card p-4 flex flex-col gap-3 shadow-2xs">
             <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 border-b border-border/60 pb-2">
               <DollarSign :size="15" class="text-emerald-600 dark:text-emerald-400" />
               <span>3. Compensation & Base Salary Setup</span>
@@ -2041,7 +2036,7 @@ onMounted(() => {
               </div>
             </div>
 
-            <Button variant="outline" size="sm" class="h-8 px-3 text-xs font-semibold gap-1.5 border-border bg-surface hover:bg-surface-subtle shrink-0" @click="openRaiseModal">
+            <Button v-if="canViewSalaries" variant="outline" size="sm" class="h-8 px-3 text-xs font-semibold gap-1.5 border-border bg-surface hover:bg-surface-subtle shrink-0" @click="openRaiseModal">
               <TrendingUp :size="13" class="text-emerald-600 dark:text-emerald-400" />
               <span>Give Salary Raise</span>
             </Button>
@@ -2050,7 +2045,7 @@ onMounted(() => {
 
         <div v-if="detailUser" class="py-2 space-y-4">
           <!-- 1. Compensation & Benefit Package -->
-          <div class="space-y-2">
+          <div v-if="canViewSalaries" class="space-y-2">
             <h4 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wider">
               <DollarSign :size="14" class="text-emerald-600 dark:text-emerald-400" />
               <span>Compensation & Benefit Package</span>

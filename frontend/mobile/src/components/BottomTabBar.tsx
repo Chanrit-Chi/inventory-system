@@ -128,6 +128,8 @@ const AnimatedTabButton: React.FC<AnimatedTabButtonProps> = ({ tab, isActive, on
   )
 }
 
+const PRIMARY_TABS: ReadonlySet<TabType> = new Set(['home', 'pos', 'products', 'transactions'])
+
 export const BottomTabBar: React.FC<BottomTabBarProps> = ({
   activeTab,
   onSelectTab,
@@ -158,7 +160,7 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
     },
     {
       key: 'transactions',
-      label: 'Transactions',
+      label: 'Orders',
       activeIcon: 'receipt',
       inactiveIcon: 'receipt-outline',
       badgeCount: pendingSyncCount > 0 ? pendingSyncCount : undefined,
@@ -180,7 +182,7 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
           <AnimatedTabButton
             key={tab.key}
             tab={tab}
-            isActive={activeTab === tab.key}
+            isActive={tab.key === 'hub' ? !PRIMARY_TABS.has(activeTab) : activeTab === tab.key}
             onPress={() => onSelectTab(tab.key)}
           />
         ))}
@@ -231,8 +233,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tabLabel: {
-    fontSize: 10,
-    lineHeight: 13,
+    fontSize: 11,
+    lineHeight: 14,
     marginTop: 2,
     textAlign: 'center',
   },

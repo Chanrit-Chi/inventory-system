@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState, useEffect } from 'react'
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { Image } from 'expo-image'
@@ -12,6 +12,12 @@ interface ProductGridCardProps {
 }
 
 export const ProductGridCard = React.memo(({ product, onPress, onQuickScanBarcode }: ProductGridCardProps) => {
+  const [imageFailed, setImageFailed] = useState(false)
+
+  useEffect(() => {
+    setImageFailed(false)
+  }, [product.image_url])
+
   const isVariable =
     (product.variants && product.variants.length > 1) ||
     (product.variants?.[0]?.attribute_values && product.variants[0].attribute_values.length > 0)
@@ -41,20 +47,21 @@ export const ProductGridCard = React.memo(({ product, onPress, onQuickScanBarcod
     >
       {/* ── Top Image Container ────────────────────────────────────────── */}
       <View style={gridStyles.imageBox}>
-        {product.image_url ? (
+        {product.image_url && !imageFailed ? (
           <Image
             source={{ uri: product.image_url }}
             style={gridStyles.image}
             contentFit="cover"
             recyclingKey={product.id}
             transition={150}
+            onError={() => setImageFailed(true)}
           />
         ) : (
           <View style={[gridStyles.iconPlaceholder, !isVariable && { backgroundColor: '#E0F2FE' }]}>
             <Ionicons
               name={isVariable ? 'shirt-outline' : 'cube-outline'}
               size={36}
-              color={isVariable ? tokens.colors.primaryContainer : '#0284C7'}
+              color={isVariable ? tokens.colors.primary : '#0284C7'}
             />
           </View>
         )}
@@ -118,15 +125,13 @@ export const ProductGridCard = React.memo(({ product, onPress, onQuickScanBarcod
                 onQuickScanBarcode?.(product)
               }}
               activeOpacity={0.75}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
               accessibilityLabel="Scan barcode"
             >
-              <Ionicons name="barcode-outline" size={14} color="#D97706" />
+              <Ionicons name="barcode-outline" size={16} color="#D97706" />
             </TouchableOpacity>
-          ) : (
-            <View style={gridStyles.barcodeAssignedBadge}>
-              <Ionicons name="checkmark-circle" size={13} color="#16A34A" />
-            </View>
-          )}
+          ) : null}
         </View>
       </View>
     </TouchableOpacity>
@@ -244,14 +249,14 @@ const gridStyles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   price: {
-    fontSize: 14,
-    fontWeight: '900',
-    color: tokens.colors.primaryContainer,
+    fontSize: 15,
+    fontWeight: '800',
+    color: tokens.colors.onBackground,
   },
   quickBarcodeBtn: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: '#FFFBEB',
     borderWidth: 1,
     borderColor: '#FDE68A',

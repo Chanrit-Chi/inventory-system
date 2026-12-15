@@ -7,21 +7,23 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
-  Input,
 } from '@/components/ui'
 
 interface Props {
   open: boolean
   activeStaffUsers: any[]
   salaryDrafts: Record<string, number>
-  salarySavingUser?: string | null
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
 const emit = defineEmits<{
   (e: 'update:open', val: boolean): void
-  (e: 'save', userId: string): void
 }>()
+
+function formatAmount(userId: string): number {
+  const val = Number(props.salaryDrafts[userId] ?? 0)
+  return isNaN(val) ? 0 : val
+}
 </script>
 
 <template>
@@ -30,7 +32,7 @@ const emit = defineEmits<{
       <DialogHeader>
         <DialogTitle class="font-display">Staff Base Salary Rates</DialogTitle>
         <DialogDescription>
-          Configure monthly base pay in USD across all active staff profiles.
+          Read-only overview of active staff base salary rates. To update or grant a salary raise, edit the employee in Staff &amp; Users.
         </DialogDescription>
       </DialogHeader>
 
@@ -46,26 +48,13 @@ const emit = defineEmits<{
               <div class="text-3xs text-muted-foreground">{{ u.role }} • {{ u.department || 'Operations' }}</div>
             </div>
 
-            <div class="flex items-center gap-2">
-              <span class="text-xs text-muted-foreground font-mono">$</span>
-              <Input
-                v-model.number="salaryDrafts[u.id]"
-                type="number"
-                min="0"
-                step="10"
-                placeholder="e.g. 500"
-                class="h-8 w-28 text-xs font-mono font-bold"
-              />
-              <Button
-                variant="primary"
-                size="sm"
-                class="h-8 px-2.5 text-xs"
-                :disabled="salarySavingUser === u.id"
-                @click="emit('save', u.id)"
-              >
-                <span v-if="salarySavingUser === u.id">⏳</span>
-                <span v-else>Save</span>
-              </Button>
+            <div class="text-right">
+              <div class="font-mono font-bold text-foreground text-xs">
+                ${{ formatAmount(u.id).toFixed(2) }} <span class="text-muted-foreground font-normal">/ mo</span>
+              </div>
+              <div class="text-3xs text-muted-foreground font-mono">
+                ${{ (formatAmount(u.id) / 26).toFixed(2) }}/day · +${{ (formatAmount(u.id) / 12).toFixed(2) }}/mo 13th
+              </div>
             </div>
           </div>
         </div>

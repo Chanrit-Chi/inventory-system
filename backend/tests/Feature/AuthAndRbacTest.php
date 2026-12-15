@@ -446,14 +446,20 @@ class AuthAndRbacTest extends TestCase
         $this->assertIsArray($response->json('data'));
     }
 
-    public function test_manager_access_to_users_index_is_forbidden_403(): void
+    public function test_manager_can_view_users_index_without_salaries(): void
     {
         $response = $this->actingAs($this->manager, 'sanctum')->getJson('/api/v1/users');
 
-        $response->assertStatus(403)
-            ->assertJson([
-                'success' => false,
-            ]);
+        $response->assertStatus(200)
+            ->assertJson(['success' => true]);
+
+        $users = $response->json('data');
+        $this->assertNotEmpty($users);
+        foreach ($users as $u) {
+            $this->assertNull($u['base_salary']);
+            $this->assertNull($u['salary_reason']);
+            $this->assertArrayNotHasKey('total_net_paid', $u['stats'] ?? []);
+        }
     }
 
     public function test_cashier_access_to_users_index_is_forbidden_403(): void
@@ -494,32 +500,48 @@ class AuthAndRbacTest extends TestCase
         $this->assertDatabaseHas('users', ['email' => 'newstaff@pos.test']);
     }
 
-    public function test_manager_cannot_create_update_or_delete_users_and_receives_403(): void
+    public function test_manager_can_manage_sellers_but_cannot_create_update_or_delete_higher_roles(): void
     {
-        // 1. Create attempt -> 403
-        $createRes = $this->actingAs($this->manager, 'sanctum')->postJson('/api/v1/users', [
-            'name'     => 'Forbidden Staff',
-            'email'    => 'forbidden@pos.test',
+        // 1. Manager CAN create a SELLER without salary
+        $sellerRes = $this->actingAs($this->manager, 'sanctum')->postJson('/api/v1/users', [
+            'name'     => 'Manager Created Seller',
+            'email'    => 'mgr.seller@pos.test',
             'password' => 'Pass123456!',
             'role'     => 'SELLER',
         ]);
-        $createRes->assertStatus(403);
+        $sellerRes->assertStatus(201);
+        $sellerId = $sellerRes->json('data.id');
 
-        // 2. Update attempt -> 403
-        $updateRes = $this->actingAs($this->manager, 'sanctum')->patchJson("/api/v1/users/{$this->cashier->id}", [
+        // 2. Manager CANNOT create a MANAGER, ADMIN, or SUPER_ADMIN -> 403
+        $forbiddenCreate = $this->actingAs($this->manager, 'sanctum')->postJson('/api/v1/users', [
+            'name'     => 'Forbidden Manager',
+            'email'    => 'forbidden@pos.test',
+            'password' => 'Pass123456!',
+            'role'     => 'MANAGER',
+        ]);
+        $forbiddenCreate->assertStatus(403);
+
+        // 3. Manager CAN update a SELLER, CANNOT update an ADMIN
+        $this->actingAs($this->manager, 'sanctum')->patchJson("/api/v1/users/{$sellerId}", [
             'name' => 'Renamed Cashier',
-        ]);
-        $updateRes->assertStatus(403);
+        ])->assertStatus(200);
 
-        // 3. Status toggle attempt -> 403
-        $statusRes = $this->actingAs($this->manager, 'sanctum')->patchJson("/api/v1/users/{$this->cashier->id}/status", [
+        $this->actingAs($this->manager, 'sanctum')->patchJson("/api/v1/users/{$this->admin->id}", [
+            'name' => 'Tampered Admin',
+        ])->assertStatus(403);
+
+        // 4. Manager CAN toggle/delete SELLER, CANNOT toggle/delete ADMIN
+        $this->actingAs($this->manager, 'sanctum')->patchJson("/api/v1/users/{$sellerId}/status", [
             'is_active' => false,
-        ]);
-        $statusRes->assertStatus(403);
+        ])->assertStatus(200);
+        $this->actingAs($this->manager, 'sanctum')->deleteJson("/api/v1/users/{$sellerId}")
+            ->assertStatus(200);
 
-        // 4. Delete attempt -> 403
-        $deleteRes = $this->actingAs($this->manager, 'sanctum')->deleteJson("/api/v1/users/{$this->cashier->id}");
-        $deleteRes->assertStatus(403);
+        $this->actingAs($this->manager, 'sanctum')->patchJson("/api/v1/users/{$this->admin->id}/status", [
+            'is_active' => false,
+        ])->assertStatus(403);
+        $this->actingAs($this->manager, 'sanctum')->deleteJson("/api/v1/users/{$this->admin->id}")
+            ->assertStatus(403);
     }
 
     public function test_cashier_cannot_create_update_or_delete_users_and_receives_403(): void

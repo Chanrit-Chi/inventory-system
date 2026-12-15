@@ -2,7 +2,7 @@ import React from 'react'
 import {
   View,
   Text,
-  Animated,
+  FlatList,
   ActivityIndicator,
   RefreshControl,
   NativeSyntheticEvent,
@@ -19,12 +19,16 @@ export interface PosProductCatalogGridProps {
   products: Product[]
   isLoadingProducts: boolean
   productsError: string | null
-  headerHeight: number
+  headerHeight?: number
   refreshing?: boolean
   onRefresh?: () => void
-  onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void
+  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void
   onRetry: () => void
   onSelectProduct: (prod: Product) => void
+  cartQuantityMap?: Record<string, number>
+  onIncreaseProduct?: (prod: Product) => void
+  onDecreaseProduct?: (prod: Product) => void
+  onSetProductQuantity?: (prod: Product, quantity: number) => void
   onLoadMore?: () => void
   loadingMore?: boolean
   hasMore?: boolean
@@ -34,12 +38,14 @@ export const PosProductCatalogGrid: React.FC<PosProductCatalogGridProps> = ({
   products,
   isLoadingProducts,
   productsError,
-  headerHeight,
   refreshing = false,
   onRefresh,
-  onScroll,
   onRetry,
   onSelectProduct,
+  cartQuantityMap,
+  onIncreaseProduct,
+  onDecreaseProduct,
+  onSetProductQuantity,
   onLoadMore,
   loadingMore = false,
   hasMore = false,
@@ -64,24 +70,22 @@ export const PosProductCatalogGrid: React.FC<PosProductCatalogGridProps> = ({
           <Text style={styles.emptySub}>Try searching for another keyword or category.</Text>
         </View>
       ) : (
-        <Animated.FlatList
+        <FlatList
           data={products}
+          extraData={cartQuantityMap}
           keyExtractor={(item) => item.id}
           numColumns={2}
           columnWrapperStyle={styles.columnWrapper}
           contentContainerStyle={[
             styles.gridContent,
-            { paddingTop: headerHeight > 0 ? headerHeight + 8 : 120 },
+            { paddingTop: 10, paddingBottom: 110 },
           ]}
           showsVerticalScrollIndicator={false}
-          onScroll={onScroll}
-          scrollEventThrottle={16}
           refreshControl={
             onRefresh ? (
               <RefreshControl
                 refreshing={refreshing}
                 onRefresh={onRefresh}
-                progressViewOffset={headerHeight > 0 ? headerHeight : 60}
                 colors={[tokens.colors.primaryContainer]}
                 tintColor={tokens.colors.primaryContainer}
               />
@@ -90,7 +94,14 @@ export const PosProductCatalogGrid: React.FC<PosProductCatalogGridProps> = ({
           onEndReached={onLoadMore}
           onEndReachedThreshold={0.4}
           renderItem={({ item }) => (
-            <ProductCard product={item} onPress={() => onSelectProduct(item)} />
+            <ProductCard
+              product={item}
+              cartQuantity={cartQuantityMap?.[item.id] ?? 0}
+              onPress={() => onSelectProduct(item)}
+              onIncrease={onIncreaseProduct}
+              onDecrease={onDecreaseProduct}
+              onSetQuantity={onSetProductQuantity}
+            />
           )}
           ListFooterComponent={
             loadingMore ? (

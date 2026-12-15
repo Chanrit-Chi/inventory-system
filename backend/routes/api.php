@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\V1\MediaController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PermissionController;
+use App\Http\Controllers\Api\V1\PriceCalculationController;
 use App\Http\Controllers\Api\V1\PrinterController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\PushTokenController;
@@ -107,14 +108,12 @@ Route::prefix('v1')->group(function () {
         // ============================================================
         // 2. POS & Point-of-Sale Core (All Authenticated Roles: Cashier/Seller, Manager, Admin)
         // ============================================================
-        Route::get('/dashboard/summary',          [DashboardController::class, 'summary']);
-        Route::get('/dashboard/staff-performance', [DashboardController::class, 'staffPerformance']);
-        Route::get('/reports/analytics',           [ReportController::class, 'analytics']);
-        Route::get('/reports/inventory',           [ReportController::class, 'inventory']);
         Route::get('/products',             [ProductController::class, 'index']);
         Route::get('/products/{id}',        [ProductController::class, 'show']);
         Route::get('/variants',             [VariantController::class, 'index']);
         Route::get('/variants/{id}',        [VariantController::class, 'show']);
+        Route::get('/categories',           [CategoryController::class, 'index']);
+        Route::get('/attributes',           [AttributeController::class, 'index']);
         Route::get('/inventory/scan',       [BarcodeScannerController::class, 'scan']);
         Route::get('/inventory/movements',  [StockAdjustmentController::class, 'index']);
         Route::post('/orders/checkout',     [OrderController::class, 'checkout']);
@@ -149,10 +148,12 @@ Route::prefix('v1')->group(function () {
         Route::get('/invoices/{id}',               [InvoiceController::class, 'show']);
         Route::post('/invoices/{id}/payments',     [InvoiceController::class, 'recordPayment']);
 
-        // Privileged Invoice & Quotation Deletion (Manager, Admin, Super Admin or specific permission)
-        Route::middleware('role:SUPER_ADMIN,ADMIN,MANAGER,invoices:delete,quotations:delete,invoices:*,quotations:*')->group(function () {
-            Route::delete('/quotations/{id}',          [QuotationController::class, 'destroy']);
-            Route::delete('/invoices/{id}',            [InvoiceController::class, 'destroy']);
+        // Privileged Invoice & Quotation Deletion (Strict Permission Enforcement)
+        Route::middleware('role:quotations:delete,quotations:*')->group(function () {
+            Route::delete('/quotations/{id}',      [QuotationController::class, 'destroy']);
+        });
+        Route::middleware('role:invoices:delete,invoices:*')->group(function () {
+            Route::delete('/invoices/{id}',        [InvoiceController::class, 'destroy']);
         });
 
         // Individual Staff Personal Performance & Incentives
@@ -161,124 +162,159 @@ Route::prefix('v1')->group(function () {
         Route::get('/my/salary-history', [\App\Http\Controllers\Api\V1\PayrollController::class, 'mySalaryHistory']);
         Route::get('/my/savings',        [\App\Http\Controllers\Api\V1\PayrollController::class, 'mySavings']);
 
-        // Seller Daily Settlement & Reconciliation Proof
+        // Seller Daily Settlement & Reconciliation Proof (Self-service + Team Reassign)
         Route::get('/seller-settlements/summary',         [\App\Http\Controllers\Api\V1\SellerDailySettlementController::class, 'summary']);
-        Route::get('/seller-settlements/team-daily',      [\App\Http\Controllers\Api\V1\SellerDailySettlementController::class, 'teamDailySummary']);
         Route::post('/seller-settlements/confirm',        [\App\Http\Controllers\Api\V1\SellerDailySettlementController::class, 'confirm']);
         Route::post('/seller-settlements/reassign-order', [\App\Http\Controllers\Api\V1\SellerDailySettlementController::class, 'reassignOrder']);
 
+        // Team Daily Settlements & Store Analytics / Financial Reports
+        Route::middleware('role:reports:view')->group(function () {
+            Route::get('/dashboard/summary',           [DashboardController::class, 'summary']);
+            Route::get('/dashboard/staff-performance', [DashboardController::class, 'staffPerformance']);
+            Route::get('/reports/analytics',           [ReportController::class, 'analytics']);
+            Route::get('/reports/inventory',           [ReportController::class, 'inventory']);
+        });
+
+        Route::middleware('role:settlements:view,settlements:manage,reports:view')->group(function () {
+            Route::get('/seller-settlements/team-daily', [\App\Http\Controllers\Api\V1\SellerDailySettlementController::class, 'teamDailySummary']);
+        });
+
         // ============================================================
-        // 3. Store Operations & Inventory Management (Manager, Admin, Super Admin)
+        // 3. Store Operations & Inventory Management (Granular Capabilities)
         // ============================================================
-        Route::middleware('role:SUPER_ADMIN,ADMIN,MANAGER,products:*,inventory:*,expenses:*,settings:*,attributes:*,attributes:manage,categories:*,categories:manage')->group(function () {
-            // Media & Asset Uploads (Cloudflare R2 / Storage)
-            Route::post('/media/upload',                         [MediaController::class, 'upload']);
+        Route::middleware('role:products:create,products:update,products:*,settings:*')->group(function () {
+            Route::post('/media/upload', [MediaController::class, 'upload']);
+        });
 
-            // Product Catalog Mutations
-            Route::post('/products',                             [ProductController::class, 'store']);
-            Route::match(['put', 'patch'], '/products/{id}',      [ProductController::class, 'update']);
-            Route::delete('/products/{id}',                      [ProductController::class, 'destroy']);
-            Route::match(['put', 'patch'], '/variants/{id}',      [VariantController::class, 'update']);
+        Route::middleware('role:products:create,products:*')->group(function () {
+            Route::post('/products',                [ProductController::class, 'store']);
+            Route::post('/import/products',         [ImportController::class, 'products']);
+            Route::get('/import/template/products', [ImportController::class, 'productsTemplate']);
+        });
 
-            // Data Import — Products & Sales Migration (XLSX/CSV)
-            Route::post('/import/products',                      [ImportController::class, 'products']);
-            Route::post('/import/sales',                         [ImportController::class, 'sales']);
-            Route::get('/import/template/products',              [ImportController::class, 'productsTemplate']);
-            Route::get('/import/template/sales',                 [ImportController::class, 'salesTemplate']);
+        Route::middleware('role:products:update,products:*')->group(function () {
+            Route::match(['put', 'patch'], '/products/{id}', [ProductController::class, 'update']);
+            Route::match(['put', 'patch'], '/variants/{id}', [VariantController::class, 'update']);
+        });
 
-            // Physical Inventory Intake & Count Adjustment
-            Route::post('/inventory/restock',                    [RestockController::class, 'store']);
-            Route::post('/inventory/adjust',                     [StockAdjustmentController::class, 'adjust']);
-            Route::post('/inventory/adjustment',                 [StockAdjustmentController::class, 'adjust']);
+        Route::middleware('role:products:delete,products:*')->group(function () {
+            Route::delete('/products/{id}', [ProductController::class, 'destroy']);
+        });
 
-            // Operational Expenses
-            Route::get('/expenses',                              [ExpenseController::class, 'index']);
-            Route::post('/expenses',                             [ExpenseController::class, 'store']);
-            Route::delete('/expenses/{id}',                      [ExpenseController::class, 'destroy']);
+        Route::middleware('role:sales:*,reports:export')->group(function () {
+            Route::post('/import/sales',         [ImportController::class, 'sales']);
+            Route::get('/import/template/sales', [ImportController::class, 'salesTemplate']);
+        });
 
-            // Suppliers Administration
-            Route::post('/suppliers',                            [SupplierController::class, 'store']);
-            Route::match(['put', 'patch'], '/suppliers/{id}',    [SupplierController::class, 'update']);
-            Route::delete('/suppliers/{id}',                     [SupplierController::class, 'destroy']);
+        Route::middleware('role:inventory:restock,inventory:*')->group(function () {
+            Route::post('/inventory/restock', [RestockController::class, 'store']);
+        });
 
-            // Categories Administration
-            Route::get('/categories',                            [CategoryController::class, 'index']);
-            Route::post('/categories',                           [CategoryController::class, 'store']);
-            Route::match(['put', 'patch'], '/categories/{id}',   [CategoryController::class, 'update']);
-            Route::delete('/categories/{id}',                    [CategoryController::class, 'destroy']);
+        Route::middleware('role:inventory:adjust,inventory:*')->group(function () {
+            Route::post('/inventory/adjust',     [StockAdjustmentController::class, 'adjust']);
+            Route::post('/inventory/adjustment', [StockAdjustmentController::class, 'adjust']);
+        });
 
-            // Product Attributes & Taxonomy
-            Route::get('/attributes',                            [AttributeController::class, 'index']);
-            Route::post('/attributes',                           [AttributeController::class, 'store']);
-            Route::match(['put', 'patch'], '/attributes/{id}',   [AttributeController::class, 'update']);
-            Route::delete('/attributes/{id}',                    [AttributeController::class, 'destroy']);
+        Route::middleware('role:expenses:view,expenses:manage,expenses:*')->group(function () {
+            Route::get('/expenses', [ExpenseController::class, 'index']);
+        });
 
-            // Sales Channels Administration
+        Route::middleware('role:expenses:manage,expenses:*')->group(function () {
+            Route::post('/expenses',        [ExpenseController::class, 'store']);
+            Route::delete('/expenses/{id}', [ExpenseController::class, 'destroy']);
+        });
+
+        Route::middleware('role:suppliers:manage,suppliers:*')->group(function () {
+            Route::post('/suppliers',                         [SupplierController::class, 'store']);
+            Route::match(['put', 'patch'], '/suppliers/{id}', [SupplierController::class, 'update']);
+            Route::delete('/suppliers/{id}',                  [SupplierController::class, 'destroy']);
+        });
+
+        Route::middleware('role:categories:manage,products:*')->group(function () {
+            Route::post('/categories',                         [CategoryController::class, 'store']);
+            Route::match(['put', 'patch'], '/categories/{id}', [CategoryController::class, 'update']);
+            Route::delete('/categories/{id}',                  [CategoryController::class, 'destroy']);
+        });
+
+        Route::middleware('role:attributes:manage,products:*')->group(function () {
+            Route::post('/attributes',                         [AttributeController::class, 'store']);
+            Route::match(['put', 'patch'], '/attributes/{id}', [AttributeController::class, 'update']);
+            Route::delete('/attributes/{id}',                  [AttributeController::class, 'destroy']);
+        });
+
+        Route::middleware('role:channels:manage,channels:*')->group(function () {
             Route::post('/sales-channels',                       [SalesChannelController::class, 'store']);
             Route::match(['put', 'patch'], '/sales-channels/{id}', [SalesChannelController::class, 'update']);
             Route::delete('/sales-channels/{id}',                [SalesChannelController::class, 'destroy']);
+        });
 
-            // Delivery Companies Administration
-            Route::post('/delivery-companies',                             [DeliveryCompanyController::class, 'store']);
-            Route::match(['put', 'patch'], '/delivery-companies/{id}',      [DeliveryCompanyController::class, 'update']);
-            Route::delete('/delivery-companies/{id}',                      [DeliveryCompanyController::class, 'destroy']);
+        Route::middleware('role:delivery:manage,delivery:*')->group(function () {
+            Route::post('/delivery-companies',                        [DeliveryCompanyController::class, 'store']);
+            Route::match(['put', 'patch'], '/delivery-companies/{id}', [DeliveryCompanyController::class, 'update']);
+            Route::delete('/delivery-companies/{id}',                 [DeliveryCompanyController::class, 'destroy']);
+            Route::post('/delivery-zones',                            [DeliveryZoneController::class, 'store']);
+            Route::match(['put', 'patch'], '/delivery-zones/{id}',    [DeliveryZoneController::class, 'update']);
+            Route::delete('/delivery-zones/{id}',                     [DeliveryZoneController::class, 'destroy']);
+        });
 
-            // Delivery Zones Administration
-            Route::post('/delivery-zones',                                 [DeliveryZoneController::class, 'store']);
-            Route::match(['put', 'patch'], '/delivery-zones/{id}',          [DeliveryZoneController::class, 'update']);
-            Route::delete('/delivery-zones/{id}',                          [DeliveryZoneController::class, 'destroy']);
+        Route::middleware('role:payment-methods:manage,payment-methods:*')->group(function () {
+            Route::post('/bank-accounts',                        [BankAccountController::class, 'store']);
+            Route::match(['put', 'patch'], '/bank-accounts/{id}', [BankAccountController::class, 'update']);
+            Route::delete('/bank-accounts/{id}',                 [BankAccountController::class, 'destroy']);
+        });
 
-            // Bank Accounts & QR Administration
-            Route::post('/bank-accounts',                                  [BankAccountController::class, 'store']);
-            Route::match(['put', 'patch'], '/bank-accounts/{id}',          [BankAccountController::class, 'update']);
-            Route::delete('/bank-accounts/{id}',                           [BankAccountController::class, 'destroy']);
-
-            // Store Branding & Identity Settings
-            Route::post('/settings/branding',                    [StoreSettingController::class, 'updateBranding']);
+        Route::middleware('role:settings:*')->group(function () {
+            Route::post('/settings/branding', [StoreSettingController::class, 'updateBranding']);
         });
 
         // ============================================================
-        // 4. Administration & Security Auditing (Admin, Super Admin)
+        // 4. Staff Roster, User Administration & Security Auditing
         // ============================================================
-        Route::middleware('role:SUPER_ADMIN,ADMIN,users:manage,audit:view')->group(function () {
-            // Staff User Account CRUD & Status Toggle
-            Route::get('/users',               [UserController::class, 'index']);
+        Route::middleware('role:users:view,users:manage,users:manage-sellers,users:*')->group(function () {
+            Route::get('/users',      [UserController::class, 'index']);
+            Route::get('/users/{id}', [UserController::class, 'show']);
+        });
+
+        Route::middleware('role:users:manage,users:manage-sellers,users:*')->group(function () {
             Route::post('/users',              [UserController::class, 'store']);
-            Route::get('/users/{id}',          [UserController::class, 'show']);
             Route::patch('/users/{id}',        [UserController::class, 'update']);
             Route::patch('/users/{id}/status', [UserController::class, 'updateStatus']);
             Route::delete('/users/{id}',       [UserController::class, 'destroy']);
+        });
 
-            // Security & System Audit Logs
-            Route::get('/audit-logs',          [AuditLogController::class, 'index']);
+        Route::middleware('role:audit:view')->group(function () {
+            Route::get('/audit-logs', [AuditLogController::class, 'index']);
         });
 
         // ============================================================
-        // 5. Staff Payroll & Compensation (Admin, Super Admin, Manager)
-        //    Reads require payroll:view — mutations require payroll:manage.
-        //    Role holders pass directly; custom roles need the matching slug
-        //    (payroll:* satisfies both via wildcard permission resolution).
+        // 5. Staff Performance, Incentives & Payroll
         // ============================================================
-        Route::middleware('role:SUPER_ADMIN,ADMIN,MANAGER,payroll:view,users:view')->group(function () {
+        Route::middleware('role:users:view,users:manage,users:manage-sellers,payroll:view,payroll:manage')->group(function () {
+            Route::get('/users/{userId}/performance', [\App\Http\Controllers\Api\V1\StaffPerformanceController::class, 'show']);
+            Route::get('/users/{userId}/incentives',  [\App\Http\Controllers\Api\V1\StaffIncentiveController::class, 'show']);
+        });
+
+        Route::middleware('role:payroll:view,payroll:manage')->group(function () {
             Route::get('/payrolls',                                   [\App\Http\Controllers\Api\V1\PayrollController::class, 'index']);
             Route::get('/payrolls/13th-month-reserves',               [\App\Http\Controllers\Api\V1\PayrollController::class, 'getCompanyThirteenthMonthReserves']);
             Route::get('/payrolls/company-thirteenth-month-reserves', [\App\Http\Controllers\Api\V1\PayrollController::class, 'getCompanyThirteenthMonthReserves']);
             Route::get('/payrolls/reserves',                          [\App\Http\Controllers\Api\V1\PayrollController::class, 'getCompanyThirteenthMonthReserves']);
             Route::get('/payrolls/{id}',                              [\App\Http\Controllers\Api\V1\PayrollController::class, 'show'])->whereUuid('id');
-            Route::get('/users/{userId}/salary',                      [\App\Http\Controllers\Api\V1\PayrollController::class, 'getSalary']);
-            Route::get('/users/{userId}/salary-history',              [\App\Http\Controllers\Api\V1\PayrollController::class, 'getSalaryHistory']);
             Route::get('/users/{userId}/savings',                     [\App\Http\Controllers\Api\V1\PayrollController::class, 'getThirteenthMonthSavings']);
-            Route::get('/users/{userId}/performance',                 [\App\Http\Controllers\Api\V1\StaffPerformanceController::class, 'show']);
-            Route::get('/users/{userId}/incentives',                  [\App\Http\Controllers\Api\V1\StaffIncentiveController::class, 'show']);
         });
 
-        Route::middleware('role:SUPER_ADMIN,ADMIN,MANAGER,payroll:manage')->group(function () {
-            Route::post('/payrolls/generate',             [\App\Http\Controllers\Api\V1\PayrollController::class, 'generate']);
-            Route::post('/payrolls/bulk-status',          [\App\Http\Controllers\Api\V1\PayrollController::class, 'bulkUpdateStatus']);
+        Route::middleware('role:payroll:manage,users:manage')->group(function () {
+            Route::get('/users/{userId}/salary',         [\App\Http\Controllers\Api\V1\PayrollController::class, 'getSalary']);
+            Route::get('/users/{userId}/salary-history', [\App\Http\Controllers\Api\V1\PayrollController::class, 'getSalaryHistory']);
+        });
+
+        Route::middleware('role:payroll:manage')->group(function () {
+            Route::post('/payrolls/generate',                [\App\Http\Controllers\Api\V1\PayrollController::class, 'generate']);
+            Route::post('/payrolls/bulk-status',             [\App\Http\Controllers\Api\V1\PayrollController::class, 'bulkUpdateStatus']);
             Route::match(['put', 'patch'], '/payrolls/{id}', [\App\Http\Controllers\Api\V1\PayrollController::class, 'update'])->whereUuid('id');
-            Route::delete('/payrolls/{id}',              [\App\Http\Controllers\Api\V1\PayrollController::class, 'destroy'])->whereUuid('id');
+            Route::delete('/payrolls/{id}',                  [\App\Http\Controllers\Api\V1\PayrollController::class, 'destroy'])->whereUuid('id');
             Route::match(['post', 'put', 'patch'], '/users/{userId}/salary', [\App\Http\Controllers\Api\V1\PayrollController::class, 'setSalary']);
-            Route::post('/users/{userId}/savings/payout',  [\App\Http\Controllers\Api\V1\PayrollController::class, 'recordStandalonePayout']);
+            Route::post('/users/{userId}/savings/payout',    [\App\Http\Controllers\Api\V1\PayrollController::class, 'recordStandalonePayout']);
         });
 
         // ============================================================
@@ -289,6 +325,16 @@ Route::prefix('v1')->group(function () {
             Route::get('/roles/{id}',                   [RoleController::class, 'show']);
             Route::put('/roles/{id}/permissions',       [RoleController::class, 'updatePermissions']);
             Route::get('/permissions',                  [PermissionController::class, 'index']);
+        });
+
+        // ============================================================
+        // 5b. Price Calculator & Saved History (Admin & Super Admin only)
+        // ============================================================
+        Route::middleware('role:ADMIN,SUPER_ADMIN')->group(function () {
+            Route::get('/price-calculations',                         [PriceCalculationController::class, 'index']);
+            Route::post('/price-calculations',                        [PriceCalculationController::class, 'store']);
+            Route::match(['put', 'patch'], '/price-calculations/{id}', [PriceCalculationController::class, 'update'])->whereUuid('id');
+            Route::delete('/price-calculations/{id}',                 [PriceCalculationController::class, 'destroy'])->whereUuid('id');
         });
 
         // ============================================================

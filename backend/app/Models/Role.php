@@ -21,6 +21,87 @@ class Role extends Model
     ];
 
     /**
+     * Canonical default permission baseline per system role.
+     * Shared by RolePermissionSeeder and User fallback when roles table is unseeded.
+     *
+     * @var array<string, array<int, string>>
+     */
+    public const DEFAULT_PERMISSIONS = [
+        'SUPER_ADMIN' => [
+            '*',
+        ],
+        'ADMIN' => [
+            'products:*',
+            'categories:manage',
+            'attributes:manage',
+            'inventory:*',
+            'suppliers:*',
+            'purchase-orders:*',
+            'pos:*',
+            'sales:*',
+            'orders:cancel',
+            'transactions:view',
+            'settlements:view',
+            'settlements:manage',
+            'invoices:*',
+            'quotations:*',
+            'customers:*',
+            'delivery:*',
+            'payment-methods:*',
+            'channels:*',
+            'expenses:*',
+            'payroll:*',
+            'reports:view',
+            'reports:export',
+            'users:*',
+            'users:view',
+            'users:manage',
+            'audit:view',
+            'settings:*',
+        ],
+        'MANAGER' => [
+            'products:read',
+            'products:create',
+            'products:update',
+            'categories:manage',
+            'attributes:manage',
+            'inventory:adjust',
+            'inventory:restock',
+            'inventory:scan',
+            'suppliers:view',
+            'purchase-orders:*',
+            'pos:*',
+            'sales:*',
+            'orders:cancel',
+            'transactions:view',
+            'settlements:view',
+            'settlements:manage',
+            'invoices:*',
+            'quotations:*',
+            'customers:*',
+            'delivery:view',
+            'payment-methods:view',
+            'channels:view',
+            'expenses:*',
+            'payroll:view',
+            'users:view',
+            'users:manage-sellers',
+            'reports:view',
+            'reports:export',
+        ],
+        'SELLER' => [
+            'pos:checkout',
+            'inventory:scan',
+            'quotations:create',
+            'invoices:view',
+            'invoices:record-payment',
+            'customers:view',
+            'transactions:view',
+            'delivery:view',
+        ],
+    ];
+
+    /**
      * The permissions that belong to the role.
      */
     public function permissions(): BelongsToMany
@@ -42,6 +123,32 @@ class Role extends Model
     }
 
     /**
+     * Evaluate whether a list of granted permission slugs satisfies a requested capability.
+     * Supports root wildcard ('*'), exact slug match, and module wildcard ('module:*').
+     *
+     * @param  array<int, string>  $grantedPermissions
+     */
+    public static function matchPermissionSlugs(array $grantedPermissions, string $requestedPermission): bool
+    {
+        if (in_array('*', $grantedPermissions, true)) {
+            return true;
+        }
+
+        if (in_array($requestedPermission, $grantedPermissions, true)) {
+            return true;
+        }
+
+        if (str_contains($requestedPermission, ':')) {
+            [$module] = explode(':', $requestedPermission, 2);
+            if (in_array($module . ':*', $grantedPermissions, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Determine whether the role grants a specific permission.
      */
     public function hasPermission(string $permission): bool
@@ -50,33 +157,7 @@ class Role extends Model
             return true;
         }
 
-        $permissions = $this->getPermissionsArray();
-
-        if (in_array('*', $permissions, true)) {
-            return true;
-        }
-
-        if (in_array($permission, $permissions, true)) {
-            return true;
-        }
-
-        if (str_contains($permission, ':')) {
-            [$module, $action] = explode(':', $permission, 2);
-            // 1. If checking module:action and role has module:*
-            if (in_array($module . ':*', $permissions, true)) {
-                return true;
-            }
-            // 2. If checking module:* and role has any granular module:x permission
-            if ($action === '*') {
-                foreach ($permissions as $p) {
-                    if (str_starts_with($p, $module . ':')) {
-                        return true;
-                    }
-                }
-            }
-        }
-
-        return false;
+        return self::matchPermissionSlugs($this->getPermissionsArray(), $permission);
     }
 
     /**

@@ -19,9 +19,9 @@ export interface PosHeaderToolbarProps {
   categories: string[]
   selectedCategory: string
   setSelectedCategory: (c: string) => void
-  headerTranslateY: Animated.AnimatedInterpolation<string | number>
-  headerOpacity: Animated.AnimatedInterpolation<string | number>
-  onLayoutHeader: (e: LayoutChangeEvent) => void
+  headerTranslateY?: Animated.AnimatedInterpolation<string | number>
+  headerOpacity?: Animated.AnimatedInterpolation<string | number>
+  onLayoutHeader?: (e: LayoutChangeEvent) => void
   activeFiltersCount?: number
   onOpenFilter?: () => void
 }
@@ -32,23 +32,11 @@ export const PosHeaderToolbar: React.FC<PosHeaderToolbarProps> = ({
   categories,
   selectedCategory,
   setSelectedCategory,
-  headerTranslateY,
-  headerOpacity,
-  onLayoutHeader,
   activeFiltersCount = 0,
   onOpenFilter,
 }) => {
   return (
-    <Animated.View
-      style={[
-        styles.collapsibleHeaderWrap,
-        {
-          transform: [{ translateY: headerTranslateY }],
-          opacity: headerOpacity,
-        },
-      ]}
-      onLayout={onLayoutHeader}
-    >
+    <View style={styles.persistentHeaderWrap}>
       {/* Sticky Header: Search Bar & Filter Button */}
       <View style={styles.header}>
         <View style={styles.searchBar}>
@@ -56,8 +44,8 @@ export const PosHeaderToolbar: React.FC<PosHeaderToolbarProps> = ({
           <TextInput
             testID="input-pos-search"
             style={styles.searchInput}
-            placeholder="Search product, category, SKU, barcode..."
-            placeholderTextColor={tokens.colors.textDisabled}
+            placeholder="Search name, SKU, barcode..."
+            placeholderTextColor={tokens.colors.textMuted}
             value={searchQuery}
             onChangeText={setSearchQuery}
             returnKeyType="search"
@@ -108,6 +96,6 @@ export const PosHeaderToolbar: React.FC<PosHeaderToolbarProps> = ({
           </ScrollView>
         </View>
       )}
-    </Animated.View>
+    </View>
   )
 }

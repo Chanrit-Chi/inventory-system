@@ -6,7 +6,43 @@ export const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: tokens.colors.background,
   },
-  // Removed: header, title, subtitle, headerActions (replaced by compactHeaderRow)
+  segmentedBarWrap: {
+    paddingHorizontal: tokens.spacing.md,
+    paddingTop: 10,
+    paddingBottom: 6,
+    backgroundColor: tokens.colors.background,
+  },
+  segmentedBar: {
+    flexDirection: 'row',
+    backgroundColor: tokens.colors.surfaceCard,
+    borderRadius: tokens.borderRadius.pill,
+    padding: 4,
+    borderWidth: 1,
+    borderColor: tokens.colors.borderSubtle,
+    gap: 4,
+  },
+  segmentBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 38,
+    borderRadius: tokens.borderRadius.pill,
+    gap: 5,
+    paddingHorizontal: 8,
+  },
+  segmentBtnActive: {
+    backgroundColor: tokens.colors.primaryContainer,
+  },
+  segmentBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: tokens.colors.secondary,
+  },
+  segmentBtnTextActive: {
+    color: tokens.colors.onPrimary,
+  },
+  // Removed: header, title, subtitle, headerActions (replaced by segmentedBar)
   compactHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -77,12 +113,89 @@ export const styles = StyleSheet.create({
     borderBottomColor: tokens.colors.borderSubtle,
     ...tokens.shadows.card,
   },
-  // Compact catalog toolbar: search + chips grouped together
+  // Compact catalog toolbar: search + filter + view toggle + quick filter chips
   catalogToolbar: {
     paddingHorizontal: tokens.spacing.md,
-    paddingVertical: tokens.spacing.sm,
+    paddingTop: 4,
+    paddingBottom: 8,
     backgroundColor: tokens.colors.background,
-    gap: tokens.spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: tokens.colors.borderSubtle,
+    gap: 8,
+  },
+  quickFilterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 2,
+  },
+  quickFilterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 32,
+    paddingHorizontal: 12,
+    borderRadius: tokens.borderRadius.pill,
+    backgroundColor: tokens.colors.surfaceCard,
+    borderWidth: 1,
+    borderColor: tokens.colors.borderSubtle,
+    gap: 5,
+  },
+  quickFilterChipActive: {
+    backgroundColor: tokens.colors.primaryContainer,
+    borderColor: tokens.colors.primaryContainer,
+  },
+  quickFilterChipAmberActive: {
+    backgroundColor: '#D97706',
+    borderColor: '#D97706',
+  },
+  quickFilterChipRedActive: {
+    backgroundColor: '#DC2626',
+    borderColor: '#DC2626',
+  },
+  quickFilterChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: tokens.colors.secondary,
+  },
+  quickFilterChipTextActive: {
+    color: tokens.colors.onPrimary,
+    fontWeight: '700',
+  },
+  quickFilterCountPill: {
+    backgroundColor: tokens.colors.surfaceMuted,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 9,
+  },
+  quickFilterCountPillActive: {
+    backgroundColor: 'rgba(255, 255, 255, 0.24)',
+  },
+  quickFilterCountText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: tokens.colors.secondary,
+  },
+  quickFilterCountTextActive: {
+    color: tokens.colors.onPrimary,
+  },
+  fabAddBtn: {
+    position: 'absolute',
+    right: 16,
+    bottom: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    height: 48,
+    paddingHorizontal: 16,
+    borderRadius: 24,
+    backgroundColor: tokens.colors.primaryContainer,
+    ...tokens.shadows.cardElevated,
+  },
+  fabAddBtnText: {
+    color: tokens.colors.onPrimary,
+    fontSize: 13.5,
+    fontWeight: '800',
   },
   searchRow: {
     flexDirection: 'row',
@@ -298,10 +411,13 @@ export const styles = StyleSheet.create({
     borderRadius: 6,
   },
   stockBadgeOk: {
-    backgroundColor: '#E6F4EA',
+    backgroundColor: '#DCFCE7',
   },
   stockBadgeLow: {
-    backgroundColor: '#FFDAD6',
+    backgroundColor: '#FEF3C7',
+  },
+  stockBadgeOut: {
+    backgroundColor: '#FEE2E2',
   },
   stockBadgeInactive: {
     backgroundColor: '#F1F5F9',
@@ -314,7 +430,10 @@ export const styles = StyleSheet.create({
     color: '#15803D',
   },
   stockTextLow: {
-    color: '#93000A',
+    color: '#B45309',
+  },
+  stockTextOut: {
+    color: '#DC2626',
   },
   stockTextInactive: {
     color: '#64748B',

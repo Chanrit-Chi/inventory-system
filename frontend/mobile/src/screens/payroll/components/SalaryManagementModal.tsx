@@ -6,7 +6,6 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  TextInput,
   TouchableOpacity,
   ActivityIndicator,
 } from 'react-native'
@@ -23,10 +22,7 @@ export interface SalaryManagementModalProps {
   salaryLoading: boolean
   salaryDrafts: Record<string, string>
   staffReserves: Record<string, number>
-  savingSalaryFor: string | null
   canManage: boolean
-  onSaveSalary: (userId: string) => void
-  onChangeSalaryDraft: (userId: string, value: string) => void
   onOpenStandalonePayout: (user: UserAccount) => void
 }
 
@@ -37,10 +33,7 @@ export const SalaryManagementModal: React.FC<SalaryManagementModalProps> = ({
   salaryLoading,
   salaryDrafts,
   staffReserves,
-  savingSalaryFor,
   canManage,
-  onSaveSalary,
-  onChangeSalaryDraft,
   onOpenStandalonePayout,
 }) => {
   return (
@@ -50,7 +43,7 @@ export const SalaryManagementModal: React.FC<SalaryManagementModalProps> = ({
           <View style={{ padding: 16, borderBottomWidth: 1, borderColor: tokens.colors.borderSubtle }}>
             <Text style={styles.modalTitle}>Staff Salaries & 13th Month Reserves</Text>
             <Text style={{ fontSize: 11, color: tokens.colors.secondary, marginTop: -8 }}>
-              Manage base salary and monitor available 13th month / seniority reserve funds.
+              View staff base salaries, accruals, and available 13th-month reserves. To adjust a salary, edit the employee in Staff & Users.
             </Text>
           </View>
 
@@ -64,8 +57,11 @@ export const SalaryManagementModal: React.FC<SalaryManagementModalProps> = ({
                 <Text style={{ color: tokens.colors.secondary, fontSize: 13 }}>No staff members loaded yet.</Text>
               ) : (
                 users.map((u) => {
-                  const isSaving = savingSalaryFor === u.id
                   const reserveAmt = staffReserves[u.id] ?? 0
+                  const baseVal = parseFloat(salaryDrafts[u.id] ?? '0') || 0
+                  const calculatedDaily = baseVal > 0 ? (baseVal / 26).toFixed(2) : '0.00'
+                  const monthlyAccrual = baseVal > 0 ? (baseVal / 12).toFixed(2) : '0.00'
+
                   return (
                     <View key={u.id} style={styles.salaryCardItem}>
                       <View style={styles.salaryCardTopRow}>
@@ -75,51 +71,37 @@ export const SalaryManagementModal: React.FC<SalaryManagementModalProps> = ({
                           </Text>
                           <Text style={{ fontSize: 11, color: tokens.colors.secondary }}>{u.role}</Text>
                         </View>
-                        <View style={styles.salaryInputGroup}>
-                          <Text style={{ fontSize: 12, fontWeight: '600', color: tokens.colors.secondary }}>Base: $</Text>
-                          <TextInput
-                            style={[styles.input, styles.salaryInput]}
-                            value={salaryDrafts[u.id] ?? '0'}
-                            keyboardType="decimal-pad"
-                            onChangeText={(t) => onChangeSalaryDraft(u.id, t)}
-                            placeholder="0.00"
-                          />
-                          <TouchableOpacity
-                            style={styles.salarySaveBtn}
-                            onPress={() => onSaveSalary(u.id)}
-                            disabled={isSaving}
-                          >
-                            {isSaving ? (
-                              <ActivityIndicator size="small" color={tokens.colors.onPrimary} />
-                            ) : (
-                              <Ionicons name="checkmark" size={16} color={tokens.colors.onPrimary} />
-                            )}
-                          </TouchableOpacity>
+                        <View
+                          style={{
+                            paddingHorizontal: 10,
+                            paddingVertical: 5,
+                            borderRadius: 8,
+                            backgroundColor: tokens.colors.surfaceMuted,
+                            borderWidth: 1,
+                            borderColor: tokens.colors.borderSubtle,
+                          }}
+                        >
+                          <Text style={{ fontSize: 13, fontWeight: '800', color: tokens.colors.onSurface }}>
+                            {formatCurrency(baseVal)}
+                            <Text style={{ fontSize: 11, fontWeight: '600', color: tokens.colors.secondary }}> / mo</Text>
+                          </Text>
                         </View>
                       </View>
 
-                      {/* Live Calculated Daily Rate & 13th Month Accrual Row */}
-                      {(() => {
-                        const baseVal = parseFloat(salaryDrafts[u.id] ?? '0') || 0
-                        const calculatedDaily = baseVal > 0 ? (baseVal / 26).toFixed(2) : '0.00'
-                        const monthlyAccrual = baseVal > 0 ? (baseVal / 12).toFixed(2) : '0.00'
-
-                        return (
-                          <View style={styles.salaryMetricsRow}>
-                            <View style={styles.salaryMetricCol}>
-                              <Text style={styles.salaryMetricLabel}>CALCULATED DAILY (26d)</Text>
-                              <Text style={styles.salaryMetricValue}>${calculatedDaily} / day</Text>
-                            </View>
-                            <View style={styles.salaryMetricDivider} />
-                            <View style={styles.salaryMetricCol}>
-                              <Text style={styles.salaryMetricLabel}>13TH MO. ACCRUAL</Text>
-                              <Text style={[styles.salaryMetricValue, { color: tokens.colors.statusSuccess }]}>
-                                +${monthlyAccrual} / mo
-                              </Text>
-                            </View>
-                          </View>
-                        )
-                      })()}
+                      {/* Read-only Calculated Daily Rate & 13th Month Accrual Row */}
+                      <View style={styles.salaryMetricsRow}>
+                        <View style={styles.salaryMetricCol}>
+                          <Text style={styles.salaryMetricLabel}>CALCULATED DAILY (26d)</Text>
+                          <Text style={styles.salaryMetricValue}>${calculatedDaily} / day</Text>
+                        </View>
+                        <View style={styles.salaryMetricDivider} />
+                        <View style={styles.salaryMetricCol}>
+                          <Text style={styles.salaryMetricLabel}>13TH MO. ACCRUAL</Text>
+                          <Text style={[styles.salaryMetricValue, { color: tokens.colors.statusSuccess }]}>
+                            +${monthlyAccrual} / mo
+                          </Text>
+                        </View>
+                      </View>
 
                       {/* Reserve Pool Sub-row with Standalone Payout Action */}
                       <View style={styles.reserveSubRow}>

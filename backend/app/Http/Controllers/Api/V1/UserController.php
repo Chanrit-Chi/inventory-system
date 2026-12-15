@@ -13,12 +13,38 @@ use Illuminate\Validation\Rule;
 
 class UserController extends BaseApiController
 {
+    private function actorHasFullUserManagement(?User $actor): bool
+    {
+        return $actor !== null && (
+            strtoupper(trim((string) $actor->role)) === 'SUPER_ADMIN'
+            || $actor->hasPermission('users:manage')
+            || $actor->hasPermission('users:*')
+        );
+    }
+
+    private function actorCanViewSalaries(?User $actor): bool
+    {
+        return $actor !== null && (
+            strtoupper(trim((string) $actor->role)) === 'SUPER_ADMIN'
+            || $actor->hasPermission('users:manage')
+            || $actor->hasPermission('payroll:manage')
+        );
+    }
+
+    private function actorIsSellerOnlyManager(?User $actor): bool
+    {
+        return $actor !== null
+            && !$this->actorHasFullUserManagement($actor)
+            && $actor->hasPermission('users:manage-sellers');
+    }
+
     /**
      * GET /api/v1/users
-     * List all staff users (admin/super_admin only).
+     * List staff users (Admin / Manager with users:view). Salary fields redacted unless actor can view salaries.
      */
     public function index(Request $request): JsonResponse
     {
+        $canViewSalaries = $this->actorCanViewSalaries($request->user());
         $query = User::whereNull('deleted_at');
 
         if ($request->has('type')) {
@@ -38,7 +64,7 @@ class UserController extends BaseApiController
 
         $users = $query->orderBy('name')
             ->get()
-            ->map(fn (User $u) => $this->formatUser($u, true));
+            ->map(fn (User $u) => $this->formatUser($u, true, $canViewSalaries));
 
         return $this->successResponse($users);
     }
@@ -173,6 +199,22 @@ class UserController extends BaseApiController
         [$finalRole, $finalRoleId] = $this->normalizeRoleAndId($data['role'] ?? null, $data['role_id'] ?? null);
         $finalRole = $finalRole ?: 'SELLER';
 
+        $actor = $request->user();
+        $actorIsSuperAdmin = $actor && strtoupper(trim((string) $actor->role)) === 'SUPER_ADMIN';
+
+        if ($finalRole === 'SUPER_ADMIN' && !$actorIsSuperAdmin) {
+            return $this->errorResponse('Only Super Admins can create Super Admin accounts.', null, 403);
+        }
+
+        if ($this->actorIsSellerOnlyManager($actor)) {
+            if ($finalRole !== 'SELLER') {
+                return $this->errorResponse('Managers can only create Seller accounts.', null, 403);
+            }
+            if ($request->filled('base_salary') && (float) $request->input('base_salary') > 0) {
+                return $this->errorResponse('Unauthorized to configure staff salaries.', null, 403);
+            }
+        }
+
         $plainPassword = !empty($data['password']) ? $data['password'] : Str::random(10);
         $isTestAccount = filter_var($request->input('is_test_account', $request->input('isTestAccount', false)), FILTER_VALIDATE_BOOLEAN);
         $probationExempt = filter_var($request->input('probation_exempt', false), FILTER_VALIDATE_BOOLEAN);
@@ -194,7 +236,8 @@ class UserController extends BaseApiController
             'notes'                => $data['notes'] ?? null,
         ]);
 
-        if (isset($data['base_salary']) && is_numeric($data['base_salary']) && (float) $data['base_salary'] > 0) {
+        $canViewSalaries = $this->actorCanViewSalaries($actor);
+        if ($canViewSalaries && isset($data['base_salary']) && is_numeric($data['base_salary']) && (float) $data['base_salary'] > 0) {
             UserSalary::create([
                 'user_id'        => $user->id,
                 'base_salary'    => round((float) $data['base_salary'], 2),
@@ -204,7 +247,7 @@ class UserController extends BaseApiController
             ]);
         }
 
-        $formatted = $this->formatUser($user);
+        $formatted = $this->formatUser($user, false, $canViewSalaries);
         $formatted['temporary_password'] = $plainPassword;
 
         return $this->createdResponse($formatted, 'User created successfully.');
@@ -213,10 +256,11 @@ class UserController extends BaseApiController
     /**
      * GET /api/v1/users/{id}
      */
-    public function show(string $id): JsonResponse
+    public function show(Request $request, string $id): JsonResponse
     {
         $user = User::findOrFail($id);
-        return $this->successResponse($this->formatUser($user, true));
+        $canViewSalaries = $this->actorCanViewSalaries($request->user());
+        return $this->successResponse($this->formatUser($user, true, $canViewSalaries));
     }
 
     /**
@@ -226,6 +270,16 @@ class UserController extends BaseApiController
     public function update(Request $request, string $id): JsonResponse
     {
         $user = User::findOrFail($id);
+        $actor = $request->user();
+        $actorIsSuperAdmin = $actor && strtoupper(trim((string) $actor->role)) === 'SUPER_ADMIN';
+
+        if (strtoupper(trim((string) $user->role)) === 'SUPER_ADMIN' && !$actorIsSuperAdmin) {
+            return $this->errorResponse('Only Super Admins can modify Super Admin accounts.', null, 403);
+        }
+
+        if ($this->actorIsSellerOnlyManager($actor) && strtoupper(trim((string) $user->role)) !== 'SELLER') {
+            return $this->errorResponse('Managers can only edit Seller accounts.', null, 403);
+        }
 
         $validRoles = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'SELLER', 'CASHIER', 'SALES', 'STAFF', 'INVENTORY'];
         try {
@@ -279,12 +333,22 @@ class UserController extends BaseApiController
                 $request->input('role'),
                 $request->input('role_id')
             );
+            if ($finalRole === 'SUPER_ADMIN' && !$actorIsSuperAdmin) {
+                return $this->errorResponse('Only Super Admins can assign the Super Admin role.', null, 403);
+            }
+            if ($this->actorIsSellerOnlyManager($actor) && $finalRole && $finalRole !== 'SELLER') {
+                return $this->errorResponse('Managers can only assign the Seller role.', null, 403);
+            }
             if ($finalRole) {
                 $updateData['role'] = $finalRole;
             }
             if ($finalRoleId) {
                 $updateData['role_id'] = $finalRoleId;
             }
+        }
+
+        if ($this->actorIsSellerOnlyManager($actor) && $request->has('base_salary') && $request->input('base_salary') !== null && $request->input('base_salary') !== '') {
+            return $this->errorResponse('Unauthorized to modify staff salaries.', null, 403);
         }
 
         if ($request->has('is_active')) {
@@ -308,7 +372,8 @@ class UserController extends BaseApiController
             $user->update($updateData);
         }
 
-        if (isset($data['base_salary']) && is_numeric($data['base_salary'])) {
+        $canViewSalaries = $this->actorCanViewSalaries($actor);
+        if ($canViewSalaries && isset($data['base_salary']) && is_numeric($data['base_salary'])) {
             $newSalary = round((float) $data['base_salary'], 2);
             $latestSalary = UserSalary::where('user_id', $user->id)
                 ->orderByDesc('effective_from')
@@ -325,7 +390,7 @@ class UserController extends BaseApiController
             }
         }
 
-        return $this->successResponse($this->formatUser($user->fresh(), true), 'User updated successfully.');
+        return $this->successResponse($this->formatUser($user->fresh(), true, $canViewSalaries), 'User updated successfully.');
     }
 
     /**
@@ -335,10 +400,15 @@ class UserController extends BaseApiController
     public function updateStatus(Request $request, string $id): JsonResponse
     {
         $user = User::findOrFail($id);
+        $actor = $request->user();
 
         // Protect super admin accounts
         if ($user->role === 'SUPER_ADMIN') {
             return $this->errorResponse('Super Admin accounts cannot be deactivated.', null, 403);
+        }
+
+        if ($this->actorIsSellerOnlyManager($actor) && strtoupper(trim((string) $user->role)) !== 'SELLER') {
+            return $this->errorResponse('Managers can only manage Seller accounts.', null, 403);
         }
 
         $data = $request->validate([
@@ -348,19 +418,24 @@ class UserController extends BaseApiController
         $user->update(['is_active' => $data['is_active']]);
 
         $status = $data['is_active'] ? 'activated' : 'deactivated';
-        return $this->successResponse($this->formatUser($user->fresh()), "User {$status} successfully.");
+        return $this->successResponse($this->formatUser($user->fresh(), false, $this->actorCanViewSalaries($actor)), "User {$status} successfully.");
     }
 
     /**
      * DELETE /api/v1/users/{id}
      * Soft-delete a user.
      */
-    public function destroy(string $id): JsonResponse
+    public function destroy(Request $request, string $id): JsonResponse
     {
         $user = User::findOrFail($id);
+        $actor = $request->user();
 
         if ($user->role === 'SUPER_ADMIN') {
             return $this->errorResponse('Super Admin accounts cannot be deleted.', null, 403);
+        }
+
+        if ($this->actorIsSellerOnlyManager($actor) && strtoupper(trim((string) $user->role)) !== 'SELLER') {
+            return $this->errorResponse('Managers can only manage Seller accounts.', null, 403);
         }
 
         $user->delete();
@@ -368,11 +443,11 @@ class UserController extends BaseApiController
         return $this->successResponse(null, 'User deleted successfully.');
     }
 
-    private function formatUser(User $user, bool $detailed = false): array
+    private function formatUser(User $user, bool $detailed = false, bool $includeSalaries = true): array
     {
-        $latestSalary = UserSalary::where('user_id', $user->id)
-            ->orderByDesc('effective_from')
-            ->first();
+        $latestSalary = $includeSalaries
+            ? UserSalary::where('user_id', $user->id)->orderByDesc('effective_from')->first()
+            : null;
 
         $attrs = $user->getAttributes();
         $isActive = array_key_exists('is_active', $attrs) ? (bool) $attrs['is_active'] : true;
@@ -400,8 +475,8 @@ class UserController extends BaseApiController
             'isTestAccount'        => (bool) ($user->is_test_account ?? false),
             'must_change_password' => $mustChange,
             'mustChangePassword'   => $mustChange,
-            'base_salary'          => $latestSalary ? (float) $latestSalary->base_salary : 0,
-            'salary_reason'        => $latestSalary?->reason,
+            'base_salary'          => $includeSalaries ? ($latestSalary ? (float) $latestSalary->base_salary : 0) : null,
+            'salary_reason'        => $includeSalaries ? $latestSalary?->reason : null,
             'permissionGroup'      => array_key_exists('permission_group', $attrs) ? $attrs['permission_group'] : null,
             'permissions'          => $user->getPermissionsArray(),
             'lastActive'           => $user->updated_at?->toDateTimeString(),
@@ -426,15 +501,19 @@ class UserController extends BaseApiController
             ->whereRaw("UPPER(TRIM(status)) = 'COMPLETED'")
             ->sum('total_amount');
 
-            $totalNetPaid = (float) \App\Models\Payroll::where('user_id', $user->id)
-                ->where('status', 'PAID')
-                ->sum('total_net_pay');
-
-            $formatted['stats'] = [
-                'total_orders'   => $totalOrders,
-                'total_sales'    => round($totalSales, 2),
-                'total_net_paid' => round($totalNetPaid, 2),
+            $stats = [
+                'total_orders' => $totalOrders,
+                'total_sales'  => round($totalSales, 2),
             ];
+
+            if ($includeSalaries) {
+                $totalNetPaid = (float) \App\Models\Payroll::where('user_id', $user->id)
+                    ->where('status', 'PAID')
+                    ->sum('total_net_pay');
+                $stats['total_net_paid'] = round($totalNetPaid, 2);
+            }
+
+            $formatted['stats'] = $stats;
         }
 
         return $formatted;

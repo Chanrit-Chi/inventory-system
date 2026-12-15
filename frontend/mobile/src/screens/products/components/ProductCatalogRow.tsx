@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState, useEffect } from 'react'
 import { View, Text, TouchableOpacity } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { Image } from 'expo-image'
@@ -13,12 +13,20 @@ interface ProductCatalogRowProps {
 }
 
 export const ProductCatalogRow = React.memo(({ product, onPress, onQuickScanBarcode }: ProductCatalogRowProps) => {
+  const [imageFailed, setImageFailed] = useState(false)
+
+  useEffect(() => {
+    setImageFailed(false)
+  }, [product.image_url])
+
   const isVariable =
     (product.variants && product.variants.length > 1) ||
     (product.variants?.[0]?.attribute_values && product.variants[0].attribute_values.length > 0)
   const totalStock =
     product.variants?.reduce((sum, v) => sum + (Number(v.quantity_on_hand) || 0), 0) || 0
-  const isLowStock = totalStock <= (product.default_reorder_level || 10)
+  const reorderLevel = product.default_reorder_level || 10
+  const isOutOfStock = totalStock <= 0
+  const isLowStock = !isOutOfStock && totalStock <= reorderLevel
 
   // Extract attribute names
   const attrNames = Array.from(
@@ -43,20 +51,21 @@ export const ProductCatalogRow = React.memo(({ product, onPress, onQuickScanBarc
       activeOpacity={0.8}
     >
       <View style={styles.productCardTop}>
-        {product.image_url ? (
+        {product.image_url && !imageFailed ? (
           <Image
             source={{ uri: product.image_url }}
             style={styles.prodThumbnail}
             contentFit="cover"
             recyclingKey={product.id}
             transition={150}
+            onError={() => setImageFailed(true)}
           />
         ) : (
           <View style={[styles.prodIconBox, !isVariable && { backgroundColor: '#E0F2FE' }]}>
             <Ionicons
-              name={isVariable ? 'shirt-outline' : 'hardware-chip-outline'}
+              name={isVariable ? 'shirt-outline' : 'cube-outline'}
               size={22}
-              color={isVariable ? tokens.colors.primaryContainer : '#0284C7'}
+              color={isVariable ? tokens.colors.primary : '#0284C7'}
             />
           </View>
         )}
@@ -71,6 +80,8 @@ export const ProductCatalogRow = React.memo(({ product, onPress, onQuickScanBarc
             styles.stockBadge,
             product.is_active === false
               ? styles.stockBadgeInactive
+              : isOutOfStock
+              ? styles.stockBadgeOut
               : isLowStock
               ? styles.stockBadgeLow
               : styles.stockBadgeOk,
@@ -81,12 +92,20 @@ export const ProductCatalogRow = React.memo(({ product, onPress, onQuickScanBarc
               styles.stockBadgeText,
               product.is_active === false
                 ? styles.stockTextInactive
+                : isOutOfStock
+                ? styles.stockTextOut
                 : isLowStock
                 ? styles.stockTextLow
                 : styles.stockTextOk,
             ]}
           >
-            {product.is_active === false ? 'Inactive' : `${totalStock} in stock`}
+            {product.is_active === false
+              ? 'Inactive'
+              : isOutOfStock
+              ? '0 in stock'
+              : isLowStock
+              ? `${totalStock} low`
+              : `${totalStock} in stock`}
           </Text>
         </View>
       </View>
@@ -112,6 +131,7 @@ export const ProductCatalogRow = React.memo(({ product, onPress, onQuickScanBarc
                 e.stopPropagation?.()
                 onQuickScanBarcode?.(product)
               }}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               activeOpacity={0.75}
             >
               <Ionicons name="barcode-outline" size={12} color="#D97706" />
@@ -139,6 +159,7 @@ export const ProductCatalogRow = React.memo(({ product, onPress, onQuickScanBarc
                 e.stopPropagation?.()
                 onQuickScanBarcode?.(product)
               }}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               activeOpacity={0.75}
             >
               <Ionicons name="barcode-outline" size={12} color="#D97706" />
