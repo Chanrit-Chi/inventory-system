@@ -5,7 +5,7 @@ defineProps<{ class?: string }>()
 </script>
 
 <template>
-  <th :class="cn('h-11 px-4 text-left align-middle font-bold text-xs uppercase tracking-wider text-muted-foreground [&:has([role=checkbox])]:pr-0', $props.class)">
+  <th :class="cn('h-10 px-4 text-left align-middle font-medium text-xs text-muted-foreground bg-background border-b border-border [&:has([role=checkbox])]:pr-0', $props.class)">
     <slot />
   </th>
 </template>

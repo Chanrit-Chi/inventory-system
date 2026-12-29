@@ -74,8 +74,9 @@ const dotColorClass = computed(() => {
 <template>
   <span
     :class="cn(
-      'inline-flex items-center justify-center gap-1.5 px-2.5 py-1 min-h-[22px] rounded-full text-xs font-semibold border whitespace-nowrap leading-none tracking-[0.02em] transition-colors shadow-2xs select-none',
+      'inline-flex items-center justify-center gap-1.5 px-2 py-0.5 min-h-[20px] rounded-md text-xs font-medium border border-transparent whitespace-nowrap leading-none transition-colors select-none',
       variantClass,
+      props.variant === 'outline' ? 'border-border' : 'border-transparent',
       props.class,
       $attrs.class as string,
     )"

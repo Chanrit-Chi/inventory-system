@@ -197,7 +197,7 @@ function getModuleTitle(moduleId: string): string {
 }
 
 function getModuleColor(moduleId: string): string {
-  return PERMISSION_MODULES[moduleId]?.color || '#C2410C'
+  return PERMISSION_MODULES[moduleId]?.color || '#0F766E'
 }
 
 function toggleModuleCollapse(moduleId: string) {

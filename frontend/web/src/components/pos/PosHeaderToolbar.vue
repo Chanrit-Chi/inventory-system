@@ -419,7 +419,7 @@ const formatMoney = (amount: number): string => {
   height: 20px;
   padding: 0 6px;
   background: #FFFFFF;
-  color: var(--color-primary, #C2410C);
+  color: var(--color-primary, #0F766E);
   border-radius: var(--radius-full);
   font-size: 11px;
   font-weight: 700;

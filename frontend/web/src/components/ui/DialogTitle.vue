@@ -16,7 +16,7 @@ const delegatedProps = computed(() => {
     v-bind="delegatedProps"
     :class="
       cn(
-        'text-lg font-bold leading-none tracking-tight text-foreground font-sans',
+        'text-[15px] font-semibold leading-snug tracking-[-0.015em] text-foreground font-sans',
         props.class,
       )
     "

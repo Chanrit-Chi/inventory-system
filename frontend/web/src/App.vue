@@ -154,7 +154,7 @@ onUnmounted(() => {
 <style scoped>
 .app-auth-shell {
   min-height: 100vh;
-  background-color: var(--color-background, #F8FAFC);
+  background-color: var(--color-background, #F6F8F9);
   display: flex;
   flex-direction: column;
 }
@@ -162,7 +162,7 @@ onUnmounted(() => {
 .app-layout {
   display: flex;
   min-height: 100vh;
-  background-color: var(--color-background, #F8FAFC);
+  background-color: var(--color-background, #F6F8F9);
   color: var(--color-foreground, #0F172A);
   position: relative;
 }
@@ -175,7 +175,7 @@ onUnmounted(() => {
   margin-left: 240px;
   min-height: 100vh;
   transition: margin-left 220ms cubic-bezier(0.4, 0, 0.2, 1);
-  background-color: var(--color-background, #F8FAFC);
+  background-color: var(--color-background, #F6F8F9);
 }
 
 .app-main-wrapper--collapsed {

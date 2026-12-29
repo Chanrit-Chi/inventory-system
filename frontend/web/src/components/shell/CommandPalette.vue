@@ -760,11 +760,11 @@ onUnmounted(() => {
   gap: 12px;
   padding: 16px 20px;
   border-bottom: 1px solid var(--color-border, #E8E2D9);
-  background: linear-gradient(180deg, var(--color-card, #FFFFFF) 0%, var(--color-surface-subtle, #F8FAFC) 100%);
+  background: linear-gradient(180deg, var(--color-card, #FFFFFF) 0%, var(--color-surface-subtle, #F6F8F9) 100%);
 }
 
 .command-palette-search-icon {
-  color: var(--color-primary, #C2410C);
+  color: var(--color-primary, #0F766E);
   flex-shrink: 0;
 }
 
@@ -882,17 +882,17 @@ onUnmounted(() => {
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  background: var(--color-surface-subtle, #F8FAFC);
+  background: var(--color-surface-subtle, #F6F8F9);
   border: 1px solid var(--color-border, #E8E2D9);
-  color: var(--color-primary, #C2410C);
+  color: var(--color-primary, #0F766E);
   flex-shrink: 0;
   transition: all 150ms ease;
 }
 
 .command-palette-item--selected .command-palette-item-icon-wrap {
-  background: var(--color-primary, #C2410C);
+  background: var(--color-primary, #0F766E);
   color: var(--color-primary-foreground, #FFFFFF);
-  border-color: var(--color-primary, #C2410C);
+  border-color: var(--color-primary, #0F766E);
 }
 
 .command-palette-item-content {
@@ -919,7 +919,7 @@ onUnmounted(() => {
 }
 
 .command-palette-item--selected .command-palette-item-title {
-  color: var(--color-primary, #C2410C);
+  color: var(--color-primary, #0F766E);
 }
 
 .command-palette-item-badge {
@@ -929,7 +929,7 @@ onUnmounted(() => {
   padding: 1px 6px;
   border-radius: 9999px;
   background: var(--color-cta-muted, #FFE4CC);
-  color: var(--color-primary, #C2410C);
+  color: var(--color-primary, #0F766E);
   border: 1px solid var(--color-border, #FFDCC4);
 }
 
@@ -976,7 +976,7 @@ onUnmounted(() => {
   width: 20px;
   height: 20px;
   border-radius: 4px;
-  background: var(--color-cta, #C2410C);
+  background: var(--color-cta, #0F766E);
   color: var(--color-cta-foreground, #FFFFFF);
 }
 
@@ -997,7 +997,7 @@ onUnmounted(() => {
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  background: var(--color-surface-subtle, #F8FAFC);
+  background: var(--color-surface-subtle, #F6F8F9);
   border: 1px solid var(--color-border, #E8E2D9);
   color: var(--color-muted-foreground, #8C8275);
   margin-bottom: 4px;
@@ -1022,7 +1022,7 @@ onUnmounted(() => {
   justify-content: space-between;
   padding: 10px 18px;
   border-top: 1px solid var(--color-border, #E8E2D9);
-  background-color: var(--color-surface-subtle, #F8FAFC);
+  background-color: var(--color-surface-subtle, #F6F8F9);
   font-size: 11px;
   color: var(--color-muted-foreground, #6B6358);
 }

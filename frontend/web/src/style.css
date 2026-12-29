@@ -1,105 +1,106 @@
 /* ==========================================================================
    KC Shop — Master Design System & Tailwind v4 Stylesheet
-   Brand Specification: Crisp Slate Ops (#F8FAFC / #0B0F14) | AA Orange (#C2410C / #F97316)
+   Brand Specification: Emerald Precision (#F6F8F9 / #0C1110) | Deep Teal (#0F766E / #14B8A6)
    Typography: DM Sans (Headings/Display & UI/Body) | Fira Code (Mono/Numeric)
    ========================================================================== */
 
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   /* ========================================================================
-     BRAND IDENTITY & ACTION PALETTE (Crisp Slate Ops, AA Orange CTA)
+     BRAND IDENTITY & ACTION PALETTE (Emerald Precision — Stripe / Polaris)
      ======================================================================== */
-  --color-primary:                    #C2410C; /* KC Shop AA-compliant orange */
-  --color-primary-hover:              #9A3412;
-  --color-primary-active:             #7C2D12;
+  --color-primary:                    #0F766E; /* Deep Teal — WCAG AA 5.5:1 w/ white */
+  --color-primary-hover:              #115E59;
+  --color-primary-active:             #134E4A;
   --color-primary-foreground:         #FFFFFF;
 
-  --color-cta:                        #C2410C; /* WCAG AA 5.3:1 with white text */
-  --color-cta-hover:                  #9A3412;
-  --color-cta-active:                 #7C2D12;
+  --color-cta:                        #0F766E;
+  --color-cta-hover:                  #115E59;
+  --color-cta-active:                 #134E4A;
   --color-cta-foreground:             #FFFFFF;
-  --color-cta-muted:                  #FFF7ED;
+  --color-cta-muted:                  #F0FDFA;
 
-  --color-brand-primary:              #C2410C;
-  --color-brand-primary-hover:        #9A3412;
-  --color-brand-cta:                  #C2410C;
-  --color-brand-cta-hover:            #9A3412;
-  --color-brand-peach:                #FFEDD5;
-  --color-brand-peach-dim:            #FDBA74;
+  --color-brand-primary:              #0F766E;
+  --color-brand-primary-hover:        #115E59;
+  --color-brand-cta:                  #0F766E;
+  --color-brand-cta-hover:            #115E59;
+  --color-brand-peach:                #CCFBF1;
+  --color-brand-peach-dim:            #99F6E4;
 
   /* ========================================================================
-     SURFACES & BACKGROUNDS (Crisp Slate Ops Light Canvas)
+     SURFACES & BACKGROUNDS (Cool Stone Neutral Light Canvas)
      ======================================================================== */
-  --color-background:                 #F8FAFC;
-  --color-foreground:                 #0F172A;
+  --color-background:                 #F6F8F9;
+  --color-foreground:                 #0F1716;
   --color-surface:                    #FFFFFF;
-  --color-surface-base:               #F8FAFC;
-  --color-surface-subtle:             #F1F5F9;
+  --color-surface-base:               #F6F8F9;
+  --color-surface-subtle:             #F1F5F4;
   --color-surface-card:               #FFFFFF;
-  --color-surface-muted:              #F1F5F9;
-  --color-surface-inset:              #E2E8F0;
-  --color-surface-inverse:            #0F172A;
+  --color-surface-muted:              #F1F5F4;
+  --color-surface-inset:              #E2E8E7;
+  --color-surface-inverse:            #0F1716;
   --color-card:                       #FFFFFF;
-  --color-card-foreground:            #0F172A;
+  --color-card-foreground:            #0F1716;
   --color-popover:                    #FFFFFF;
-  --color-popover-foreground:         #0F172A;
+  --color-popover-foreground:         #0F1716;
 
   /* ========================================================================
-     BORDERS & OUTLINES (Crisp 1px Slate)
+     BORDERS & OUTLINES (Crisp 1px Hairline)
      ======================================================================== */
-  --color-border:                     #E2E8F0;
-  --color-border-subtle:              #E2E8F0;
-  --color-border-strong:              #CBD5E1;
-  --color-border-focus:               #C2410C;
-  --color-input:                      #E2E8F0;
-  --color-ring:                       #C2410C;
+  --color-border:                     #E2E8E7;
+  --color-border-subtle:              #EBF0EF;
+  --color-border-strong:              #CBD5D3;
+  --color-border-focus:               #0F766E;
+  --color-input:                      #D5DDDB;
+  --color-ring:                       #0F766E;
 
   /* ========================================================================
      TYPOGRAPHY & MUTED
      ======================================================================== */
-  --color-muted:                      #F1F5F9;
-  --color-muted-foreground:           #64748B;
-  --color-secondary:                  #F1F5F9;
-  --color-secondary-foreground:       #334155;
-  --color-accent:                     #FFF7ED;
-  --color-accent-foreground:          #C2410C;
+  --color-muted:                      #F1F5F4;
+  --color-muted-foreground:           #4B5D5A;
+  --color-secondary:                  #F1F5F4;
+  --color-secondary-foreground:       #2D3C3A;
+  --color-accent:                     #F0FDFA;
+  --color-accent-foreground:          #0F766E;
 
   /* ========================================================================
      STATUS & FEEDBACK (WCAG AA Compliant)
      ======================================================================== */
-  --color-destructive:                #BA1A1A;
+  --color-destructive:                #BE123C;
   --color-destructive-foreground:     #FFFFFF;
 
-  --color-success:                    #10B981;
-  --color-success-foreground:         #065F46;
+  --color-success:                    #047857;
+  --color-success-foreground:         #047857;
   --color-success-bg:                 #ECFDF5;
   --color-success-border:             #A7F3D0;
-  --color-success-text:               #065F46;
+  --color-success-text:               #047857;
 
-  --color-warning:                    #D97706;
+  --color-warning:                    #B45309;
   --color-warning-foreground:         #92400E;
   --color-warning-bg:                 #FFFBEB;
   --color-warning-border:             #FDE68A;
   --color-warning-text:               #92400E;
 
-  --color-error:                      #DC2626;
-  --color-error-foreground:           #991B1B;
-  --color-error-bg:                   #FEF2F2;
-  --color-error-border:               #FECACA;
-  --color-error-text:                 #991B1B;
+  --color-error:                      #BE123C;
+  --color-error-foreground:           #BE123C;
+  --color-error-bg:                   #FFF1F2;
+  --color-error-border:               #FECDD3;
+  --color-error-text:                 #BE123C;
 
-  --color-info:                       #005F83;
+  --color-info:                       #0369A1;
   --color-info-foreground:            #0369A1;
-  --color-info-bg:                    #E0F2FE;
+  --color-info-bg:                    #F0F9FF;
   --color-info-border:                #BAE6FD;
   --color-info-text:                  #0369A1;
 
-  --color-purple:                     #7C3AED;
-  --color-purple-foreground:          #5B21B6;
+  --color-purple:                     #6D28D9;
+  --color-purple-foreground:          #6D28D9;
   --color-purple-bg:                  #F5F3FF;
   --color-purple-border:              #DDD6FE;
-  --color-purple-text:                #5B21B6;
+  --color-purple-text:                #6D28D9;
 
   /* ========================================================================
      GEOMETRY & RADII (Modern Tactile)
@@ -180,13 +181,13 @@
   --action-primary-hover:     var(--color-cta-hover);
   --action-primary-active:    var(--color-cta-active);
   --action-primary-bg:        var(--color-cta-muted);
-  --action-primary-border:    #FFE4CC;
+  --action-primary-border:    #99F6E4;
 
   --action-secondary:         var(--color-primary);
   --action-secondary-hover:   var(--color-primary-hover);
   --action-secondary-active:  var(--color-primary-active);
-  --action-secondary-bg:      #FFF3E0;
-  --action-secondary-border:  #FFDCC4;
+  --action-secondary-bg:      #F0FDFA;
+  --action-secondary-border:  #99F6E4;
 
   --status-purple:            var(--color-purple);
   --status-orange:            var(--color-cta);
@@ -207,103 +208,103 @@
   --transition-smooth:        200ms cubic-bezier(0.4, 0, 0.2, 1);
   --transition:               var(--transition-smooth);
 
-  --shadow-xs:                0 1px 2px rgba(26, 28, 24, 0.05);
-  --shadow-sm:                0 2px 6px rgba(26, 28, 24, 0.08);
-  --shadow-md:                0 8px 24px rgba(26, 28, 24, 0.10);
-  --shadow-lg:                0 16px 40px rgba(26, 28, 24, 0.14);
-  --shadow-xl:                0 32px 64px rgba(26, 28, 24, 0.18);
-  --shadow-glow:              0 0 0 3px rgba(255, 136, 0, 0.18);
-  --row-height:               48px;
+  --shadow-xs:                0 1px 2px rgba(15, 23, 22, 0.04);
+  --shadow-sm:                0 1px 3px rgba(15, 23, 22, 0.06);
+  --shadow-md:                0 8px 24px rgba(15, 23, 22, 0.08);
+  --shadow-lg:                0 16px 40px rgba(15, 23, 22, 0.12);
+  --shadow-xl:                0 24px 60px rgba(15, 23, 22, 0.18);
+  --shadow-glow:              0 0 0 3px rgba(15, 118, 110, 0.16);
+  --row-height:               46px;
 }
 
 /* ==========================================================================
    DARK THEME PALETTE & SYSTEM OVERRIDES (.dark)
-   Warm Obsidian Canvas (#14120E) | Dark Espresso (#1E1B17) | Radiant Amber (#FF941A)
+   Emerald Precision Dark (#0C1110) | Card (#131B1A) | Teal Accent (#14B8A6)
    ========================================================================== */
 
 .dark {
-  /* Surfaces & Backgrounds (Crisp Slate Dark) */
-  --color-background:                 #0B0F14;
-  --color-foreground:                 #F1F5F9;
-  --color-surface:                    #131922;
-  --color-surface-base:               #0B0F14;
-  --color-surface-subtle:             #0F141C;
-  --color-surface-card:               #131922;
-  --color-surface-muted:              #1B2430;
-  --color-surface-inset:              #070A0E;
-  --color-surface-inverse:            #F8FAFC;
-  --color-card:                       #131922;
-  --color-card-foreground:            #F1F5F9;
-  --color-popover:                    #18202B;
-  --color-popover-foreground:         #F1F5F9;
+  /* Surfaces & Backgrounds (Emerald Precision Dark) */
+  --color-background:                 #0C1110;
+  --color-foreground:                 #EEF5F4;
+  --color-surface:                    #131B1A;
+  --color-surface-base:               #0C1110;
+  --color-surface-subtle:             #1A2422;
+  --color-surface-card:               #131B1A;
+  --color-surface-muted:              #1A2422;
+  --color-surface-inset:              #090D0C;
+  --color-surface-inverse:            #EEF5F4;
+  --color-card:                       #131B1A;
+  --color-card-foreground:            #EEF5F4;
+  --color-popover:                    #182220;
+  --color-popover-foreground:         #EEF5F4;
 
   /* Borders & Outlines */
-  --color-border:                     #232D3B;
-  --color-border-subtle:              #1B2430;
-  --color-border-strong:              #334155;
-  --color-border-focus:               #F97316;
-  --color-input:                      #232D3B;
-  --color-ring:                       #F97316;
+  --color-border:                     #243230;
+  --color-border-subtle:              #1A2422;
+  --color-border-strong:              #324542;
+  --color-border-focus:               #14B8A6;
+  --color-input:                      #293A37;
+  --color-ring:                       #14B8A6;
 
   /* Typography & Muted */
-  --color-muted:                      #1B2430;
-  --color-muted-foreground:           #94A3B8;
-  --color-secondary:                  #1B2430;
-  --color-secondary-foreground:       #CBD5E1;
-  --color-accent:                     #2A1A10;
-  --color-accent-foreground:          #FDBA74;
+  --color-muted:                      #1A2422;
+  --color-muted-foreground:           #9CB0AC;
+  --color-secondary:                  #1A2422;
+  --color-secondary-foreground:       #D3E2DF;
+  --color-accent:                     rgba(20, 184, 166, 0.12);
+  --color-accent-foreground:          #5EEAD4;
 
-  /* Brand Action & Primary (Crisp Orange for Dark Contrast) */
-  --color-primary:                    #F97316;
-  --color-primary-hover:              #FB923C;
-  --color-primary-active:             #EA580C;
-  --color-primary-foreground:         #FFFFFF;
+  /* Brand Action & Primary (Teal Accent w/ High-Contrast Dark Ink) */
+  --color-primary:                    #14B8A6;
+  --color-primary-hover:              #2DD4BF;
+  --color-primary-active:             #5EEAD4;
+  --color-primary-foreground:         #042F2E;
 
-  --color-cta:                        #F97316;
-  --color-cta-hover:                  #FB923C;
-  --color-cta-active:                 #EA580C;
-  --color-cta-foreground:             #FFFFFF;
-  --color-cta-muted:                  #2A1A10;
+  --color-cta:                        #14B8A6;
+  --color-cta-hover:                  #2DD4BF;
+  --color-cta-active:                 #5EEAD4;
+  --color-cta-foreground:             #042F2E;
+  --color-cta-muted:                  rgba(20, 184, 166, 0.12);
 
-  --color-brand-primary:              #F97316;
-  --color-brand-primary-hover:        #FB923C;
-  --color-brand-cta:                  #F97316;
-  --color-brand-cta-hover:            #FB923C;
-  --color-brand-peach:                #3B2214;
-  --color-brand-peach-dim:            #5A331C;
+  --color-brand-primary:              #14B8A6;
+  --color-brand-primary-hover:        #2DD4BF;
+  --color-brand-cta:                  #14B8A6;
+  --color-brand-cta-hover:            #2DD4BF;
+  --color-brand-peach:                rgba(20, 184, 166, 0.16);
+  --color-brand-peach-dim:            rgba(20, 184, 166, 0.28);
 
-  /* Status & Feedback in Dark Mode */
-  --color-destructive:                #F87171;
-  --color-destructive-foreground:     #450A0A;
+  /* Status & Feedback in Dark Mode (Calm Translucent Tints) */
+  --color-destructive:                #FB7185;
+  --color-destructive-foreground:     #4C0519;
 
   --color-success:                    #34D399;
-  --color-success-foreground:         #A7F3D0;
-  --color-success-bg:                 #065F46;
-  --color-success-border:             #059669;
-  --color-success-text:               #A7F3D0;
+  --color-success-foreground:         #6EE7B7;
+  --color-success-bg:                 rgba(16, 185, 129, 0.14);
+  --color-success-border:             rgba(52, 211, 153, 0.28);
+  --color-success-text:               #6EE7B7;
 
   --color-warning:                    #FBBF24;
-  --color-warning-foreground:         #FDE68A;
-  --color-warning-bg:                 #78350F;
-  --color-warning-border:             #D97706;
-  --color-warning-text:               #FDE68A;
+  --color-warning-foreground:         #FCD34D;
+  --color-warning-bg:                 rgba(245, 158, 11, 0.14);
+  --color-warning-border:             rgba(251, 191, 36, 0.28);
+  --color-warning-text:               #FCD34D;
 
-  --color-error:                      #F87171;
-  --color-error-foreground:           #FECACA;
-  --color-error-bg:                   #7F1D1D;
-  --color-error-border:               #DC2626;
-  --color-error-text:                 #FECACA;
+  --color-error:                      #FB7185;
+  --color-error-foreground:           #FDA4AF;
+  --color-error-bg:                   rgba(244, 63, 94, 0.14);
+  --color-error-border:               rgba(251, 113, 133, 0.28);
+  --color-error-text:                 #FDA4AF;
 
   --color-info:                       #38BDF8;
-  --color-info-foreground:            #BAE6FD;
-  --color-info-bg:                    rgba(56, 189, 248, 0.16);
-  --color-info-border:                rgba(56, 189, 248, 0.32);
+  --color-info-foreground:            #7DD3FC;
+  --color-info-bg:                    rgba(56, 189, 248, 0.14);
+  --color-info-border:                rgba(56, 189, 248, 0.28);
   --color-info-text:                  #7DD3FC;
 
   --color-purple:                     #C084FC;
-  --color-purple-foreground:          #DDD6FE;
-  --color-purple-bg:                  rgba(192, 132, 252, 0.16);
-  --color-purple-border:              rgba(192, 132, 252, 0.32);
+  --color-purple-foreground:          #D8B4FE;
+  --color-purple-bg:                  rgba(192, 132, 252, 0.14);
+  --color-purple-border:              rgba(192, 132, 252, 0.28);
   --color-purple-text:                #D8B4FE;
 
   /* Legacy & View Component Compatibility Aliases */
@@ -340,7 +341,7 @@
   --text-secondary:                   var(--color-secondary-foreground);
   --text-muted:                       var(--color-muted-foreground);
   --text-disabled:                    #635A4F;
-  --text-inverse:                     #14120E;
+  --text-inverse:                     #0C1110;
 
   --action-primary:                   var(--color-cta);
   --action-primary-hover:             var(--color-cta-hover);
@@ -375,7 +376,7 @@
   --shadow-md:                        0 8px 24px rgba(0, 0, 0, 0.6);
   --shadow-lg:                        0 16px 40px rgba(0, 0, 0, 0.7);
   --shadow-xl:                        0 32px 64px rgba(0, 0, 0, 0.8);
-  --shadow-glow:                      0 0 0 3px rgba(255, 148, 26, 0.25);
+  --shadow-glow:                      0 0 0 3px rgba(20, 184, 166, 0.25);
 }
 
 /* ==========================================================================
@@ -570,7 +571,7 @@
   color: #FFFFFF;
   border-radius: var(--radius-md);
   font-size: 19px;
-  box-shadow: 0 2px 6px rgba(146, 76, 0, 0.35);
+  box-shadow: 0 2px 6px rgba(15, 118, 110, 0.28);
   flex-shrink: 0;
 }
 
@@ -1381,12 +1382,12 @@
   background-color: var(--color-cta);
   color: #FFFFFF;
   border-color: transparent;
-  box-shadow: 0 1px 2px rgba(255, 136, 0, 0.2);
+  box-shadow: 0 1px 2px rgba(15, 118, 110, 0.18);
 }
 
 .btn--primary:hover, .btn-primary:hover {
   background-color: var(--color-cta-hover);
-  box-shadow: 0 2px 6px rgba(255, 136, 0, 0.3);
+  box-shadow: 0 2px 6px rgba(15, 118, 110, 0.24);
 }
 
 .btn--primary:active, .btn-primary:active {
@@ -1571,17 +1572,17 @@
 .badge--primary, .badge--orange {
   background-color: var(--color-cta-muted);
   color: var(--color-primary);
-  border: 1px solid rgba(255, 136, 0, 0.3);
+  border: 1px solid rgba(15, 118, 110, 0.28);
 }
 
 .dark .badge--primary, .dark .badge--orange {
-  border-color: rgba(255, 148, 26, 0.35);
+  border-color: rgba(20, 184, 166, 0.35);
 }
 
 .badge--admin {
   background-color: var(--color-accent);
   color: var(--color-primary);
-  border: 1px solid rgba(146, 76, 0, 0.25);
+  border: 1px solid rgba(15, 118, 110, 0.25);
 }
 
 .dark .badge--admin {
@@ -1704,7 +1705,7 @@ input[type="radio"]:not(.sr-only)::before {
 input[type="radio"]:not(.sr-only):checked {
   border-color: var(--color-cta);
   background-color: var(--color-cta);
-  box-shadow: 0 0 0 3px rgba(255, 136, 0, 0.15);
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.16);
 }
 
 input[type="radio"]:not(.sr-only):checked::before {

@@ -100,14 +100,15 @@ describe('OmniPOS Dark Mode & Theme System', () => {
       expect(fs.existsSync(styleCssPath)).toBe(true)
       const cssContent = fs.readFileSync(styleCssPath, 'utf-8')
 
-      // Check key dark tokens (Crisp Slate Ops Dark Mode)
+      // Check key dark tokens (Emerald Precision Dark Mode)
+      expect(cssContent).toContain('@custom-variant dark (&:where(.dark, .dark *));')
       expect(cssContent).toContain('.dark {')
-      expect(cssContent).toContain('--color-background:                 #0B0F14')
-      expect(cssContent).toContain('--color-foreground:                 #F1F5F9')
-      expect(cssContent).toContain('--color-card:                       #131922')
-      expect(cssContent).toContain('--color-border:                     #232D3B')
-      expect(cssContent).toContain('--color-cta:                        #F97316')
-      expect(cssContent).toContain('--color-primary:                    #F97316')
+      expect(cssContent).toContain('--color-background:                 #0C1110')
+      expect(cssContent).toContain('--color-foreground:                 #EEF5F4')
+      expect(cssContent).toContain('--color-card:                       #131B1A')
+      expect(cssContent).toContain('--color-border:                     #243230')
+      expect(cssContent).toContain('--color-cta:                        #14B8A6')
+      expect(cssContent).toContain('--color-primary:                    #14B8A6')
     })
 
     it('verifies WCAG AAA / AA contrast ratios for dark mode colors', () => {
@@ -129,21 +130,21 @@ describe('OmniPOS Dark Mode & Theme System', () => {
         return (lighter + 0.05) / (darker + 0.05)
       }
 
-      // Foreground text (#F1F5F9) on Dark Slate Canvas (#0B0F14) -> Must be > 7:1 (WCAG AAA)
-      const textToDarkCanvas = getContrastRatio('#F1F5F9', '#0B0F14')
+      // Foreground text (#EEF5F4) on Emerald Dark Canvas (#0C1110) -> Must be > 7:1 (WCAG AAA)
+      const textToDarkCanvas = getContrastRatio('#EEF5F4', '#0C1110')
       expect(textToDarkCanvas).toBeGreaterThan(7.0)
 
-      // Foreground text (#F1F5F9) on Elevated Card (#131922) -> Must be > 7:1 (WCAG AAA)
-      const textToDarkCard = getContrastRatio('#F1F5F9', '#131922')
+      // Foreground text (#EEF5F4) on Elevated Card (#131B1A) -> Must be > 7:1 (WCAG AAA)
+      const textToDarkCard = getContrastRatio('#EEF5F4', '#131B1A')
       expect(textToDarkCard).toBeGreaterThan(7.0)
 
-      // Radiant Orange Primary (#F97316) on Dark Card (#131922) -> Must be > 4.5:1 (WCAG AA)
-      const primaryToDarkCard = getContrastRatio('#F97316', '#131922')
+      // Teal Primary (#14B8A6) on Dark Card (#131B1A) -> Must be > 4.5:1 (WCAG AA)
+      const primaryToDarkCard = getContrastRatio('#14B8A6', '#131B1A')
       expect(primaryToDarkCard).toBeGreaterThan(4.5)
 
-      // CTA Orange (#F97316) with Dark Ink (#0B0F14) -> Must be > 4.5:1 (WCAG AA)
-      const ctaToDarkBg = getContrastRatio('#F97316', '#0B0F14')
-      expect(ctaToDarkBg).toBeGreaterThan(4.5)
+      // CTA Teal (#14B8A6) with Dark Ink (#042F2E) -> Must be > 4.5:1 (WCAG AA)
+      const ctaToDarkInk = getContrastRatio('#14B8A6', '#042F2E')
+      expect(ctaToDarkInk).toBeGreaterThan(4.5)
     })
   })
 

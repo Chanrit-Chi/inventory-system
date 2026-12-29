@@ -19,7 +19,7 @@ export const PERMISSION_MODULES: Record<string, PermissionModuleInfo> = {
     id: 'sales',
     name: 'Sales & POS Register',
     icon: 'ShoppingCart',
-    color: '#C2410C',
+    color: '#0F766E',
   },
   quotations: {
     id: 'quotations',
@@ -67,7 +67,7 @@ export const PERMISSION_MODULES: Record<string, PermissionModuleInfo> = {
     id: 'channels',
     name: 'Sales Channels',
     icon: 'Store',
-    color: '#F97316',
+    color: '#14B8A6',
   },
   expenses: {
     id: 'expenses',

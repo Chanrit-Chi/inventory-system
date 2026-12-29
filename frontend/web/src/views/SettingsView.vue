@@ -684,16 +684,16 @@ const userInitials = (name: string | undefined): string => {
               </div>
             </div>
             <!-- Visual Mock Preview -->
-            <div class="w-full h-12 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-1.5 flex gap-1 overflow-hidden">
+            <div class="w-full h-12 rounded-lg bg-[#F6F8F9] border border-[#E2E8F0] p-1.5 flex gap-1 overflow-hidden">
               <div class="w-3 h-full rounded bg-[#FFFFFF] border border-[#E2E8F0]"></div>
               <div class="flex-1 flex flex-col gap-1">
-                <div class="w-full h-2 rounded bg-[#C2410C]/25"></div>
-                <div class="w-2/3 h-2 rounded bg-[#C2410C]/40"></div>
+                <div class="w-full h-2 rounded bg-[#0F766E]/25"></div>
+                <div class="w-2/3 h-2 rounded bg-[#0F766E]/40"></div>
               </div>
             </div>
             <div>
               <span class="text-xs font-bold text-foreground block">Light Mode</span>
-              <span class="text-xs text-muted-foreground">Crisp Slate &amp; deep orange</span>
+              <span class="text-xs text-muted-foreground">Emerald Precision light canvas</span>
             </div>
           </button>
 
@@ -705,7 +705,7 @@ const userInitials = (name: string | undefined): string => {
             @click="themeStore.setTheme('dark')"
           >
             <div class="w-full flex items-center justify-between">
-              <div class="w-7 h-7 rounded-lg bg-[#1E293B] text-[#F97316] flex items-center justify-center">
+              <div class="w-7 h-7 rounded-lg bg-[#1A2422] text-[#14B8A6] flex items-center justify-center">
                 <Moon :size="15" />
               </div>
               <div v-if="themeStore.theme === 'dark'" class="w-4 h-4 rounded-full bg-cta text-white flex items-center justify-center">
@@ -713,16 +713,16 @@ const userInitials = (name: string | undefined): string => {
               </div>
             </div>
             <!-- Visual Mock Preview -->
-            <div class="w-full h-12 rounded-lg bg-[#0B0F14] border border-[#232D3B] p-1.5 flex gap-1 overflow-hidden">
-              <div class="w-3 h-full rounded bg-[#131922] border border-[#232D3B]"></div>
+            <div class="w-full h-12 rounded-lg bg-[#0C1110] border border-[#243230] p-1.5 flex gap-1 overflow-hidden">
+              <div class="w-3 h-full rounded bg-[#131B1A] border border-[#243230]"></div>
               <div class="flex-1 flex flex-col gap-1">
-                <div class="w-full h-2 rounded bg-[#F97316]/35"></div>
-                <div class="w-2/3 h-2 rounded bg-[#F97316]/55"></div>
+                <div class="w-full h-2 rounded bg-[#14B8A6]/35"></div>
+                <div class="w-2/3 h-2 rounded bg-[#14B8A6]/55"></div>
               </div>
             </div>
             <div>
               <span class="text-xs font-bold text-foreground block">Dark Mode</span>
-              <span class="text-xs text-muted-foreground">Dark Slate &amp; radiant orange</span>
+              <span class="text-xs text-muted-foreground">Emerald Precision dark canvas</span>
             </div>
           </button>
 
@@ -742,14 +742,14 @@ const userInitials = (name: string | undefined): string => {
               </div>
             </div>
             <!-- Visual Mock Preview (Split Light/Dark) -->
-            <div class="w-full h-12 rounded-lg border border-border p-1.5 flex gap-1 overflow-hidden bg-gradient-to-r from-[#F8FAFC] to-[#0B0F14]">
+            <div class="w-full h-12 rounded-lg border border-border p-1.5 flex gap-1 overflow-hidden bg-gradient-to-r from-[#F6F8F9] to-[#0C1110]">
               <div class="w-1/2 h-full flex flex-col gap-1">
-                <div class="w-full h-2 rounded bg-[#C2410C]/30"></div>
-                <div class="w-2/3 h-2 rounded bg-[#C2410C]/45"></div>
+                <div class="w-full h-2 rounded bg-[#0F766E]/30"></div>
+                <div class="w-2/3 h-2 rounded bg-[#0F766E]/45"></div>
               </div>
               <div class="w-1/2 h-full flex flex-col gap-1">
-                <div class="w-full h-2 rounded bg-[#F97316]/35"></div>
-                <div class="w-2/3 h-2 rounded bg-[#F97316]/55"></div>
+                <div class="w-full h-2 rounded bg-[#14B8A6]/35"></div>
+                <div class="w-2/3 h-2 rounded bg-[#14B8A6]/55"></div>
               </div>
             </div>
             <div>
@@ -868,7 +868,7 @@ const userInitials = (name: string | undefined): string => {
             <Input
               v-model="brandPrimaryColor"
               type="text"
-              placeholder="#C2410C"
+              placeholder="#0F766E"
               class="h-9 w-32 bg-card text-xs font-mono"
             />
           </div>

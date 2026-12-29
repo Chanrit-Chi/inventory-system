@@ -47,10 +47,10 @@ defineExpose({
 
 const inputClasses = computed(() =>
   cn(
-    'flex h-9 w-full rounded-lg border border-input bg-card px-3 py-1.5 text-sm text-foreground shadow-xs',
-    'transition-all duration-150',
-    'placeholder:text-muted-foreground',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 focus-visible:border-ring',
+    'flex h-9 w-full rounded-lg border border-input bg-background/70 px-3 py-1.5 text-[13px] text-foreground',
+    'transition-colors duration-150',
+    'placeholder:text-muted-foreground/75',
+    'focus-visible:outline-none focus-visible:bg-card focus-visible:ring-[3px] focus-visible:ring-ring/18 focus-visible:border-ring',
     'disabled:cursor-not-allowed disabled:opacity-50 disabled:bg-muted',
     props.type === 'number' && 'tabular-nums',
     props.error && 'border-destructive bg-destructive/5 focus-visible:ring-destructive/25 focus-visible:border-destructive',

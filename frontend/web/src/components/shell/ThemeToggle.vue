@@ -112,7 +112,7 @@ onUnmounted(() => {
   height: 36px;
   border-radius: var(--radius-md, 8px);
   border: 1px solid var(--color-border, #E8E2D9);
-  background: var(--color-surface-subtle, #F8FAFC);
+  background: var(--color-surface-subtle, #F6F8F9);
   color: var(--color-secondary-foreground, #574335);
   display: flex;
   align-items: center;
@@ -126,7 +126,7 @@ onUnmounted(() => {
 .theme-toggle-btn--active {
   background: var(--color-card, #FFFFFF);
   border-color: var(--color-border-strong, #FFDCC4);
-  color: var(--color-cta, #C2410C);
+  color: var(--color-cta, #0F766E);
 }
 
 .theme-icon-sun {
@@ -163,7 +163,7 @@ onUnmounted(() => {
   letter-spacing: 0.06em;
   color: var(--color-muted-foreground, #6B6358);
   border-bottom: 1px solid var(--color-border, #E8E2D9);
-  background: var(--color-surface-subtle, #F8FAFC);
+  background: var(--color-surface-subtle, #F6F8F9);
 }
 
 .theme-dropdown-list {
@@ -188,7 +188,7 @@ onUnmounted(() => {
 }
 
 .theme-dropdown-item:hover {
-  background-color: var(--color-muted, #F8FAFC);
+  background-color: var(--color-muted, #F6F8F9);
 }
 
 .theme-dropdown-item--active {
@@ -260,7 +260,7 @@ onUnmounted(() => {
 
 .theme-check-icon {
   flex-shrink: 0;
-  color: var(--color-cta, #C2410C);
+  color: var(--color-cta, #0F766E);
 }
 
 /* Transitions */

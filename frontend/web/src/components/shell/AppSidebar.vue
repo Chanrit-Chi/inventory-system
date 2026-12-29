@@ -532,7 +532,7 @@ function handleLogout() {
   align-items: center;
   justify-content: space-between;
   border-bottom: 1px solid var(--color-border, #E8E2D9);
-  background: linear-gradient(180deg, var(--color-card, #FFFFFF) 0%, var(--color-surface-subtle, #F8FAFC) 100%);
+  background: linear-gradient(180deg, var(--color-card, #FFFFFF) 0%, var(--color-surface-subtle, #F6F8F9) 100%);
   flex-shrink: 0;
 }
 
@@ -656,19 +656,19 @@ function handleLogout() {
 }
 
 .sidebar-nav-link:hover {
-  background-color: var(--color-muted, #F8FAFC);
+  background-color: var(--color-muted, #F6F8F9);
   color: var(--color-foreground, #1A1C1C);
 }
 
 .sidebar-nav-link--highlight {
   background-color: var(--color-accent, #FFF9F2);
-  color: var(--color-primary, #C2410C);
+  color: var(--color-primary, #0F766E);
   font-weight: 600;
 }
 
 .sidebar-nav-link--active {
   background-color: var(--color-cta-muted, #FFF3E0);
-  color: var(--color-primary, #C2410C);
+  color: var(--color-primary, #0F766E);
   font-weight: 600;
 }
 
@@ -683,7 +683,7 @@ function handleLogout() {
   bottom: 6px;
   width: 3.5px;
   border-radius: 0 4px 4px 0;
-  background-color: var(--color-cta, #C2410C);
+  background-color: var(--color-cta, #0F766E);
 }
 
 .sidebar-nav-icon-wrap {
@@ -713,12 +713,12 @@ function handleLogout() {
 
 .sidebar-nav-badge--primary {
   background-color: var(--color-cta-muted, #FFF3E0);
-  color: var(--color-primary, #C2410C);
+  color: var(--color-primary, #0F766E);
   border: 1px solid var(--color-border, #FFDCC4);
 }
 
 .sidebar-nav-badge--orange {
-  background-color: var(--color-cta, #C2410C);
+  background-color: var(--color-cta, #0F766E);
   color: var(--color-cta-foreground, #FFFFFF);
 }
 
@@ -785,7 +785,7 @@ function handleLogout() {
 .sidebar-footer {
   padding: 10px;
   border-top: 1px solid var(--color-border, #E8E2D9);
-  background: var(--color-surface-subtle, #F8FAFC);
+  background: var(--color-surface-subtle, #F6F8F9);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -812,7 +812,7 @@ function handleLogout() {
   height: 32px;
   border-radius: 50%;
   background: var(--color-accent, #FFF3E0);
-  color: var(--color-primary, #C2410C);
+  color: var(--color-primary, #0F766E);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -886,7 +886,7 @@ function handleLogout() {
   height: 32px;
   border-radius: 8px;
   border: 1px solid var(--color-border, #E8E2D9);
-  background: var(--color-surface-subtle, #F8FAFC);
+  background: var(--color-surface-subtle, #F6F8F9);
   color: var(--color-muted-foreground, #6B6358);
   align-items: center;
   justify-content: center;
@@ -897,7 +897,7 @@ function handleLogout() {
 
 .sidebar-mobile-close-btn:hover {
   background: var(--color-accent, #FFF3E0);
-  color: var(--color-primary, #C2410C);
+  color: var(--color-primary, #0F766E);
   border-color: var(--color-border-strong, #FFDCC4);
 }
 

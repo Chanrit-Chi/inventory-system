@@ -111,7 +111,7 @@ const categoryBreakdown = computed(() => {
       name,
       amount,
       percent,
-      color: categoryColors[name] || '#C2410C',
+      color: categoryColors[name] || '#0F766E',
     }
   }).sort((a, b) => b.amount - a.amount)
 })
@@ -496,7 +496,7 @@ onActivated(() => {
                 <TableRow v-for="e in expenseStore.expenses" :key="e.id" class="hover:bg-surface-subtle/80 transition-colors">
                   <TableCell>
                     <div class="font-semibold text-foreground flex items-center gap-2">
-                      <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" :style="{ backgroundColor: categoryColors[e.category] || '#C2410C' }" />
+                      <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" :style="{ backgroundColor: categoryColors[e.category] || '#0F766E' }" />
                       <span>{{ e.category }}</span>
                     </div>
                   </TableCell>

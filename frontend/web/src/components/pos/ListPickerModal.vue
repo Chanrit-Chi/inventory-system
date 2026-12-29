@@ -189,7 +189,7 @@ const handleSearch = (query: string) => {
 
 .search-input:focus {
   outline: none;
-  border-color: var(--color-cta, #C2410C);
+  border-color: var(--color-cta, #0F766E);
   background: var(--color-card, #FFFFFF);
 }
 
@@ -218,7 +218,7 @@ const handleSearch = (query: string) => {
 .list-item.selected {
   background: var(--color-cta-muted, #FFF3E0);
   border: 1px solid var(--color-border-strong, #FFDCC4);
-  color: var(--color-primary, #C2410C);
+  color: var(--color-primary, #0F766E);
 }
 
 .item-content {
@@ -244,7 +244,7 @@ const handleSearch = (query: string) => {
 }
 
 .list-item.selected .item-name {
-  color: var(--color-primary, #C2410C);
+  color: var(--color-primary, #0F766E);
 }
 
 .item-description {
@@ -253,7 +253,7 @@ const handleSearch = (query: string) => {
 }
 
 .check-icon {
-  color: var(--color-cta, #C2410C);
+  color: var(--color-cta, #0F766E);
 }
 
 .empty-state {

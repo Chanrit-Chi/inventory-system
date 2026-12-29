@@ -10,9 +10,6 @@ import {
   Search,
   RefreshCw,
   ArrowDownToLine,
-  AlertTriangle,
-  XCircle,
-  DollarSign,
   AlertCircle,
   SlidersHorizontal,
   ChevronDown,
@@ -22,7 +19,6 @@ import {
   Button,
   Badge,
   Input,
-  StatCard,
   Alert,
   EmptyState,
   Skeleton,
@@ -436,12 +432,6 @@ function toggleAllExpanded() {
   }
 }
 
-function stockBadge(v: Variant) {
-  if (v.quantity_on_hand === 0) return 'destructive' as const
-  if (v.quantity_on_hand <= v.reorder_level) return 'warning' as const
-  return 'success' as const
-}
-
 function stockLabel(v: Variant) {
   if (v.quantity_on_hand === 0) return 'Out of Stock'
   if (v.quantity_on_hand <= v.reorder_level) return 'Low Stock'
@@ -515,114 +505,55 @@ onBeforeRouteLeave(() => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6 max-w-7xl mx-auto w-full">
+  <div class="flex flex-col gap-5 max-w-7xl mx-auto w-full">
     <!-- Header & Actions -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
       <div>
-        <div class="flex items-center gap-3">
-          <h1 class="text-2xl sm:text-3xl font-display font-bold text-foreground tracking-tight">Inventory Ledger</h1>
-          <Badge variant="info" class="font-mono text-xs px-2.5 py-0.5">
-            {{ totalSkus }} Tracked SKUs
-          </Badge>
-        </div>
+        <h1 class="text-xl sm:text-2xl font-display font-bold text-foreground tracking-[-0.025em]">Stock Ledger</h1>
         <p class="text-xs text-muted-foreground mt-0.5">
-          Real-time SKU stock levels, reorder thresholds, inventory valuation, and batch replenishment.
+          Live inventory across {{ totalProductsCount }} products and {{ totalSkus }} tracked SKUs.
         </p>
       </div>
 
       <div class="flex items-center gap-2 flex-wrap">
-        <Button variant="outline" size="sm" class="h-9 px-3 gap-1.5 text-xs" @click="showAuditLegend = true">
+        <Button variant="secondary" size="sm" class="gap-1.5" @click="showAuditLegend = true">
           <Info :size="14" />
-          <span>Audit Reference</span>
+          <span>Audit Guide</span>
         </Button>
-        <Button variant="outline" size="sm" class="h-9 px-3 gap-1.5 text-xs" :disabled="loading" @click="onRefresh">
+        <Button variant="secondary" size="sm" class="gap-1.5" :disabled="loading" @click="onRefresh">
           <RefreshCw :size="14" :class="{ 'animate-spin': loading }" />
           <span>Refresh</span>
         </Button>
         <RouterLink to="/restock">
-          <Button variant="primary" size="sm" class="h-9 px-3.5 gap-1.5">
-            <ArrowDownToLine :size="15" />
+          <Button variant="primary" size="sm" class="gap-1.5">
+            <ArrowDownToLine :size="14" />
             <span>Restock Intake</span>
           </Button>
         </RouterLink>
       </div>
     </div>
 
-    <!-- KPI Stat Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <StatCard
-        label="Tracked SKUs"
-        :value="totalSkus"
-        :sub="`${totalInventoryUnits.toLocaleString()} units · ${totalProductsCount} products`"
-        :icon="Package"
-        icon-variant="primary"
-      />
-      <StatCard
-        label="Reorder Needed"
-        :value="lowStockCount"
-        sub="At or below reorder level"
-        :icon="AlertTriangle"
-        icon-variant="warning"
-      />
-      <StatCard
-        label="Depleted Stock"
-        :value="outOfStockCount"
-        sub="0 units available for sale"
-        :icon="XCircle"
-        icon-variant="error"
-      />
-      <StatCard
-        label="Inventory Cost Value"
-        :value="fmtMoney(estimatedStockCost)"
-        sub="Estimated wholesale cost"
-        :icon="DollarSign"
-        icon-variant="success"
-      />
-    </div>
-
-    <!-- Filter Bar -->
-    <div class="rounded-xl border border-border bg-card p-3.5 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-      <div class="flex-1 max-w-md">
-        <Input
-          id="inventory-search"
-          v-model="search"
-          type="text"
-          placeholder="Search by product name, SKU, or barcode…"
-          class="bg-surface"
-          @input="onSearchInput"
-        >
-          <template #prefix>
-            <Search :size="16" />
-          </template>
-        </Input>
+    <!-- Unified Hairline KPI Strip -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 bg-card border border-border rounded-[10px] overflow-hidden shadow-[0_1px_2px_rgba(15,23,22,0.04)]">
+      <div class="px-4 py-3.5 border-b lg:border-b-0 border-r border-border">
+        <div class="text-xs font-medium text-muted-foreground">Tracked SKUs</div>
+        <div class="text-[22px] font-bold tracking-[-0.025em] tabular-nums text-foreground mt-1 leading-tight">{{ totalSkus }}</div>
+        <div class="text-xs text-muted-foreground mt-0.5 tabular-nums">{{ totalInventoryUnits.toLocaleString() }} units · {{ totalProductsCount }} products</div>
       </div>
-
-      <div class="flex items-center gap-2 flex-wrap">
-        <Button
-          variant="outline"
-          size="sm"
-          class="h-8 px-2 text-xs gap-1"
-          @click="toggleAllExpanded"
-        >
-          <template v-if="filteredProducts.every(p => isExpanded(p.id))">Collapse All</template>
-          <template v-else>Expand All</template>
-        </Button>
-        <SelectField
-          id="inventory-stock-filter"
-          v-model="stockFilter"
-          :options="stockFilterOptions"
-          placeholder="All Stock Statuses"
-          class="h-9 w-44 bg-surface text-xs"
-          @change="onFilterChange"
-        />
-        <SelectField
-          id="inventory-sort-select"
-          v-model="sortOrder"
-          :options="sortOptions"
-          placeholder="Sort By"
-          class="h-9 w-52 bg-surface text-xs"
-          @change="onSortChange"
-        />
+      <div class="px-4 py-3.5 border-b lg:border-b-0 lg:border-r border-border">
+        <div class="text-xs font-medium text-muted-foreground">Low Stock</div>
+        <div class="text-[22px] font-bold tracking-[-0.025em] tabular-nums text-foreground mt-1 leading-tight">{{ lowStockCount }}</div>
+        <div class="text-xs font-medium text-warning-text mt-0.5">At or below reorder</div>
+      </div>
+      <div class="px-4 py-3.5 border-r border-border">
+        <div class="text-xs font-medium text-muted-foreground">Out of Stock</div>
+        <div class="text-[22px] font-bold tracking-[-0.025em] tabular-nums text-foreground mt-1 leading-tight">{{ outOfStockCount }}</div>
+        <div class="text-xs font-medium text-error-text mt-0.5">Unavailable in POS</div>
+      </div>
+      <div class="px-4 py-3.5">
+        <div class="text-xs font-medium text-muted-foreground">Cost Valuation</div>
+        <div class="text-[22px] font-bold tracking-[-0.025em] tabular-nums text-foreground mt-1 leading-tight">{{ fmtMoney(estimatedStockCost) }}</div>
+        <div class="text-xs font-medium text-success-text mt-0.5">Wholesale basis</div>
       </div>
     </div>
 
@@ -632,13 +563,59 @@ onBeforeRouteLeave(() => {
         <AlertCircle :size="16" />
         <span>{{ error }}</span>
       </div>
-      <Button variant="ghost" size="sm" class="text-xs h-7" @click="onRefresh">Retry</Button>
+      <Button variant="ghost" size="sm" @click="onRefresh">Retry</Button>
     </Alert>
 
-    <!-- Inventory Table Container -->
-    <div class="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
+    <!-- Seamless Table Container with Integrated Toolbar -->
+    <div class="rounded-[10px] border border-border bg-card shadow-[0_1px_2px_rgba(15,23,22,0.04)] overflow-hidden">
+      <!-- Integrated Toolbar -->
+      <div class="px-3.5 py-2.5 border-b border-border flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+        <div class="flex-1 max-w-sm">
+          <Input
+            id="inventory-search"
+            v-model="search"
+            type="text"
+            placeholder="Search product, SKU, or barcode…"
+            class="h-8 text-xs"
+            @input="onSearchInput"
+          >
+            <template #prefix>
+              <Search :size="14" />
+            </template>
+          </Input>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <Button
+            variant="ghost"
+            size="sm"
+            class="h-8 px-2.5 text-xs"
+            @click="toggleAllExpanded"
+          >
+            <template v-if="filteredProducts.every(p => isExpanded(p.id))">Collapse All</template>
+            <template v-else>Expand All</template>
+          </Button>
+          <SelectField
+            id="inventory-stock-filter"
+            v-model="stockFilter"
+            :options="stockFilterOptions"
+            placeholder="All Statuses"
+            class="h-8 w-40 text-xs"
+            @change="onFilterChange"
+          />
+          <SelectField
+            id="inventory-sort-select"
+            v-model="sortOrder"
+            :options="sortOptions"
+            placeholder="Sort By"
+            class="h-8 w-48 text-xs"
+            @change="onSortChange"
+          />
+        </div>
+      </div>
+
       <div v-if="loading && products.length === 0" class="p-6 space-y-3">
-        <Skeleton v-for="i in 5" :key="i" class="h-12 w-full" />
+        <Skeleton v-for="i in 5" :key="i" class="h-11 w-full" />
       </div>
 
       <EmptyState
@@ -650,7 +627,7 @@ onBeforeRouteLeave(() => {
         <template #action>
           <RouterLink to="/restock">
             <Button variant="primary" size="sm" class="gap-1.5">
-              <ArrowDownToLine :size="15" />
+              <ArrowDownToLine :size="14" />
               <span>Start a Restock Intake</span>
             </Button>
           </RouterLink>
@@ -658,37 +635,33 @@ onBeforeRouteLeave(() => {
       </EmptyState>
 
       <div v-else class="overflow-x-auto">
-        <table class="w-full text-xs text-left">
-          <thead class="bg-surface-subtle text-muted-foreground text-xs font-bold border-b border-border">
+        <table class="w-full text-[13px] text-left border-collapse">
+          <thead class="bg-background text-muted-foreground text-xs font-medium border-b border-border">
             <tr>
-              <th class="px-3 py-2.5">Product / Variation</th>
-              <th class="px-2.5 py-2.5 whitespace-nowrap w-28 sm:w-32">Variant SKU</th>
-              <th class="px-2.5 py-2.5 whitespace-nowrap w-24 sm:w-28 hidden md:table-cell">Barcode</th>
-              <th class="px-2.5 py-2.5 text-right font-mono whitespace-nowrap w-24 sm:w-28">Stock on Hand</th>
-              <th class="px-2.5 py-2.5 text-right font-mono whitespace-nowrap w-20 sm:w-24 hidden sm:table-cell">Reorder At</th>
-              <th class="px-2.5 py-2.5 text-center whitespace-nowrap w-24 sm:w-28">Stock Status</th>
-              <th class="px-2.5 py-2.5 text-right whitespace-nowrap w-28 sm:w-36">Actions</th>
+              <th class="px-4 py-2.5 font-medium">Product</th>
+              <th class="px-3 py-2.5 font-medium whitespace-nowrap w-28">SKUs</th>
+              <th class="px-3 py-2.5 font-medium whitespace-nowrap w-28 hidden md:table-cell">Barcode</th>
+              <th class="px-3 py-2.5 font-medium text-right whitespace-nowrap w-24">On Hand</th>
+              <th class="px-3 py-2.5 font-medium text-right whitespace-nowrap w-24 hidden sm:table-cell">Reorder</th>
+              <th class="px-3 py-2.5 font-medium whitespace-nowrap w-32">Status</th>
+              <th class="px-4 py-2.5 font-medium text-right whitespace-nowrap w-32">Actions</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-border/70">
+          <tbody class="divide-y divide-border">
             <template v-for="product in filteredProducts" :key="product.id">
-              <!-- Master Product Group Header Row (Single-line layout) -->
+              <!-- Master Product Group Row -->
               <tr
                 class="transition-colors cursor-pointer group"
-                :class="isExpanded(product.id) ? 'bg-surface-subtle/80 border-b border-border' : 'hover:bg-surface-subtle/50'"
+                :class="isExpanded(product.id) ? 'bg-surface-subtle/60' : 'hover:bg-surface-subtle/50'"
                 @click="toggleGroup(product.id)"
               >
-                <!-- Product, Category, Variant Count & Expand in ONE horizontal line -->
-                <td class="px-3 py-2.5 min-w-0">
-                  <div class="flex items-center gap-2 min-w-0 flex-wrap sm:flex-nowrap">
-                    <div class="w-5.5 h-5.5 rounded-md bg-card border border-border flex items-center justify-center text-muted-foreground group-hover:text-primary group-hover:border-cta transition-all shrink-0 shadow-2xs">
-                      <ChevronDown
-                        class="w-3.5 h-3.5 transition-transform duration-200"
-                        :class="{ 'rotate-180 text-primary': isExpanded(product.id) }"
-                      />
-                    </div>
-                    <!-- Product Photo Thumbnail -->
-                    <div class="w-8 h-8 rounded-lg bg-surface-subtle border border-border flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
+                <td class="px-4 py-2.5 min-w-0">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <ChevronDown
+                      class="w-3.5 h-3.5 text-muted-foreground group-hover:text-foreground transition-transform duration-150 shrink-0"
+                      :class="{ 'rotate-180 text-primary': isExpanded(product.id) }"
+                    />
+                    <div class="w-8 h-8 rounded-md bg-surface-subtle border border-border flex items-center justify-center overflow-hidden shrink-0">
                       <img
                         v-if="product.image_url"
                         :src="product.image_url"
@@ -696,166 +669,142 @@ onBeforeRouteLeave(() => {
                         class="w-full h-full object-cover"
                         @error="($event.target as HTMLElement).style.display='none'"
                       />
-                      <Package v-else :size="15" class="text-muted-foreground/50" />
+                      <Package v-else :size="14" class="text-muted-foreground/60" />
                     </div>
-                    <span class="font-bold text-xs text-foreground group-hover:text-primary transition-colors truncate">
-                      {{ product.name }}
-                    </span>
-                    <Badge
-                      v-if="product.category"
-                      variant="primary"
-                      class="text-xs px-1.5 py-0.5 rounded-md shrink-0"
-                    >
-                      {{ product.category.name }}
-                    </Badge>
-                    <span class="text-xs text-muted-foreground font-medium shrink-0">
-                      ({{ product.variants.length }} var{{ product.variants.length === 1 ? '' : 's' }} · {{ isExpanded(product.id) ? 'Hide' : 'Show' }})
-                    </span>
+                    <div class="min-w-0">
+                      <div class="font-semibold text-[13px] text-foreground group-hover:text-primary transition-colors truncate">
+                        {{ product.name }}
+                      </div>
+                      <div class="text-xs text-muted-foreground truncate">
+                        <span v-if="product.category">{{ product.category.name }} · </span>{{ product.variants.length }} variant{{ product.variants.length === 1 ? '' : 's' }}
+                      </div>
+                    </div>
                   </div>
                 </td>
 
-                <!-- SKU Col (Summary indicator) -->
-                <td class="px-2.5 py-2.5 text-xs text-muted-foreground font-mono whitespace-nowrap">
-                  <span class="px-1.5 py-0.5 rounded-md bg-card border border-border text-xs">
-                    {{ product.variants.length }} SKUs
-                  </span>
+                <td class="px-3 py-2.5 text-xs text-muted-foreground font-mono whitespace-nowrap tabular-nums">
+                  {{ product.variants.length }} SKUs
                 </td>
 
-                <!-- Barcode Col (Summary indicator) -->
-                <td class="px-2.5 py-2.5 text-xs text-muted-foreground font-mono whitespace-nowrap hidden md:table-cell">
+                <td class="px-3 py-2.5 text-xs text-muted-foreground font-mono whitespace-nowrap hidden md:table-cell">
                   —
                 </td>
 
-                <!-- Group Total Units -->
-                <td class="px-2.5 py-2.5 text-right font-mono text-xs font-bold text-foreground whitespace-nowrap">
-                  <span class="px-2 py-0.5 rounded-md bg-card border border-border shadow-2xs">
-                    {{ productStats(product).units }} units
+                <td class="px-3 py-2.5 text-right font-mono text-[13px] font-semibold text-foreground whitespace-nowrap tabular-nums">
+                  {{ productStats(product).units }}
+                </td>
+
+                <td class="px-3 py-2.5 text-right text-xs whitespace-nowrap hidden sm:table-cell tabular-nums">
+                  <span v-if="productStats(product).low + productStats(product).out > 0" class="text-warning-text font-medium">
+                    {{ productStats(product).low + productStats(product).out }} alert{{ (productStats(product).low + productStats(product).out) === 1 ? '' : 's' }}
+                  </span>
+                  <span v-else class="text-muted-foreground">—</span>
+                </td>
+
+                <!-- Dot-only Calm Status Indicator -->
+                <td class="px-3 py-2.5 whitespace-nowrap">
+                  <span v-if="productStats(product).worstStatus === 'out'" class="inline-flex items-center gap-1.5 text-xs font-medium text-error-text">
+                    <span class="w-1.5 h-1.5 rounded-full bg-error shrink-0"></span>
+                    Out of stock
+                  </span>
+                  <span v-else-if="productStats(product).worstStatus === 'low'" class="inline-flex items-center gap-1.5 text-xs font-medium text-warning-text">
+                    <span class="w-1.5 h-1.5 rounded-full bg-warning shrink-0"></span>
+                    Low stock
+                  </span>
+                  <span v-else class="inline-flex items-center gap-1.5 text-xs font-medium text-success-text">
+                    <span class="w-1.5 h-1.5 rounded-full bg-success shrink-0"></span>
+                    In stock
                   </span>
                 </td>
 
-                <!-- Group Reorder Alert -->
-                <td class="px-2.5 py-2.5 text-right font-mono text-xs text-muted-foreground whitespace-nowrap hidden sm:table-cell">
-                  <span v-if="productStats(product).low + productStats(product).out > 0" class="text-amber-600 dark:text-amber-400 font-bold text-xs">
-                    {{ productStats(product).low + productStats(product).out }} need restock
-                  </span>
-                  <span v-else class="text-muted-foreground text-xs">
-                    Healthy
-                  </span>
-                </td>
-
-                <!-- Worst Status Badge -->
-                <td class="px-2.5 py-2.5 text-center whitespace-nowrap">
-                  <Badge v-if="productStats(product).worstStatus === 'out'" variant="destructive" class="text-xs px-2 py-0.5 font-semibold">
-                    Out of Stock
-                  </Badge>
-                  <Badge v-else-if="productStats(product).worstStatus === 'low'" variant="warning" class="text-xs px-2 py-0.5 font-semibold">
-                    Low Stock
-                  </Badge>
-                  <Badge v-else variant="success" class="text-xs px-2 py-0.5 font-semibold">
-                    In Stock
-                  </Badge>
-                </td>
-
-                <!-- Group Action -->
-                <td class="px-2.5 py-2.5 text-right whitespace-nowrap">
-                  <div class="flex items-center justify-end gap-1" @click.stop>
+                <!-- Quiet Inline Row Actions -->
+                <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                  <div class="flex items-center justify-end gap-0.5" @click.stop>
                     <Button
+                      :variant="productStats(product).low > 0 || productStats(product).out > 0 ? 'link' : 'ghost'"
                       size="sm"
-                      class="h-7 px-2 text-xs font-semibold gap-1 cursor-pointer"
-                      :class="productStats(product).low > 0 || productStats(product).out > 0
-                        ? 'bg-cta text-cta-foreground hover:bg-cta-hover shadow-2xs'
-                        : 'border border-border text-foreground hover:bg-surface-subtle'"
+                      class="h-7 px-2 text-xs"
                       @click.stop="handleRestockProduct(product)"
                     >
-                      <ArrowDownToLine class="w-3.5 h-3.5" />
-                      <span>Restock</span>
+                      Restock
                     </Button>
                     <Button
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
-                      class="h-7 px-2 text-xs font-semibold border-border text-muted-foreground hover:text-foreground hover:bg-surface-subtle cursor-pointer"
+                      class="h-7 px-2 text-xs"
                       @click="toggleGroup(product.id)"
                     >
-                      <span>{{ isExpanded(product.id) ? 'Hide' : 'Show' }}</span>
+                      {{ isExpanded(product.id) ? 'Hide' : 'Show' }}
                     </Button>
                   </div>
                 </td>
               </tr>
 
-              <!-- Expanded Nested Child Variant Rows -->
+              <!-- Expanded Child Variant Rows -->
               <template v-if="isExpanded(product.id)">
                 <tr
                   v-for="(variant, vIdx) in product.variants"
                   :key="variant.id"
-                  class="bg-surface-subtle/30 hover:bg-cta-muted/40 transition-colors"
-                  :class="{ 'bg-amber-500/10': isRowLowStock(variant) }"
+                  class="bg-background/70 hover:bg-surface-subtle transition-colors"
                 >
-                  <!-- Tree branch guide & Variant Name/Option -->
-                  <td class="px-3 py-2 pl-6 sm:pl-8 min-w-0">
-                    <div class="flex items-center gap-1.5 min-w-0">
-                      <span class="text-muted-foreground font-mono text-xs select-none shrink-0">
-                        {{ vIdx === product.variants.length - 1 ? '└──' : '├──' }}
+                  <td class="px-4 py-2 pl-12 min-w-0">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="text-muted-foreground/60 font-mono text-xs select-none shrink-0">
+                        {{ vIdx === product.variants.length - 1 ? '└' : '├' }}
                       </span>
-                      <span class="font-bold text-xs text-foreground truncate">
+                      <span class="font-medium text-xs text-foreground truncate">
                         {{ variant.sku || `Variant #${vIdx + 1}` }}
                       </span>
                     </div>
                   </td>
 
-                  <!-- Variant SKU -->
-                  <td class="px-2.5 py-2 font-mono text-xs whitespace-nowrap">
-                    <span class="px-1.5 py-0.5 rounded-md bg-card border border-border text-foreground text-xs">
-                      {{ variant.sku }}
-                    </span>
+                  <td class="px-3 py-2 font-mono text-xs text-muted-foreground whitespace-nowrap">
+                    {{ variant.sku }}
                   </td>
 
-                  <!-- Barcode -->
-                  <td class="px-2.5 py-2 font-mono text-xs whitespace-nowrap hidden md:table-cell">
-                    <span v-if="variant.barcode" class="px-1.5 py-0.5 rounded-md bg-card border border-border text-foreground text-xs">
-                      {{ variant.barcode }}
-                    </span>
-                    <span v-else class="text-muted-foreground">—</span>
+                  <td class="px-3 py-2 font-mono text-xs text-muted-foreground whitespace-nowrap hidden md:table-cell">
+                    {{ variant.barcode || '—' }}
                   </td>
 
-                  <!-- Quantity on Hand -->
-                  <td class="px-2.5 py-2 text-right font-mono text-xs font-bold text-foreground whitespace-nowrap">
-                    {{ variant.quantity_on_hand }} units
+                  <td class="px-3 py-2 text-right font-mono text-xs font-semibold text-foreground whitespace-nowrap tabular-nums">
+                    {{ variant.quantity_on_hand }}
                   </td>
 
-                  <!-- Reorder Level -->
-                  <td class="px-2.5 py-2 text-right font-mono text-xs text-muted-foreground whitespace-nowrap hidden sm:table-cell">
-                    {{ variant.reorder_level }} units
+                  <td class="px-3 py-2 text-right font-mono text-xs text-muted-foreground whitespace-nowrap hidden sm:table-cell tabular-nums">
+                    {{ variant.reorder_level }}
                   </td>
 
-                  <!-- Variant Stock Status Badge -->
-                  <td class="px-2.5 py-2 text-center whitespace-nowrap">
-                    <Badge :variant="stockBadge(variant)" class="text-xs px-2 py-0.5 font-semibold">
+                  <td class="px-3 py-2 whitespace-nowrap">
+                    <span
+                      class="inline-flex items-center gap-1.5 text-xs font-medium"
+                      :class="variant.quantity_on_hand === 0 ? 'text-error-text' : isRowLowStock(variant) ? 'text-warning-text' : 'text-success-text'"
+                    >
+                      <span
+                        class="w-1.5 h-1.5 rounded-full shrink-0"
+                        :class="variant.quantity_on_hand === 0 ? 'bg-error' : isRowLowStock(variant) ? 'bg-warning' : 'bg-success'"
+                      ></span>
                       {{ stockLabel(variant) }}
-                    </Badge>
+                    </span>
                   </td>
 
-                  <!-- Actions -->
-                  <td class="px-2.5 py-2 text-right whitespace-nowrap">
-                    <div class="flex items-center justify-end gap-1">
+                  <td class="px-4 py-2 text-right whitespace-nowrap">
+                    <div class="flex items-center justify-end gap-0.5">
                       <Button
                         variant="ghost"
                         size="sm"
-                        class="h-7 px-1.5 sm:px-2 text-xs font-semibold gap-1 text-muted-foreground hover:text-foreground hover:bg-surface-subtle"
+                        class="h-7 px-2 text-xs gap-1"
                         @click.stop="openAdjustmentModal(variant, product.name)"
                       >
                         <SlidersHorizontal class="w-3 h-3" />
                         <span>Adjust</span>
                       </Button>
                       <Button
+                        :variant="variant.quantity_on_hand <= variant.reorder_level ? 'link' : 'ghost'"
                         size="sm"
-                        class="h-7 px-1.5 sm:px-2 text-xs font-semibold gap-1 cursor-pointer"
-                        :class="variant.quantity_on_hand <= variant.reorder_level
-                          ? 'bg-cta text-cta-foreground hover:bg-cta-hover shadow-2xs'
-                          : 'border border-border text-foreground hover:bg-surface-subtle'"
+                        class="h-7 px-2 text-xs"
                         @click.stop="handleRestockVariant(product, variant)"
                       >
-                        <ArrowDownToLine class="w-3 h-3" />
-                        <span>Restock</span>
+                        Restock
                       </Button>
                     </div>
                   </td>
