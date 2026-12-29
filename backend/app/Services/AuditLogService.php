@@ -30,7 +30,7 @@ class AuditLogService
             $metadata['device'] = request()->userAgent();
         }
 
-        AuditLog::create([
+        $auditLog = AuditLog::create([
             'id' => (string) Str::uuid(),
             'source_type' => $sourceType,
             'source_id' => $sourceId,
@@ -43,6 +43,30 @@ class AuditLogService
             'metadata' => $metadata ?: null,
             'occurred_at' => $occurredAt ?? now(),
         ]);
+
+        // Only push high-signal security/admin events to Telegram (avoid routine noise)
+        $securityActions = [
+            'ROLE_CHANGED',
+            'USER_ROLE_UPDATED',
+            'USER_CREATED',
+            'USER_DEACTIVATED',
+            'USER_DELETED',
+            'PASSWORD_RESET',
+            'PASSWORD_CHANGED',
+            'ORDER_DELETED',
+            'INVOICE_DELETED',
+            'PRODUCT_DELETED',
+            'PAYROLL_PAID',
+            'PAYROLL_DELETED',
+            'PAYROLL_UPDATED',
+        ];
+        if (in_array(strtoupper(trim($action)), $securityActions, true)) {
+            try {
+                app(TelegramNotificationService::class)->notifySecurityEvent($auditLog);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('[AuditLogService] Telegram security alert failed: ' . $e->getMessage());
+            }
+        }
     }
 
     /**

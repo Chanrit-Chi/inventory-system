@@ -22,8 +22,20 @@ class SendLowStockNotificationsListener implements ShouldQueue
     public function handle(LowStockDetected $event): void
     {
         $variant = $event->variant;
+        if ($variant) {
+            $variant->loadMissing(['product', 'attributeValues']);
+        }
 
-        $this->pushService->notifyLowStock($variant);
-        $this->telegramService->notifyLowStock($variant);
+        try {
+            $this->pushService->notifyLowStock($variant);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('[SendLowStockNotificationsListener] Push failed: ' . $e->getMessage());
+        }
+
+        try {
+            $this->telegramService->notifyLowStock($variant);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('[SendLowStockNotificationsListener] Telegram failed: ' . $e->getMessage());
+        }
     }
 }

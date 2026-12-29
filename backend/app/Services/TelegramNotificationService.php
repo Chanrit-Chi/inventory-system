@@ -400,6 +400,10 @@ class TelegramNotificationService
      */
     public function formatMessage(array $payload): string
     {
+        if (!empty($payload['html']) && is_string($payload['html'])) {
+            return $payload['html'];
+        }
+
         $title = $payload['title'] ?? 'KC Shop Notification';
         $body  = $payload['body'] ?? ($payload['desc'] ?? '');
         $data  = $payload['data'] ?? [];
@@ -475,6 +479,183 @@ class TelegramNotificationService
     // Specialized notification methods — mirroring PushNotificationService
     // =========================================================================
 
+    private function esc(mixed $value): string
+    {
+        return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    private function formatCambodiaTime(mixed $timestamp = null): string
+    {
+        try {
+            $carbon = $timestamp ? \Carbon\Carbon::parse($timestamp) : now();
+            return $carbon->setTimezone('Asia/Phnom_Penh')->format('d M Y, H:i');
+        } catch (\Throwable) {
+            return now()->setTimezone('Asia/Phnom_Penh')->format('d M Y, H:i');
+        }
+    }
+
+    /**
+     * Build shared detailed lines for Order notifications.
+     *
+     * @param  Order|array  $order
+     * @return array<string>
+     */
+    private function buildOrderDetailLines(Order|array $order, bool $includeItems = true): array
+    {
+        $lines = [];
+
+        // Customer
+        $customerName = null;
+        $customerPhone = null;
+        if (is_array($order)) {
+            $customerName = $order['customer']['name'] ?? ($order['customer_name'] ?? null);
+            $customerPhone = $order['customer']['phone'] ?? ($order['customer_phone'] ?? null);
+        } elseif ($order instanceof Order) {
+            if ($order->relationLoaded('customer') && $order->customer) {
+                $customerName = $order->customer->name;
+                $customerPhone = $order->customer->phone;
+            } elseif (!empty($order->customer_name)) {
+                $customerName = $order->customer_name;
+            }
+        }
+        $custDisplay = $customerName ? $this->esc($customerName) : 'Walk-in Customer';
+        if ($customerPhone) {
+            $custDisplay .= ' (' . $this->esc($customerPhone) . ')';
+        }
+        $lines[] = "👤 <b>Customer:</b> {$custDisplay}";
+
+        // Seller
+        $sellerName = null;
+        if (is_array($order)) {
+            $sellerName = $order['seller']['name'] ?? ($order['user']['name'] ?? ($order['seller_name'] ?? null));
+        } elseif ($order instanceof Order) {
+            if ($order->relationLoaded('seller') && $order->seller) {
+                $sellerName = $order->seller->name;
+            } elseif ($order->relationLoaded('user') && $order->user) {
+                $sellerName = $order->user->name;
+            } elseif (!empty($order->seller_id)) {
+                $sellerName = User::where('id', $order->seller_id)->value('name');
+            } elseif (!empty($order->user_id)) {
+                $sellerName = User::where('id', $order->user_id)->value('name');
+            }
+        }
+        if ($sellerName) {
+            $lines[] = '🧑‍💼 <b>Seller:</b> ' . $this->esc($sellerName);
+        }
+
+        // Sales channel
+        $channelName = null;
+        if (is_array($order)) {
+            $channelName = $order['channel']['name'] ?? ($order['channel_name'] ?? null);
+        } elseif ($order instanceof Order && $order->relationLoaded('channel') && $order->channel) {
+            $channelName = $order->channel->name;
+        }
+        if ($channelName) {
+            $lines[] = '📡 <b>Channel:</b> ' . $this->esc($channelName);
+        }
+
+        // Payment summary
+        $paymentLabel = null;
+        $paymentStatus = is_array($order) ? ($order['payment_status'] ?? null) : ($order->payment_status ?? null);
+        if ($order instanceof Order && $order->relationLoaded('payments') && $order->payments->isNotEmpty()) {
+            $payment = $order->payments->first();
+            $method = trim((string) ($payment->payment_method ?? ''));
+            $amt = number_format((float) ($payment->amount ?? 0), 2);
+            if ($method !== '') {
+                $paymentLabel = $this->esc(str_replace('_', ' ', $method)) . " (\${$amt})";
+            }
+        } elseif (is_array($order) && !empty($order['payments'][0]['payment_method'])) {
+            $method = trim((string) $order['payments'][0]['payment_method']);
+            $paymentLabel = $this->esc(str_replace('_', ' ', $method));
+        }
+        if ($paymentLabel) {
+            $statusSuffix = $paymentStatus ? ' — ' . $this->esc(ucfirst(strtolower((string) $paymentStatus))) : '';
+            $lines[] = "💳 <b>Payment:</b> {$paymentLabel}{$statusSuffix}";
+        }
+
+        // Line items
+        if ($includeItems) {
+            $items = is_array($order)
+                ? ($order['items'] ?? [])
+                : ($order->relationLoaded('items') ? $order->items : []);
+
+            $itemArray = is_array($items) ? $items : $items->all();
+            if (!empty($itemArray)) {
+                $totalUnits = 0;
+                foreach ($itemArray as $it) {
+                    $totalUnits += (int) (is_array($it) ? ($it['quantity'] ?? 0) : ($it->quantity ?? 0));
+                }
+                $lines[] = '';
+                $lines[] = "📋 <b>Items ({$totalUnits} " . ($totalUnits === 1 ? 'unit' : 'units') . '):</b>';
+
+                $maxShown = 8;
+                $shown = array_slice($itemArray, 0, $maxShown);
+                foreach ($shown as $it) {
+                    $qty = (int) (is_array($it) ? ($it['quantity'] ?? 0) : ($it->quantity ?? 0));
+                    $lineTotal = number_format((float) (is_array($it) ? ($it['total_price'] ?? 0) : ($it->total_price ?? 0)), 2);
+
+                    $sku = '';
+                    $variantLabel = '';
+                    if (is_array($it)) {
+                        $sku = (string) ($it['variant']['sku'] ?? ($it['sku'] ?? ($it['product_name'] ?? 'Item')));
+                        $variantLabel = (string) ($it['variant']['name'] ?? '');
+                    } else {
+                        $variant = $it->relationLoaded('variant') ? $it->variant : null;
+                        $product = $it->relationLoaded('product') ? $it->product : null;
+                        $sku = (string) ($variant?->sku ?? ($product?->name ?? 'Item'));
+                        if ($variant && $variant->relationLoaded('attributeValues') && $variant->attributeValues->isNotEmpty()) {
+                            $variantLabel = $variant->attributeValues
+                                ->map(fn ($av) => trim(($av->attribute?->name ? $av->attribute->name . ': ' : '') . ($av->value_name ?? '')))
+                                ->filter()
+                                ->implode(', ');
+                        } elseif (!empty($variant?->name)) {
+                            $variantLabel = (string) $variant->name;
+                        }
+                    }
+
+                    // Selected custom options (e.g. Color: Black)
+                    $optionsRaw = is_array($it) ? ($it['options'] ?? null) : ($it->options ?? null);
+                    $optionParts = [];
+                    if (is_string($optionsRaw)) {
+                        $decoded = json_decode($optionsRaw, true);
+                        $optionsRaw = is_array($decoded) ? $decoded : null;
+                    }
+                    if (is_array($optionsRaw)) {
+                        foreach ($optionsRaw as $k => $v) {
+                            if (is_scalar($v) && trim((string) $v) !== '') {
+                                $optionParts[] = is_string($k) ? "{$k}: {$v}" : (string) $v;
+                            }
+                        }
+                    }
+                    $metaParts = array_filter([$variantLabel, implode(', ', $optionParts)]);
+                    $metaStr = !empty($metaParts) ? ' (' . $this->esc(implode(', ', $metaParts)) . ')' : '';
+
+                    $lines[] = '• <code>' . $this->esc($sku) . "</code>{$metaStr} × {$qty} — \${$lineTotal}";
+                }
+
+                $remaining = count($itemArray) - $maxShown;
+                if ($remaining > 0) {
+                    $lines[] = "<i>… and {$remaining} more item(s)</i>";
+                }
+            }
+        }
+
+        // Delivery & Discount
+        $deliveryFee = (float) (is_array($order) ? ($order['delivery_fee'] ?? 0) : ($order->delivery_fee ?? 0));
+        $deliveryRegion = is_array($order) ? ($order['region'] ?? ($order['delivery_address'] ?? null)) : ($order->region ?? ($order->delivery_address ?? null));
+        if ($deliveryFee > 0 || !empty($deliveryRegion)) {
+            $delText = $deliveryRegion ? $this->esc($deliveryRegion) . ' ' : '';
+            $lines[] = '🚚 <b>Delivery:</b> ' . $delText . '($' . number_format($deliveryFee, 2) . ')';
+        }
+
+        $discount = (float) (is_array($order) ? ($order['discount_amount'] ?? 0) : ($order->discount_amount ?? 0));
+        if ($discount > 0) {
+            $lines[] = '🏷 <b>Discount:</b> -$' . number_format($discount, 2);
+        }
+
+        return $lines;
+    }
+
     /**
      * Low Stock Alert — Targets: SUPER_ADMIN, ADMIN, MANAGER, SELLER
      *
@@ -485,22 +666,58 @@ class TelegramNotificationService
     {
         $id        = is_array($variant) ? ($variant['id'] ?? '') : $variant->id;
         $sku       = is_array($variant) ? ($variant['sku'] ?? '') : $variant->sku;
-        $skuStr    = $sku ? " ({$sku})" : '';
+        $barcode   = is_array($variant) ? ($variant['barcode'] ?? '') : ($variant->barcode ?? '');
         $qty       = is_array($variant) ? (int) ($variant['quantity_on_hand'] ?? 0) : (int) ($variant->quantity_on_hand ?? 0);
         $threshold = is_array($variant) ? (int) ($variant['reorder_level'] ?? 5) : (int) ($variant->reorder_level ?? 5);
 
         $pName = 'Product Item';
+        $variantLabel = '';
         if (is_array($variant)) {
             $pName = $variant['product']['name'] ?? ($variant['product_name'] ?? 'Product Item');
-        } elseif ($variant->relationLoaded('product') && $variant->product) {
-            $pName = $variant->product->name;
-        } elseif (!empty($variant->name)) {
-            $pName = $variant->name;
+            $variantLabel = $variant['name'] ?? '';
+            if (!$barcode && !empty($variant['product']['barcode'])) {
+                $barcode = $variant['product']['barcode'];
+            }
+        } else {
+            if ($variant->relationLoaded('product') && $variant->product) {
+                $pName = $variant->product->name;
+                if (!$barcode && !empty($variant->product->barcode)) {
+                    $barcode = $variant->product->barcode;
+                }
+            } elseif (!empty($variant->name)) {
+                $pName = $variant->name;
+            }
+            if ($variant->relationLoaded('attributeValues') && $variant->attributeValues->isNotEmpty()) {
+                $variantLabel = $variant->attributeValues->pluck('value_name')->filter()->implode(' / ');
+            } elseif (!empty($variant->name)) {
+                $variantLabel = (string) $variant->name;
+            }
         }
 
+        $header = $qty <= 0 ? '🚨 <b>Out of Stock Alert</b>' : '⚠️ <b>Low Stock Alert</b>';
+        $unitStr = $qty === 1 ? 'unit' : 'units';
+        $lines = [
+            $header,
+            '',
+            '📦 <b>Product:</b> ' . $this->esc($pName),
+        ];
+        if ($variantLabel || $sku) {
+            $vStr = $this->esc($variantLabel ?: $sku);
+            if ($variantLabel && $sku) {
+                $vStr .= ' (<code>' . $this->esc($sku) . '</code>)';
+            }
+            $lines[] = "🏷 <b>Size / Variant:</b> {$vStr}";
+        }
+        $lines[] = "📊 <b>Stock Left:</b> {$qty} {$unitStr} (Threshold: {$threshold})";
+        if ($barcode) {
+            $lines[] = '🔖 <b>Barcode:</b> <code>' . $this->esc($barcode) . '</code>';
+        }
+        $lines[] = '🕒 ' . $this->formatCambodiaTime();
+
         $payload = [
-            'title' => "Low Stock Alert: {$pName}{$skuStr}",
-            'body'  => "Stock is down to {$qty} " . ($qty === 1 ? 'unit' : 'units') . " (Threshold: {$threshold}).",
+            'title' => $qty <= 0 ? "Out of Stock Alert: {$pName}" : "Low Stock Alert: {$pName}",
+            'body'  => "Stock is down to {$qty} {$unitStr} (Threshold: {$threshold}).",
+            'html'  => implode("\n", $lines),
             'data'  => ['type' => 'low_stock', 'variant_id' => $id, 'to' => '/inventory'],
         ];
 
@@ -569,9 +786,23 @@ class TelegramNotificationService
             return false;
         };
 
+        $ts = is_array($order)
+            ? ($order['completed_at'] ?? ($order['updated_at'] ?? null))
+            : ($order->completed_at ?? ($order->updated_at ?? null));
+
+        $lines = array_merge(
+            ['✅ <b>Order #' . $this->esc($num) . ' Completed</b>', ''],
+            $this->buildOrderDetailLines($order, true),
+            [
+                "💰 <b>Total:</b> \${$total}",
+                '🕒 ' . $this->formatCambodiaTime($ts),
+            ]
+        );
+
         $payload = [
             'title' => "Order #{$num} Completed",
             'body'  => "Checkout sale of \${$total} successfully settled.",
+            'html'  => implode("\n", $lines),
             'data'  => ['type' => 'order', 'order_id' => $id, 'to' => '/orders'],
         ];
 
@@ -617,14 +848,36 @@ class TelegramNotificationService
     {
         $id        = is_array($auditLog) ? ($auditLog['id'] ?? '') : $auditLog->id;
         $rawAction = is_array($auditLog) ? ($auditLog['action'] ?? 'Action') : ($auditLog->action ?? 'Action');
-        $action    = ucwords(str_replace(['.', '_', '-'], ' ', (string) $rawAction));
+        $action    = ucwords(str_replace(['.', '_', '-'], ' ', strtolower((string) $rawAction)));
         $actor     = is_array($auditLog) ? ($auditLog['actor_name'] ?? 'System') : ($auditLog->actor_name ?? 'System');
+        $actorRole = is_array($auditLog) ? ($auditLog['actor_role'] ?? null) : ($auditLog->actor_role ?? null);
         $rawTarget = is_array($auditLog) ? ($auditLog['target'] ?? null) : $auditLog->target;
-        $target    = $rawTarget ? " on {$rawTarget}" : '';
+        $details   = is_array($auditLog) ? ($auditLog['details'] ?? null) : ($auditLog->details ?? null);
+        $category  = is_array($auditLog) ? ($auditLog['category'] ?? null) : ($auditLog->category ?? null);
+        $ts        = is_array($auditLog) ? ($auditLog['occurred_at'] ?? null) : ($auditLog->occurred_at ?? null);
 
+        $actorDisplay = $this->esc($actor) . ($actorRole ? ' (' . $this->esc($actorRole) . ')' : '');
+        $lines = [
+            '🔐 <b>Security Event: ' . $this->esc($action) . '</b>',
+            '',
+            "👤 <b>Actor:</b> {$actorDisplay}",
+        ];
+        if ($rawTarget) {
+            $lines[] = '🎯 <b>Target:</b> ' . $this->esc($rawTarget);
+        }
+        if ($details) {
+            $lines[] = '📝 <b>Details:</b> ' . $this->esc($details);
+        }
+        if ($category) {
+            $lines[] = '🌐 <b>Module:</b> ' . $this->esc($category);
+        }
+        $lines[] = '🕒 ' . $this->formatCambodiaTime($ts);
+
+        $target = $rawTarget ? " on {$rawTarget}" : '';
         $payload = [
             'title' => "Security Log: {$action}",
             'body'  => "{$actor} performed {$action}{$target}.",
+            'html'  => implode("\n", $lines),
             'data'  => ['type' => 'audit', 'audit_id' => $id, 'to' => '/audit-logs'],
         ];
 
@@ -653,10 +906,21 @@ class TelegramNotificationService
             : number_format((float) ($order->total_amount ?? 0), 2);
         $customer = is_array($order) ? ($order['customer_name'] ?? null) : ($order->customer_name ?? null);
         $custStr  = $customer ? " by {$customer}" : '';
+        $ts       = is_array($order) ? ($order['created_at'] ?? null) : ($order->created_at ?? null);
+
+        $lines = array_merge(
+            ['🛒 <b>New Order #' . $this->esc($num) . ' Placed</b>', ''],
+            $this->buildOrderDetailLines($order, true),
+            [
+                "💰 <b>Total:</b> \${$total}",
+                '🕒 ' . $this->formatCambodiaTime($ts),
+            ]
+        );
 
         $payload = [
             'title' => "New Order #{$num} Placed",
             'body'  => "Order of \${$total}{$custStr} received.",
+            'html'  => implode("\n", $lines),
             'data'  => ['type' => 'order_placed', 'order_id' => $id, 'to' => '/orders'],
         ];
 
@@ -665,27 +929,71 @@ class TelegramNotificationService
 
     /**
      * Notify about an order status change.
-     * Targets: SUPER_ADMIN, ADMIN, MANAGER
+     * Targets: SUPER_ADMIN, ADMIN, MANAGER (+ matching SELLER if cancelled)
      *
      * @param  Order|array  $order
      * @param  string       $oldStatus
      * @return array{sent: int, failed: int}
      */
-    public function notifyOrderStatusChanged(Order|array $order, string $oldStatus): array
+    public function notifyOrderStatusChanged(Order|array $order, string $oldStatus, ?string $actorName = null, ?string $reason = null): array
     {
         $id        = is_array($order) ? ($order['id'] ?? '') : $order->id;
         $num       = is_array($order)
             ? ($order['order_number'] ?? substr((string) $id, 0, 8))
             : ($order->order_number ?? substr((string) $order->id, 0, 8));
-        $newStatus = is_array($order) ? ($order['status'] ?? '') : ($order->status ?? '');
+        $newStatus = strtoupper((string) (is_array($order) ? ($order['status'] ?? '') : ($order->status ?? '')));
+        $oldUpper  = strtoupper($oldStatus);
+        $total     = number_format((float) (is_array($order) ? ($order['total_amount'] ?? 0) : ($order->total_amount ?? 0)), 2);
+
+        $customerName = is_array($order)
+            ? ($order['customer']['name'] ?? ($order['customer_name'] ?? null))
+            : ($order->relationLoaded('customer') && $order->customer ? $order->customer->name : null);
+
+        $sellerId = is_array($order)
+            ? ($order['seller_id'] ?? ($order['user_id'] ?? ($order['created_by'] ?? null)))
+            : ($order->seller_id ?? ($order->user_id ?? ($order->created_by ?? null)));
+
+        $lines = [
+            '🔄 <b>Order #' . $this->esc($num) . ' Updated</b>',
+            '',
+            '📌 <b>Status:</b> ' . $this->esc($oldUpper) . ' → <b>' . $this->esc($newStatus) . '</b>',
+        ];
+        if ($customerName) {
+            $lines[] = '👤 <b>Customer:</b> ' . $this->esc($customerName);
+        }
+        if ($actorName) {
+            $lines[] = '🧑‍💼 <b>Updated by:</b> ' . $this->esc($actorName);
+        }
+        $lines[] = "💰 <b>Order Total:</b> \${$total}";
+        if ($reason) {
+            $lines[] = '📝 <b>Reason:</b> ' . $this->esc($reason);
+        }
+        $lines[] = '🕒 ' . $this->formatCambodiaTime();
+
+        $userFilter = null;
+        $targetRoles = ['SUPER_ADMIN', 'ADMIN', 'MANAGER'];
+        if ($newStatus === 'CANCELLED') {
+            $targetRoles[] = 'SELLER';
+            $userFilter = function (User $user) use ($sellerId) {
+                $role = strtoupper(trim((string) $user->role));
+                if ($role === 'CASHIER') {
+                    $role = 'SELLER';
+                }
+                if (in_array($role, ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], true)) {
+                    return true;
+                }
+                return $role === 'SELLER' && $sellerId !== null && (string) $user->id === (string) $sellerId;
+            };
+        }
 
         $payload = [
             'title' => "Order #{$num} Status Updated",
-            'body'  => "Status changed from {$oldStatus} to {$newStatus}.",
+            'body'  => "Status changed from {$oldUpper} to {$newStatus}.",
+            'html'  => implode("\n", $lines),
             'data'  => ['type' => 'order_status', 'order_id' => $id, 'to' => '/orders'],
         ];
 
-        return $this->sendToRoles(['SUPER_ADMIN', 'ADMIN', 'MANAGER'], $payload);
+        return $this->sendToRoles($targetRoles, $payload, $userFilter);
     }
 
     /**

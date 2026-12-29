@@ -3,12 +3,15 @@
 namespace App\Providers;
 
 use App\Events\InvoicePaymentRecorded;
+use App\Events\LowStockDetected;
 use App\Events\OrderCancelled;
 use App\Events\OrderPlaced;
 use App\Events\OrderStatusChanged;
 use App\Events\StockAdjusted;
 use App\Listeners\CheckLowStockThresholdListener;
 use App\Listeners\LogAuditTrailListener;
+use App\Listeners\SendLowStockNotificationsListener;
+use App\Listeners\SendOrderNotificationsListener;
 use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\PayrollAuditLog;
@@ -46,12 +49,14 @@ class AppServiceProvider extends ServiceProvider
         // Event listener registrations
         Event::listen(OrderPlaced::class, [LogAuditTrailListener::class, 'handle']);
         Event::listen(OrderPlaced::class, [CheckLowStockThresholdListener::class, 'handle']);
+        Event::listen(OrderPlaced::class, [SendOrderNotificationsListener::class, 'handle']);
         Event::listen(OrderStatusChanged::class, [LogAuditTrailListener::class, 'handle']);
+        Event::listen(OrderStatusChanged::class, [SendOrderNotificationsListener::class, 'handle']);
         Event::listen(OrderCancelled::class, [LogAuditTrailListener::class, 'handle']);
         Event::listen(StockAdjusted::class, [LogAuditTrailListener::class, 'handle']);
         Event::listen(StockAdjusted::class, [CheckLowStockThresholdListener::class, 'handle']);
         Event::listen(InvoicePaymentRecorded::class, [LogAuditTrailListener::class, 'handle']);
-        Event::listen(LowStockDetected::class, [\App\Listeners\SendLowStockNotificationsListener::class, 'handle']);
+        Event::listen(LowStockDetected::class, [SendLowStockNotificationsListener::class, 'handle']);
 
         // Register observers for automatic audit log syncing
         StockMovement::observe(StockMovementObserver::class);
