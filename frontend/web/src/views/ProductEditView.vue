@@ -8,7 +8,6 @@ import {
   ArrowLeft,
   Package,
   Layers,
-  DollarSign,
   TrendingUp,
   Save,
   ScanBarcode,
@@ -17,13 +16,14 @@ import {
   Trash2,
   Tag,
   Info,
+  Loader2,
+  AlertTriangle,
 } from 'lucide-vue-next'
 import {
   Button,
   Badge,
   Input,
   Switch,
-  StatCard,
   Card,
   ImageUploader,
 } from '@/components/ui'
@@ -650,31 +650,53 @@ defineExpose({
 </script>
 
 <template>
-  <div class="flex flex-col gap-6 max-w-5xl mx-auto w-full">
-    <!-- Header & Navigation -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-      <div class="flex items-center gap-3">
+  <div class="flex flex-col gap-5 max-w-6xl mx-auto w-full">
+    <!-- Sticky Top Action Bar -->
+    <div class="sticky top-14 z-20 -mx-1 px-1 py-2.5 bg-background/95 backdrop-blur border-b border-border flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
         <RouterLink to="/products">
-          <Button variant="outline" size="sm" class="h-9 px-3 gap-1.5 text-xs">
+          <Button variant="outline" size="sm" class="h-8.5 px-2.5 gap-1.5 text-xs">
             <ArrowLeft :size="14" />
-            <span>Back to Catalog</span>
+            <span>Products</span>
           </Button>
         </RouterLink>
-        <div>
-          <h1 class="text-2xl sm:text-3xl font-display font-bold text-foreground tracking-tight">
-            Edit: {{ productStore.selectedProduct?.name || 'Product' }}
-          </h1>
-          <span class="text-xs font-mono text-muted-foreground">ID: {{ productId }}</span>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg sm:text-xl font-display font-bold text-foreground tracking-tight truncate">
+              {{ productStore.selectedProduct?.name || 'Edit Product' }}
+            </h1>
+            <Badge v-if="productStore.selectedProduct" :variant="form.is_active ? 'success' : 'neutral'" class="text-xs px-2 py-0.5">
+              {{ form.is_active ? 'Active' : 'Inactive' }}
+            </Badge>
+          </div>
+          <div v-if="productStore.selectedProduct" class="flex items-center gap-2 text-xs text-muted-foreground tabular-nums flex-wrap">
+            <span>{{ form.product_type === 'VARIABLE' ? `${variantRows.length} variants` : 'Single SKU' }}</span>
+            <span>·</span>
+            <span>{{ totalStockOnHand }} in stock</span>
+            <span>·</span>
+            <span class="font-mono">{{ fmtMoney(totalStockValue) }} value</span>
+          </div>
         </div>
       </div>
 
-      <div v-if="productStore.selectedProduct" class="flex items-center gap-2">
-        <Badge :variant="form.product_type === 'VARIABLE' ? 'purple' : 'neutral'" class="text-xs px-2.5 py-1">
-          {{ form.product_type === 'VARIABLE' ? 'Variable Product' : 'Simple Product' }}
-        </Badge>
-        <Badge :variant="form.is_active ? 'success' : 'neutral'" class="text-xs px-2.5 py-1">
-          {{ form.is_active ? '● Active in POS' : '○ Inactive' }}
-        </Badge>
+      <div class="flex items-center gap-2 shrink-0">
+        <RouterLink to="/products">
+          <Button variant="outline" size="sm" class="h-8.5 px-3 text-xs font-medium">
+            Discard
+          </Button>
+        </RouterLink>
+        <Button
+          id="btn-save-product"
+          variant="primary"
+          size="sm"
+          class="h-8.5 px-4 text-xs gap-1.5 font-semibold"
+          :disabled="productStore.mutating || !productStore.selectedProduct"
+          @click="save"
+        >
+          <Loader2 v-if="productStore.mutating" :size="14" class="animate-spin" />
+          <Save v-else :size="14" />
+          <span>{{ productStore.mutating ? 'Saving…' : 'Save Changes' }}</span>
+        </Button>
       </div>
     </div>
 
@@ -683,38 +705,13 @@ defineExpose({
     </div>
 
     <template v-else-if="productStore.selectedProduct">
-      <!-- KPI Stats Banner for Product -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <StatCard
-          label="Product Structure"
-          :value="form.product_type === 'VARIABLE' ? `${variantRows.length} Variations` : 'Single SKU'"
-          :sub="form.product_type === 'VARIABLE' ? 'Multi-variant matrix' : 'Simple inventory item'"
-          :icon="Layers"
-          icon-variant="primary"
-        />
-        <StatCard
-          label="Total Stock on Hand"
-          :value="totalStockOnHand"
-          sub="Available in inventory"
-          :icon="Package"
-          icon-variant="success"
-        />
-        <StatCard
-          label="Retail Valuation"
-          :value="fmtMoney(totalStockValue)"
-          sub="Total on-shelf inventory"
-          :icon="DollarSign"
-          icon-variant="warning"
-        />
-      </div>
-
       <!-- Step 1 & 2 Grid Section -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <!-- Edit Form Card -->
         <Card class="p-5 flex flex-col gap-4">
         <div class="flex items-center justify-between pb-2 border-b border-border/60">
-          <h2 class="font-display font-bold text-base text-foreground">Base Product Details & Structure</h2>
-          <span class="text-[11px] text-muted-foreground">Syncs with POS terminal</span>
+          <h2 class="font-display font-bold text-base text-foreground">Product Details</h2>
+          <span class="text-xs text-muted-foreground">Syncs with POS</span>
         </div>
 
         <div class="flex flex-col gap-4">
@@ -757,7 +754,7 @@ defineExpose({
                     <Package :size="13" class="text-primary" />
                     <span>Simple Product</span>
                   </span>
-                  <span class="text-[11px] text-muted-foreground mt-0.5">Single SKU inventory item (one barcode & price)</span>
+                  <span class="text-xs text-muted-foreground mt-0.5">Single SKU item (one barcode & price)</span>
                 </div>
               </div>
 
@@ -782,7 +779,7 @@ defineExpose({
                     <Layers :size="13" class="text-primary" />
                     <span>Variable Product</span>
                   </span>
-                  <span class="text-[11px] text-muted-foreground mt-0.5">Multi-variant matrix (Color, Size, Options)</span>
+                  <span class="text-xs text-muted-foreground mt-0.5">Multiple sizes, colors, or options</span>
                 </div>
               </div>
             </div>
@@ -920,7 +917,7 @@ defineExpose({
               <span class="font-mono font-bold" :class="grossProfit >= 0 ? 'text-success' : 'text-destructive'">
                 {{ fmtMoney(grossProfit) }} / unit
               </span>
-              <Badge :variant="grossProfit >= 0 ? 'success' : 'destructive'" class="text-[10px] font-mono px-1.5 py-0">
+              <Badge :variant="grossProfit >= 0 ? 'success' : 'destructive'" class="text-xs font-mono px-1.5 py-0 tabular-nums">
                 {{ grossMarginPercent }}% Margin
               </Badge>
             </div>
@@ -949,7 +946,7 @@ defineExpose({
           <div class="flex items-center justify-between pt-3 border-t border-border/60">
             <div>
               <span class="text-xs font-semibold text-foreground block">Active in POS & Catalog</span>
-              <span class="text-[11px] text-muted-foreground">Inactive products cannot be sold at register checkout</span>
+              <span class="text-xs text-muted-foreground">Inactive products cannot be sold at checkout</span>
             </div>
             <Switch
               :checked="form.is_active"
@@ -970,7 +967,7 @@ defineExpose({
               <h2 class="font-display font-bold text-sm text-foreground">Variant Attributes</h2>
             </div>
             <span
-              class="px-2 py-0.5 rounded-md font-mono text-3xs font-semibold"
+              class="px-2 py-0.5 rounded-md font-mono text-xs font-semibold"
               :class="form.product_type === 'SIMPLE'
                 ? 'bg-muted text-muted-foreground border border-border'
                 : 'bg-cta-muted text-primary border border-border-strong'"
@@ -1023,7 +1020,7 @@ defineExpose({
                     <span>{{ attr.name }}</span>
                   </button>
 
-                  <span v-if="isAttrActive(attr.id)" class="text-3xs font-mono font-bold text-primary">
+                  <span v-if="isAttrActive(attr.id)" class="text-xs font-mono font-semibold text-primary tabular-nums">
                     {{ selectedAttrs[attr.id]?.size || 0 }} of {{ attr.values.length }} selected
                   </span>
                 </div>
@@ -1047,38 +1044,18 @@ defineExpose({
               </div>
             </div>
 
-            <!-- Out-of-sync Notice -->
-            <div
-              v-if="isMatrixOutOfSync"
-              class="p-2.5 rounded-lg border border-warning/40 bg-warning/10 text-xs text-foreground flex items-center justify-between gap-2"
-            >
-              <div class="flex items-center gap-1.5 text-warning font-medium">
-                <Info :size="14" class="shrink-0" />
-                <span>Attribute selection changed. Click below to update matrix:</span>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="primary"
-                class="h-7 px-2.5 text-xs gap-1 font-semibold"
-                @click="generateVariantsFromAttributes"
-              >
-                <Sparkles :size="12" />
-                <span>Sync Matrix Now</span>
-              </Button>
-            </div>
-
             <!-- Action Buttons: Generate & Add Manual -->
             <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-border">
               <Button
                 type="button"
-                variant="outline"
+                :variant="isMatrixOutOfSync ? 'primary' : 'outline'"
                 size="sm"
-                class="h-8.5 px-3 text-xs gap-1.5 border-cta/40 hover:bg-cta-muted"
+                class="h-8.5 px-3 text-xs gap-1.5"
+                :class="!isMatrixOutOfSync ? 'border-cta/40 hover:bg-cta-muted' : 'font-semibold'"
                 @click="generateVariantsFromAttributes"
               >
-                <Sparkles :size="13" class="text-cta" />
-                <span>Generate / Update from Attributes</span>
+                <Sparkles :size="13" :class="!isMatrixOutOfSync ? 'text-cta' : ''" />
+                <span>{{ isMatrixOutOfSync ? 'Update Sizes Now' : 'Update Variants from Attributes' }}</span>
               </Button>
 
               <Button
@@ -1089,7 +1066,7 @@ defineExpose({
                 @click="addManualVariant"
               >
                 <Plus :size="13" />
-                <span>+ Add Custom Variation</span>
+                <span>Add Custom Variation</span>
               </Button>
             </div>
           </div>
@@ -1109,19 +1086,19 @@ defineExpose({
         <div class="p-4 border-b border-border bg-surface-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 class="font-display font-bold text-sm text-foreground flex items-center gap-2">
-              <span>Variant Inventory Matrix</span>
-              <span class="px-2 py-0.5 rounded-md bg-cta-muted text-primary border border-border-strong font-mono text-3xs font-semibold">
+              <span>Sizes &amp; Variant List</span>
+              <span class="px-2 py-0.5 rounded-md bg-cta-muted text-primary border border-border-strong font-mono text-xs font-semibold tabular-nums">
                 {{ variantRows.length }} SKUs
               </span>
             </h2>
-            <p class="text-3xs text-muted-foreground mt-0.5">
-              Edit individual barcodes, prices, stock-on-hand, and reorder levels for each variation.
+            <p class="text-xs text-muted-foreground mt-0.5">
+              Edit barcodes, prices, stock counts, and reorder levels for each variation.
             </p>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
             <div v-if="variantRows.length > 0" class="flex items-center gap-1.5 pr-2 border-r border-border">
-              <span class="text-3xs text-muted-foreground whitespace-nowrap">Batch Stock:</span>
+              <span class="text-xs text-muted-foreground whitespace-nowrap">Batch Stock:</span>
               <Input
                 v-model.number="batchStockValue"
                 type="number"
@@ -1192,11 +1169,11 @@ defineExpose({
             <div class="flex items-center gap-2">
               <ScanBarcode class="w-4 h-4 text-primary shrink-0" />
               <span>
-                <strong class="text-primary font-bold">⚡ Rapid Scan Auto-Advance Active:</strong> Scan with hardware scanner or press <kbd class="px-1.5 py-0.5 rounded bg-surface border border-border-strong text-foreground font-mono text-[10px] font-bold shadow-2xs">Enter</kbd> to automatically jump to the next variant row.
+                <strong class="text-primary font-bold">Rapid Scan Auto-Advance:</strong> Scan with hardware scanner or press <kbd class="px-1.5 py-0.5 rounded bg-surface border border-border-strong text-foreground font-mono text-xs font-bold shadow-2xs">Enter</kbd> to jump to the next row.
               </span>
             </div>
-            <span class="text-[11px] text-muted-foreground hidden md:inline font-mono">
-              <kbd class="px-1 py-0.5 bg-surface rounded border border-border-strong text-foreground text-[10px] font-bold">↑</kbd> <kbd class="px-1 py-0.5 bg-surface rounded border border-border-strong text-foreground text-[10px] font-bold">↓</kbd> or <kbd class="px-1 py-0.5 bg-surface rounded border border-border-strong text-foreground text-[10px] font-bold">Shift+Enter</kbd> to navigate
+            <span class="text-xs text-muted-foreground hidden md:inline font-mono">
+              <kbd class="px-1 py-0.5 bg-surface rounded border border-border-strong text-foreground text-xs font-bold">↑</kbd> <kbd class="px-1 py-0.5 bg-surface rounded border border-border-strong text-foreground text-xs font-bold">↓</kbd> or <kbd class="px-1 py-0.5 bg-surface rounded border border-border-strong text-foreground text-xs font-bold">Shift+Enter</kbd> to navigate
             </span>
           </div>
 
@@ -1241,7 +1218,7 @@ defineExpose({
                       <span
                         v-for="av in v.attributeValues"
                         :key="av.id || av.value_name"
-                        class="px-1.5 py-0.2 rounded bg-surface-subtle border border-border text-[10px] text-muted-foreground"
+                        class="px-1.5 py-0.5 rounded bg-surface-subtle border border-border text-xs text-muted-foreground"
                       >
                         {{ av.value_name || av.value || av.name }}
                       </span>
@@ -1273,8 +1250,9 @@ defineExpose({
                         />
                         <ScanBarcode :size="14" class="text-muted-foreground/60 absolute right-2 pointer-events-none" />
                       </div>
-                      <span v-if="duplicateBarcodeVariantIds.has(v.id)" class="text-[10px] text-destructive font-semibold">
-                        ⚠ Duplicate barcode detected
+                      <span v-if="duplicateBarcodeVariantIds.has(v.id)" class="text-xs text-destructive font-semibold inline-flex items-center gap-1">
+                        <AlertTriangle :size="12" class="shrink-0" />
+                        <span>Duplicate barcode detected</span>
                       </span>
                     </div>
                   </td>
@@ -1360,19 +1338,18 @@ defineExpose({
       <!-- Bottom Action Bar -->
       <div class="flex items-center justify-end gap-3 pt-2 pb-8">
         <RouterLink to="/products">
-          <Button variant="outline" size="sm" class="h-9 px-4 text-xs font-semibold">
-            Cancel
+          <Button variant="outline" size="sm" class="h-9 px-4 text-xs font-medium">
+            Discard
           </Button>
         </RouterLink>
         <Button
-          id="btn-save-product"
           variant="primary"
           size="sm"
-          class="h-9 px-5 text-xs gap-1.5 font-semibold shadow-2xs"
+          class="h-9 px-5 text-xs gap-1.5 font-semibold"
           :disabled="productStore.mutating"
           @click="save"
         >
-          <span v-if="productStore.mutating" class="animate-spin mr-1">⏳</span>
+          <Loader2 v-if="productStore.mutating" :size="14" class="animate-spin" />
           <Save v-else :size="14" />
           <span>{{ productStore.mutating ? 'Saving Changes…' : 'Save Changes' }}</span>
         </Button>

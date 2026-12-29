@@ -113,14 +113,14 @@ function handleReset() {
       <div class="flex items-center gap-1.5">
         <span
           v-if="required && !matchedCustomer && !phone && !name"
-          class="text-3xs font-bold text-warning-text bg-warning-bg border border-warning-border px-2 py-0.5 rounded-full"
+          class="text-xs font-bold text-warning-text bg-warning-bg border border-warning-border px-2 py-0.5 rounded-full"
         >
           Required
         </span>
         <!-- Lookup status indicator: Searching spinner -->
         <div
           v-if="status === 'searching'"
-          class="flex items-center gap-1 px-2 py-0.5 rounded-full bg-cta-muted text-primary border border-border-strong text-[10px] font-bold animate-pulse"
+          class="flex items-center gap-1 px-2 py-0.5 rounded-full bg-cta-muted text-primary border border-border-strong text-xs font-bold animate-pulse"
         >
           <div class="w-2.5 h-2.5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
           <span>Searching...</span>
@@ -178,7 +178,7 @@ function handleReset() {
             class="w-full text-xs font-mono text-foreground placeholder:text-muted-foreground/60 bg-transparent outline-none"
           />
         </div>
-        <p v-if="phoneError" class="text-[10px] text-red-500 mt-1 pl-1">{{ phoneError }}</p>
+        <p v-if="phoneError" class="text-xs text-red-500 mt-1 pl-1">{{ phoneError }}</p>
       </div>
 
       <!-- Customer Name Input -->
@@ -199,7 +199,7 @@ function handleReset() {
             class="w-full text-xs text-foreground placeholder:text-muted-foreground/60 bg-transparent outline-none"
           />
         </div>
-        <p v-if="nameError" class="text-[10px] text-red-500 mt-1 pl-1">{{ nameError }}</p>
+        <p v-if="nameError" class="text-xs text-red-500 mt-1 pl-1">{{ nameError }}</p>
       </div>
     </div>
 
@@ -211,7 +211,7 @@ function handleReset() {
       <div class="flex items-center justify-between pb-1.5 border-b border-border">
         <div class="flex items-center gap-1.5">
           <Search class="w-3 h-3 text-primary" />
-          <span class="text-[11px] font-bold uppercase tracking-wider text-primary">
+          <span class="text-xs font-bold uppercase tracking-wider text-primary">
             Matching Customers ({{ suggestions.length }})
           </span>
         </div>
@@ -238,27 +238,27 @@ function handleReset() {
               <Badge
                 v-if="cust.loyalty_tier || cust.total_spent || cust.total_purchased"
                 :variant="getTierDetails(calculateLoyalty(cust).tier).variant"
-                class="text-[9px] px-1.5 py-0.5 font-semibold shrink-0"
+                class="text-xs px-1.5 py-0.5 font-semibold shrink-0"
               >
                 {{ calculateLoyalty(cust).tier }}
               </Badge>
             </div>
 
-            <div class="flex items-center gap-2 text-[10px] text-muted-foreground font-mono">
+            <div class="flex items-center gap-2 text-xs text-muted-foreground font-mono">
               <span v-if="cust.phone">📞 {{ cust.phone }}</span>
               <span v-if="cust.delivery_address || cust.address" class="truncate">
                 📍 {{ cust.delivery_address || cust.address }}
               </span>
             </div>
 
-            <div class="text-[10px] text-muted-foreground font-mono">
+            <div class="text-xs text-muted-foreground font-mono">
               Spent ${{ (parseFloat(String(cust.total_spent || 0)) || 0).toFixed(2) }} • {{ cust.total_purchased ?? 0 }} {{ (cust.total_purchased ?? 0) === 1 ? 'order' : 'orders' }}
             </div>
           </div>
 
           <button
             type="button"
-            class="px-2.5 py-1 rounded-full bg-cta-muted border border-border-strong text-primary text-[11px] font-bold group-hover:bg-cta group-hover:text-cta-foreground group-hover:border-cta transition-all flex items-center gap-0.5 shadow-2xs shrink-0 cursor-pointer"
+            class="px-2.5 py-1 rounded-full bg-cta-muted border border-border-strong text-primary text-xs font-bold group-hover:bg-cta group-hover:text-cta-foreground group-hover:border-cta transition-all flex items-center gap-0.5 shadow-2xs shrink-0 cursor-pointer"
           >
             <span>Select</span>
             <ChevronRight class="w-3 h-3" />
@@ -273,21 +273,21 @@ function handleReset() {
       class="grid grid-cols-3 divide-x divide-border rounded-xl bg-surface-subtle border border-border py-2 px-3 text-center shadow-2xs animate-in fade-in-0 duration-150"
     >
       <div class="px-1">
-        <div class="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">POINTS</div>
+        <div class="text-xs font-bold uppercase tracking-wider text-muted-foreground">POINTS</div>
         <div class="text-xs font-bold text-primary font-mono mt-0.5">
           ⭐ {{ pointsEstimate.toLocaleString() }}
         </div>
       </div>
 
       <div class="px-1">
-        <div class="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">LIFETIME SPENT</div>
+        <div class="text-xs font-bold uppercase tracking-wider text-muted-foreground">LIFETIME SPENT</div>
         <div class="text-xs font-bold text-foreground font-mono mt-0.5">
           ${{ resolvedLoyalty.totalSpent.toFixed(2) }}
         </div>
       </div>
 
       <div class="px-1">
-        <div class="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">ORDERS</div>
+        <div class="text-xs font-bold uppercase tracking-wider text-muted-foreground">ORDERS</div>
         <div class="text-xs font-bold text-foreground font-mono mt-0.5">
           {{ resolvedLoyalty.totalPurchased }} {{ resolvedLoyalty.totalPurchased === 1 ? 'sale' : 'sales' }}
         </div>

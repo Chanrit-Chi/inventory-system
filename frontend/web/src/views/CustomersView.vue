@@ -530,13 +530,13 @@ onActivated(() => {
               <TableCell class="min-w-[180px]">
                 <div class="flex flex-col gap-1.5">
                   <div class="flex items-center justify-between text-xs">
-                    <Badge :variant="getTier(c.total_spent, c.total_purchased).variant" class="text-[10px] px-1.5 py-0 font-semibold">
+                    <Badge :variant="getTier(c.total_spent, c.total_purchased).variant" class="text-xs px-1.5 py-0 font-semibold">
                       {{ getTier(c.total_spent, c.total_purchased).name }}
                     </Badge>
-                    <span v-if="getTier(c.total_spent, c.total_purchased).nextTier" class="text-[10px] text-muted-foreground font-mono">
+                    <span v-if="getTier(c.total_spent, c.total_purchased).nextTier" class="text-xs text-muted-foreground font-mono">
                       {{ fmtMoney(getTier(c.total_spent, c.total_purchased).remainingToNext) }} to {{ getTier(c.total_spent, c.total_purchased).nextTier }}
                     </span>
-                    <span v-else class="text-[10px] font-bold text-purple-600">
+                    <span v-else class="text-xs font-bold text-purple-600">
                       Top VIP
                     </span>
                   </div>
@@ -616,7 +616,7 @@ onActivated(() => {
               </div>
             </div>
 
-            <Badge :variant="getTier(c.total_spent, c.total_purchased).variant" class="text-[10px] px-2 py-0.5 font-bold shrink-0">
+            <Badge :variant="getTier(c.total_spent, c.total_purchased).variant" class="text-xs px-2 py-0.5 font-bold shrink-0">
               {{ getTier(c.total_spent, c.total_purchased).name }}
             </Badge>
           </div>
@@ -624,11 +624,11 @@ onActivated(() => {
           <!-- Spend & Orders Row -->
           <div class="grid grid-cols-2 gap-2 p-2.5 rounded-lg bg-surface-subtle border border-border/60">
             <div>
-              <span class="text-3xs uppercase font-bold text-muted-foreground block">Lifetime Spend</span>
+              <span class="text-xs uppercase font-bold text-muted-foreground block">Lifetime Spend</span>
               <span class="text-sm font-black font-mono text-foreground">{{ fmtMoney(c.total_spent) }}</span>
             </div>
             <div class="text-right">
-              <span class="text-3xs uppercase font-bold text-muted-foreground block">Purchases</span>
+              <span class="text-xs uppercase font-bold text-muted-foreground block">Purchases</span>
               <span class="text-xs font-bold font-mono text-foreground">{{ c.total_purchased ?? 0 }} orders</span>
             </div>
           </div>
@@ -683,7 +683,7 @@ onActivated(() => {
     <Dialog :open="!!customerStore.selectedCustomer || customerStore.detailLoading" @update:open="(val) => { if (!val) closeModal(); }">
       <DialogContent class="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
         <div v-if="customerStore.detailLoading" class="py-12 text-center text-muted-foreground text-xs space-y-2">
-          <div class="animate-spin text-lg">⏳</div>
+          <div class="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto text-lg" />
           <span>Loading customer purchase history…</span>
         </div>
 
@@ -698,9 +698,9 @@ onActivated(() => {
                   <DialogTitle class="font-display text-lg font-bold text-foreground">
                     {{ customerStore.selectedCustomer.name }}
                   </DialogTitle>
-                  <div class="flex items-center gap-2 text-xs font-mono text-muted-foreground mt-0.5">
-                    <span v-if="customerStore.selectedCustomer.phone">📞 {{ customerStore.selectedCustomer.phone }}</span>
-                    <span v-if="customerStore.selectedCustomer.email">✉️ {{ customerStore.selectedCustomer.email }}</span>
+                  <div class="flex items-center gap-3 text-xs font-mono text-muted-foreground mt-0.5 flex-wrap">
+                    <span v-if="customerStore.selectedCustomer.phone">Tel: {{ customerStore.selectedCustomer.phone }}</span>
+                    <span v-if="customerStore.selectedCustomer.email">{{ customerStore.selectedCustomer.email }}</span>
                   </div>
                 </div>
               </div>
@@ -714,19 +714,19 @@ onActivated(() => {
           <!-- Customer Metrics Bar -->
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 py-2">
             <div class="p-3 rounded-lg border border-border bg-surface-subtle text-xs">
-              <span class="text-muted-foreground uppercase text-[10px] font-semibold block">Lifetime Spend</span>
+              <span class="text-muted-foreground uppercase text-xs font-semibold block">Lifetime Spend</span>
               <span class="font-display font-bold text-lg text-primary tabular-nums">
                 {{ fmtMoney(customerStore.selectedCustomer.total_spent) }}
               </span>
             </div>
             <div class="p-3 rounded-lg border border-border bg-surface-subtle text-xs">
-              <span class="text-muted-foreground uppercase text-[10px] font-semibold block">Total Orders</span>
+              <span class="text-muted-foreground uppercase text-xs font-semibold block">Total Orders</span>
               <span class="font-display font-bold text-lg text-foreground tabular-nums">
                 {{ customerStore.selectedCustomer.total_purchased ?? 0 }}
               </span>
             </div>
             <div class="p-3 rounded-lg border border-border bg-surface-subtle text-xs">
-              <span class="text-muted-foreground uppercase text-[10px] font-semibold block">Last Purchase</span>
+              <span class="text-muted-foreground uppercase text-xs font-semibold block">Last Purchase</span>
               <span class="font-mono text-sm font-semibold text-foreground mt-0.5 block">
                 {{ fmtDate(customerStore.selectedCustomer.last_purchase_at) }}
               </span>
@@ -766,7 +766,7 @@ onActivated(() => {
                         {{ fmtMoney(order.total_amount) }}
                       </td>
                       <td class="py-2.5 px-3">
-                        <Badge variant="success" class="text-[10px] px-1.5 py-0">
+                        <Badge variant="success" class="text-xs px-1.5 py-0">
                           {{ order.status }}
                         </Badge>
                       </td>
@@ -778,7 +778,7 @@ onActivated(() => {
                           :id="`btn-toggle-order-items-${order.id}`"
                           variant="ghost"
                           size="sm"
-                          class="h-6 px-2 text-[11px] gap-1 text-muted-foreground hover:text-foreground"
+                          class="h-6 px-2 text-xs gap-1 text-muted-foreground hover:text-foreground"
                           @click="toggleOrderExpand(order.id)"
                         >
                           <span>{{ order.items?.length ?? 0 }} items</span>
@@ -795,7 +795,7 @@ onActivated(() => {
                           <div
                             v-for="item in (order.items || [])"
                             :key="item.id"
-                            class="flex items-center justify-between text-[11px] text-muted-foreground"
+                            class="flex items-center justify-between text-xs text-muted-foreground"
                           >
                             <span class="font-medium text-foreground">{{ item.product?.name || 'Product' }} ({{ item.variant?.sku || 'SKU' }})</span>
                             <span class="font-mono">{{ item.quantity }} × {{ fmtMoney(item.unit_price) }} = <strong class="text-foreground">{{ fmtMoney(item.total_price) }}</strong></span>

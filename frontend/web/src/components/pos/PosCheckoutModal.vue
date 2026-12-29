@@ -728,7 +728,7 @@ defineExpose({
           </div>
           <div>
             <h3 class="text-sm font-bold text-foreground font-display">Tender & Fast Checkout</h3>
-            <p class="text-3xs text-muted-foreground">Select payment method and finalize transaction</p>
+            <p class="text-xs text-muted-foreground">Select payment method and finalize transaction</p>
           </div>
         </div>
 
@@ -749,10 +749,10 @@ defineExpose({
             <AlertTriangle class="w-4 h-4 text-red-500 shrink-0" />
             <span>Stock Limit Exceeded</span>
           </div>
-          <p class="text-3xs text-red-600 dark:text-red-400">
+          <p class="text-xs text-red-600 dark:text-red-400">
             One or more items in cart exceed available inventory. Please adjust quantities before checkout:
           </p>
-          <ul class="text-3xs font-mono space-y-0.5 pt-1">
+          <ul class="text-xs font-mono space-y-0.5 pt-1">
             <li v-for="item in overStockedItems" :key="item.id" class="text-red-700 dark:text-red-300">
               • <strong>{{ item.name }}</strong><span v-if="item.variant_name"> ({{ item.variant_name }})</span>: {{ item.quantity }} in cart, only {{ item.max_stock }} in stock.
             </li>
@@ -797,7 +797,7 @@ defineExpose({
             </div>
             <div>
               <span class="text-xs font-bold text-foreground">Sales Channel</span>
-              <span class="text-3xs text-muted-foreground block">Order origin platform or stream</span>
+              <span class="text-xs text-muted-foreground block">Order origin platform or stream</span>
             </div>
           </div>
 
@@ -847,23 +847,23 @@ defineExpose({
             </div>
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
-                <span class="text-3xs uppercase font-bold text-muted-foreground tracking-wider">Credited Seller:</span>
+                <span class="text-xs uppercase font-bold text-muted-foreground tracking-wider">Credited Seller:</span>
                 <span
                   v-if="isSellingOnBehalf"
-                  class="px-2 py-0.5 rounded-full bg-cta text-cta-foreground text-3xs font-bold uppercase tracking-wider"
+                  class="px-2 py-0.5 rounded-full bg-cta text-cta-foreground text-xs font-bold uppercase tracking-wider"
                 >
                   On Behalf
                 </span>
                 <span
                   v-else
-                  class="px-2 py-0.5 rounded-full bg-success-bg text-success-text border border-success-border text-3xs font-bold uppercase tracking-wider"
+                  class="px-2 py-0.5 rounded-full bg-success-bg text-success-text border border-success-border text-xs font-bold uppercase tracking-wider"
                 >
                   Direct
                 </span>
               </div>
               <span class="text-xs font-bold text-foreground truncate block mt-0.5">
                 {{ activeSeller?.name || 'Current User' }}
-                <span v-if="activeSeller?.role" class="text-3xs font-normal text-muted-foreground">({{ activeSeller.role }})</span>
+                <span v-if="activeSeller?.role" class="text-xs font-normal text-muted-foreground">({{ activeSeller.role }})</span>
               </span>
             </div>
           </div>
@@ -873,7 +873,7 @@ defineExpose({
               v-if="isSellingOnBehalf"
               type="button"
               @click="emit('reset-seller')"
-              class="px-2 py-1 rounded-lg text-3xs font-bold text-primary bg-cta-muted hover:bg-accent border border-border-strong transition-colors cursor-pointer"
+              class="px-2 py-1 rounded-lg text-xs font-bold text-primary bg-cta-muted hover:bg-accent border border-border-strong transition-colors cursor-pointer"
               title="Reset attribution to logged-in user"
             >
               Reset to Me
@@ -908,7 +908,7 @@ defineExpose({
         <div class="space-y-2">
           <div class="flex items-center justify-between">
             <label class="block text-xs font-bold text-foreground">Select Payment Method</label>
-            <span class="text-[10px] text-muted-foreground font-mono">
+            <span class="text-xs text-muted-foreground font-mono">
               {{ filteredBankAccounts.length }} / {{ bankAccounts.length }} Method{{ bankAccounts.length === 1 ? '' : 's' }}
             </span>
           </div>
@@ -959,7 +959,7 @@ defineExpose({
               <Banknote class="w-4 h-4 text-primary" />
               <span class="text-xs font-bold text-foreground">Cash Received</span>
             </div>
-            <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[10px] font-mono font-bold">
+            <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-mono font-bold">
               Cash Drawer
             </span>
           </div>
@@ -981,7 +981,7 @@ defineExpose({
 
           <!-- Quick Cash Pill Presets -->
           <div>
-            <span class="text-3xs font-bold text-muted-foreground uppercase tracking-wider block mb-1">1-Click Quick Cash</span>
+            <span class="text-xs font-bold text-muted-foreground uppercase tracking-wider block mb-1">1-Click Quick Cash</span>
             <div class="flex flex-wrap gap-1.5">
               <button
                 v-for="preset in quickCashPresets"
@@ -1044,14 +1044,14 @@ defineExpose({
               <Truck class="w-4 h-4 text-primary" />
               <div>
                 <span class="text-xs font-bold text-foreground">Delivery / Shipping Order</span>
-                <p class="text-3xs text-muted-foreground">Attach carrier, destination zone, and shipping address</p>
+                <p class="text-xs text-muted-foreground">Attach carrier, destination zone, and shipping address</p>
               </div>
             </div>
 
             <div class="flex items-center gap-2">
               <span
                 v-if="!isWalkInChannel"
-                class="text-3xs font-bold text-warning-text bg-warning-bg border border-warning-border px-2 py-0.5 rounded-full"
+                class="text-xs font-bold text-warning-text bg-warning-bg border border-warning-border px-2 py-0.5 rounded-full"
               >
                 Required for Online
               </span>
@@ -1070,7 +1070,7 @@ defineExpose({
 
           <div v-if="isDelivery" class="space-y-2.5 pt-2 border-t border-border">
             <div>
-              <label class="block text-3xs font-bold text-foreground mb-1">Delivery Address *</label>
+              <label class="block text-xs font-bold text-foreground mb-1">Delivery Address *</label>
               <input
                 :value="deliveryAddress"
                 @input="emit('update:delivery-address', ($event.target as HTMLInputElement).value)"
@@ -1082,7 +1082,7 @@ defineExpose({
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
-                <label class="block text-3xs font-bold text-foreground mb-1">Delivery Carrier</label>
+                <label class="block text-xs font-bold text-foreground mb-1">Delivery Carrier</label>
                 <button
                   type="button"
                   @click="openCompanyPicker = true"
@@ -1093,7 +1093,7 @@ defineExpose({
               </div>
 
               <div>
-                <label class="block text-3xs font-bold text-foreground mb-1">Delivery Zone & Fee</label>
+                <label class="block text-xs font-bold text-foreground mb-1">Delivery Zone & Fee</label>
                 <button
                   type="button"
                   @click="openZonePicker = true"
@@ -1108,7 +1108,7 @@ defineExpose({
 
         <!-- Order Notes -->
         <div>
-          <label class="block text-3xs font-bold text-foreground uppercase mb-1">Order Notes (Optional)</label>
+          <label class="block text-xs font-bold text-foreground uppercase mb-1">Order Notes (Optional)</label>
           <input
             v-model="localNotes"
             type="text"

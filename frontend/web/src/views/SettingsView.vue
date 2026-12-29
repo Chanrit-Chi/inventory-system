@@ -659,7 +659,7 @@ const userInitials = (name: string | undefined): string => {
           <div>
             <h3 class="text-xs font-bold uppercase tracking-wider text-muted-foreground">Interface Appearance</h3>
             <p class="text-xs text-foreground font-medium mt-0.5">
-              Choose your preferred visual theme for the OmniPOS dashboard and cashier terminal.
+              Choose your preferred visual theme for the dashboard and POS terminal.
             </p>
           </div>
           <Badge variant="primary" class="font-mono text-2xs uppercase">
@@ -684,16 +684,16 @@ const userInitials = (name: string | undefined): string => {
               </div>
             </div>
             <!-- Visual Mock Preview -->
-            <div class="w-full h-12 rounded-lg bg-[#FAF7F2] border border-[#E8E2D9] p-1.5 flex gap-1 overflow-hidden">
-              <div class="w-3 h-full rounded bg-[#FFFFFF] border border-[#E8E2D9]"></div>
+            <div class="w-full h-12 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-1.5 flex gap-1 overflow-hidden">
+              <div class="w-3 h-full rounded bg-[#FFFFFF] border border-[#E2E8F0]"></div>
               <div class="flex-1 flex flex-col gap-1">
-                <div class="w-full h-2 rounded bg-[#924C00]/20"></div>
-                <div class="w-2/3 h-2 rounded bg-[#FF8800]/30"></div>
+                <div class="w-full h-2 rounded bg-[#C2410C]/25"></div>
+                <div class="w-2/3 h-2 rounded bg-[#C2410C]/40"></div>
               </div>
             </div>
             <div>
               <span class="text-xs font-bold text-foreground block">Light Mode</span>
-              <span class="text-2xs text-muted-foreground">Warm Cream & Amber retail canvas</span>
+              <span class="text-xs text-muted-foreground">Crisp Slate &amp; deep orange</span>
             </div>
           </button>
 
@@ -705,7 +705,7 @@ const userInitials = (name: string | undefined): string => {
             @click="themeStore.setTheme('dark')"
           >
             <div class="w-full flex items-center justify-between">
-              <div class="w-7 h-7 rounded-lg bg-[#2E241A] text-[#FFB781] flex items-center justify-center">
+              <div class="w-7 h-7 rounded-lg bg-[#1E293B] text-[#F97316] flex items-center justify-center">
                 <Moon :size="15" />
               </div>
               <div v-if="themeStore.theme === 'dark'" class="w-4 h-4 rounded-full bg-cta text-white flex items-center justify-center">
@@ -713,16 +713,16 @@ const userInitials = (name: string | undefined): string => {
               </div>
             </div>
             <!-- Visual Mock Preview -->
-            <div class="w-full h-12 rounded-lg bg-[#14120E] border border-[#332C25] p-1.5 flex gap-1 overflow-hidden">
-              <div class="w-3 h-full rounded bg-[#1E1B17] border border-[#332C25]"></div>
+            <div class="w-full h-12 rounded-lg bg-[#0B0F14] border border-[#232D3B] p-1.5 flex gap-1 overflow-hidden">
+              <div class="w-3 h-full rounded bg-[#131922] border border-[#232D3B]"></div>
               <div class="flex-1 flex flex-col gap-1">
-                <div class="w-full h-2 rounded bg-[#FFB781]/30"></div>
-                <div class="w-2/3 h-2 rounded bg-[#FF941A]/40"></div>
+                <div class="w-full h-2 rounded bg-[#F97316]/35"></div>
+                <div class="w-2/3 h-2 rounded bg-[#F97316]/55"></div>
               </div>
             </div>
             <div>
               <span class="text-xs font-bold text-foreground block">Dark Mode</span>
-              <span class="text-2xs text-muted-foreground">Warm Obsidian & Radiant Amber</span>
+              <span class="text-xs text-muted-foreground">Dark Slate &amp; radiant orange</span>
             </div>
           </button>
 
@@ -742,19 +742,19 @@ const userInitials = (name: string | undefined): string => {
               </div>
             </div>
             <!-- Visual Mock Preview (Split Light/Dark) -->
-            <div class="w-full h-12 rounded-lg border border-border p-1.5 flex gap-1 overflow-hidden bg-gradient-to-r from-[#FAF7F2] to-[#14120E]">
+            <div class="w-full h-12 rounded-lg border border-border p-1.5 flex gap-1 overflow-hidden bg-gradient-to-r from-[#F8FAFC] to-[#0B0F14]">
               <div class="w-1/2 h-full flex flex-col gap-1">
-                <div class="w-full h-2 rounded bg-[#924C00]/30"></div>
-                <div class="w-2/3 h-2 rounded bg-[#FF8800]/40"></div>
+                <div class="w-full h-2 rounded bg-[#C2410C]/30"></div>
+                <div class="w-2/3 h-2 rounded bg-[#C2410C]/45"></div>
               </div>
               <div class="w-1/2 h-full flex flex-col gap-1">
-                <div class="w-full h-2 rounded bg-[#FFB781]/30"></div>
-                <div class="w-2/3 h-2 rounded bg-[#FF941A]/40"></div>
+                <div class="w-full h-2 rounded bg-[#F97316]/35"></div>
+                <div class="w-2/3 h-2 rounded bg-[#F97316]/55"></div>
               </div>
             </div>
             <div>
               <span class="text-xs font-bold text-foreground block">System Default</span>
-              <span class="text-2xs text-muted-foreground">Matches operating system setting</span>
+              <span class="text-xs text-muted-foreground">Matches operating system setting</span>
             </div>
           </button>
         </div>
@@ -788,7 +788,7 @@ const userInitials = (name: string | undefined): string => {
             class="text-xs text-muted-foreground file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20 cursor-pointer"
             @change="onLogoFileChange"
           />
-          <p class="text-[11px] text-muted-foreground">PNG, JPG, or SVG format. Square or banner ratio recommended. Max 5MB.</p>
+          <p class="text-xs text-muted-foreground">PNG, JPG, or SVG format. Square or banner ratio recommended. Max 5MB.</p>
           <div v-if="logoPreview" class="flex items-center gap-2 mt-2">
             <Button
               id="btn-remove-logo"
@@ -800,7 +800,7 @@ const userInitials = (name: string | undefined): string => {
             >
               Remove Logo
             </Button>
-            <span v-if="logoFile" class="text-[11px] text-muted-foreground font-mono">
+            <span v-if="logoFile" class="text-xs text-muted-foreground font-mono">
               Selected: {{ logoFile.name }} ({{ Math.round(logoFile.size / 1024) }}KB)
             </span>
           </div>
@@ -868,7 +868,7 @@ const userInitials = (name: string | undefined): string => {
             <Input
               v-model="brandPrimaryColor"
               type="text"
-              placeholder="#924C00"
+              placeholder="#C2410C"
               class="h-9 w-32 bg-card text-xs font-mono"
             />
           </div>
@@ -877,7 +877,7 @@ const userInitials = (name: string | undefined): string => {
         <div class="flex items-center justify-between">
           <div>
             <span class="font-semibold text-xs text-foreground block">Receipt VAT / Tax Line</span>
-            <span class="text-[11px] text-muted-foreground">
+            <span class="text-xs text-muted-foreground">
               {{ brandIncludeTax ? 'Tax amount printed explicitly on receipts' : 'Tax inclusive / hidden' }}
             </span>
           </div>
@@ -950,7 +950,7 @@ const userInitials = (name: string | undefined): string => {
           :disabled="brandingSaving"
           @click="saveBranding"
         >
-          <span v-if="brandingSaving" class="animate-spin mr-1">⏳</span>
+          <span v-if="brandingSaving" class="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin mr-1" />
           <span>{{ brandingSaving ? 'Saving…' : 'Save Branding' }}</span>
         </Button>
       </div>
@@ -994,7 +994,7 @@ const userInitials = (name: string | undefined): string => {
                 <p class="text-xs text-muted-foreground font-mono">{{ currentUser.email }}</p>
                 <div class="flex items-center gap-2 mt-2">
                   <Badge variant="info" class="font-mono text-xs px-2 py-0.5">{{ currentUser.role }}</Badge>
-                  <Badge variant="success" class="text-[10px] px-2 py-0.5">Active Session</Badge>
+                  <Badge variant="success" class="text-xs px-2 py-0.5">Active Session</Badge>
                 </div>
               </template>
             </div>
@@ -1032,15 +1032,15 @@ const userInitials = (name: string | undefined): string => {
           <div class="flex flex-col gap-2 text-xs">
             <div class="p-2.5 rounded-lg border border-border bg-surface flex items-center justify-between">
               <span class="text-muted-foreground">Authentication Protocol</span>
-              <Badge variant="success" class="font-mono text-[10px]">Bearer JWT</Badge>
+              <Badge variant="success" class="font-mono text-xs">Bearer JWT</Badge>
             </div>
             <div class="p-2.5 rounded-lg border border-border bg-surface flex items-center justify-between">
               <span class="text-muted-foreground">CSRF Protection</span>
-              <Badge variant="success" class="font-mono text-[10px]">Enabled</Badge>
+              <Badge variant="success" class="font-mono text-xs">Enabled</Badge>
             </div>
             <div class="p-2.5 rounded-lg border border-border bg-surface flex items-center justify-between">
               <span class="text-muted-foreground">Idempotency Locks</span>
-              <Badge variant="success" class="font-mono text-[10px]">UUID v4 Active</Badge>
+              <Badge variant="success" class="font-mono text-xs">UUID v4 Active</Badge>
             </div>
           </div>
         </Card>
@@ -1172,7 +1172,7 @@ const userInitials = (name: string | undefined): string => {
             :disabled="printerSaving"
             @click="savePrinter"
           >
-            <span v-if="printerSaving" class="animate-spin mr-1">⏳</span>
+            <span v-if="printerSaving" class="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin mr-1" />
             <span>{{ editingPrinter ? 'Update Printer' : 'Save Printer' }}</span>
           </Button>
         </DialogFooter>
@@ -1232,7 +1232,7 @@ const userInitials = (name: string | undefined): string => {
             :disabled="passwordSaving"
             @click="submitPasswordChange"
           >
-            <span v-if="passwordSaving" class="animate-spin mr-1">⏳</span>
+            <span v-if="passwordSaving" class="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin mr-1" />
             <span>{{ passwordSaving ? 'Updating…' : 'Update Password' }}</span>
           </Button>
         </DialogFooter>

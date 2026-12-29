@@ -548,7 +548,7 @@ onMounted(loadStats)
               </div>
               <div>
                 <h3 class="font-display font-bold text-base text-foreground">Daily Revenue Target</h3>
-                <p class="text-3xs text-muted-foreground">Store sales progress towards today's goal</p>
+                <p class="text-xs text-muted-foreground">Store sales progress towards today's goal</p>
               </div>
             </div>
             <Button
@@ -566,13 +566,13 @@ onMounted(loadStats)
           <div class="mt-4 space-y-3">
             <div class="flex items-baseline justify-between">
               <div>
-                <span class="text-3xs uppercase font-bold tracking-wider text-muted-foreground">Today's Revenue</span>
+                <span class="text-xs uppercase font-bold tracking-wider text-muted-foreground">Today's Revenue</span>
                 <div class="text-2xl sm:text-3xl font-black font-display text-foreground tracking-tight">
                   {{ fmtMoney(totalRevenueToday) }}
                 </div>
               </div>
               <div class="text-right">
-                <span class="text-3xs uppercase font-bold tracking-wider text-muted-foreground">Goal: {{ fmtMoney(dailyTarget) }}</span>
+                <span class="text-xs uppercase font-bold tracking-wider text-muted-foreground">Goal: {{ fmtMoney(dailyTarget) }}</span>
                 <div class="flex items-center gap-1.5 justify-end">
                   <Badge
                     :variant="targetPercent >= 100 ? 'success' : 'primary'"
@@ -617,7 +617,7 @@ onMounted(loadStats)
               </div>
               <div>
                 <h3 class="font-display font-bold text-base text-foreground">My Shift Performance</h3>
-                <p class="text-3xs text-muted-foreground">{{ authStore.user?.name || 'Active Cashier' }} • Today's Shift</p>
+                <p class="text-xs text-muted-foreground">{{ authStore.user?.name || 'Active Cashier' }} • Today's Shift</p>
               </div>
             </div>
             <Button
@@ -634,19 +634,19 @@ onMounted(loadStats)
           <!-- Shift Sales Metric Pills -->
           <div class="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2.5">
             <div class="p-2.5 rounded-xl bg-surface-subtle border border-border shadow-2xs">
-              <span class="text-3xs uppercase font-bold text-muted-foreground block">My Shift Total</span>
+              <span class="text-xs uppercase font-bold text-muted-foreground block">My Shift Total</span>
               <span class="text-base sm:text-lg font-black font-display text-foreground block mt-0.5">
                 {{ fmtMoney(myShiftSales.totalSales) }}
               </span>
             </div>
             <div class="p-2.5 rounded-xl bg-surface-subtle border border-border shadow-2xs">
-              <span class="text-3xs uppercase font-bold text-muted-foreground block">Direct Sales</span>
+              <span class="text-xs uppercase font-bold text-muted-foreground block">Direct Sales</span>
               <span class="text-base sm:text-lg font-bold font-mono text-success-text block mt-0.5">
                 {{ fmtMoney(myShiftSales.directSales) }}
               </span>
             </div>
             <div class="p-2.5 rounded-xl bg-surface-subtle border border-border shadow-2xs col-span-2 sm:col-span-1">
-              <span class="text-3xs uppercase font-bold text-muted-foreground block">Assisted Sales</span>
+              <span class="text-xs uppercase font-bold text-muted-foreground block">Assisted Sales</span>
               <span class="text-base sm:text-lg font-bold font-mono text-info-text block mt-0.5">
                 {{ fmtMoney(myShiftSales.assistedSales) }}
               </span>
@@ -768,7 +768,7 @@ onMounted(loadStats)
                   {{ ord.order_number || ord.id.slice(0, 8) }}
                 </TableCell>
                 <TableCell>
-                  <Badge :variant="ord._badge.variant" class="text-[11px] px-2 py-0.5">
+                  <Badge :variant="ord._badge.variant" class="text-xs px-2 py-0.5">
                     {{ ord._badge.label }}
                   </Badge>
                 </TableCell>
@@ -802,7 +802,7 @@ onMounted(loadStats)
         <div v-if="lowStockItems.length === 0" class="py-8 text-center text-muted-foreground text-sm flex flex-col items-center gap-2">
           <ShieldCheck :size="28" class="text-success stroke-1" />
           <span class="text-xs text-foreground font-medium">Inventory Healthy</span>
-          <span class="text-[11px] text-muted-foreground">All active SKUs are above reorder levels.</span>
+          <span class="text-xs text-muted-foreground">All active SKUs are above reorder levels.</span>
         </div>
 
         <div v-else class="flex flex-col gap-2.5">
@@ -813,13 +813,13 @@ onMounted(loadStats)
           >
             <div class="min-w-0">
               <div class="text-xs font-semibold text-foreground truncate">{{ item.name }}</div>
-              <div class="text-[11px] font-mono text-muted-foreground truncate">SKU: {{ item.sku }}</div>
+              <div class="text-xs font-mono text-muted-foreground truncate">SKU: {{ item.sku }}</div>
             </div>
             <div class="text-right flex-shrink-0">
               <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-bold bg-warning-bg text-warning-foreground border border-warning-border">
                 {{ item.quantity_on_hand }} left
               </span>
-              <div class="text-[10px] text-muted-foreground mt-0.5">Min: {{ item.reorder_level }}</div>
+              <div class="text-xs text-muted-foreground mt-0.5">Min: {{ item.reorder_level }}</div>
             </div>
           </div>
 
@@ -894,12 +894,12 @@ onMounted(loadStats)
             <div class="flex-1 min-w-0">
               <div class="flex items-center justify-between gap-2">
                 <span class="font-semibold text-xs text-foreground truncate">{{ event.title }}</span>
-                <Badge :variant="event.badgeVariant" class="text-[10px] px-1.5 py-0 flex-shrink-0">
+                <Badge :variant="event.badgeVariant" class="text-xs px-1.5 py-0 flex-shrink-0">
                   {{ event.badgeText }}
                 </Badge>
               </div>
               <p class="text-muted-foreground text-xs mt-0.5 truncate">{{ event.desc }}</p>
-              <span class="text-[10px] font-mono text-muted-foreground/80 mt-0.5 block">{{ event.time }}</span>
+              <span class="text-xs font-mono text-muted-foreground/80 mt-0.5 block">{{ event.time }}</span>
             </div>
           </div>
         </div>
@@ -907,7 +907,7 @@ onMounted(loadStats)
         <div v-else class="py-8 text-center flex flex-col items-center justify-center gap-1.5">
           <Clock :size="24" class="text-muted-foreground/40 mb-1" />
           <p class="text-xs font-medium text-foreground">No recent operational activity</p>
-          <p class="text-3xs text-muted-foreground">New sales, stock updates, and system events will appear here live.</p>
+          <p class="text-xs text-muted-foreground">New sales, stock updates, and system events will appear here live.</p>
         </div>
       </section>
     </div>
@@ -954,7 +954,7 @@ onMounted(loadStats)
                 </div>
                 <div>
                   <h3 class="font-display font-bold text-base text-foreground">Today's Shift Sales</h3>
-                  <p class="text-3xs text-muted-foreground">Your personal register summary</p>
+                  <p class="text-xs text-muted-foreground">Your personal register summary</p>
                 </div>
               </div>
               <Button
@@ -970,19 +970,19 @@ onMounted(loadStats)
 
             <div class="mt-4 grid grid-cols-3 gap-2 text-center">
               <div class="p-3 rounded-xl bg-surface-subtle border border-border">
-                <span class="text-3xs uppercase font-bold text-muted-foreground block">My Total</span>
+                <span class="text-xs uppercase font-bold text-muted-foreground block">My Total</span>
                 <span class="text-base sm:text-lg font-black font-display text-foreground block mt-0.5">
                   {{ fmtMoney(myShiftSales.totalSales) }}
                 </span>
               </div>
               <div class="p-3 rounded-xl bg-surface-subtle border border-border">
-                <span class="text-3xs uppercase font-bold text-muted-foreground block">Orders</span>
+                <span class="text-xs uppercase font-bold text-muted-foreground block">Orders</span>
                 <span class="text-base sm:text-lg font-bold font-mono text-primary block mt-0.5">
                   {{ myShiftSales.orderCount }}
                 </span>
               </div>
               <div class="p-3 rounded-xl bg-surface-subtle border border-border">
-                <span class="text-3xs uppercase font-bold text-muted-foreground block">Commission</span>
+                <span class="text-xs uppercase font-bold text-muted-foreground block">Commission</span>
                 <span class="text-base sm:text-lg font-bold font-mono text-success-text block mt-0.5">
                   ~{{ fmtMoney(myShiftSales.commissionEstimate) }}
                 </span>
@@ -1004,7 +1004,7 @@ onMounted(loadStats)
             </div>
             <div>
               <span class="font-display font-black text-base text-cta-foreground block">POS Register</span>
-              <span class="text-3xs text-cta-foreground/80">Ringing sales & scan</span>
+              <span class="text-xs text-cta-foreground/80">Ringing sales & scan</span>
             </div>
           </RouterLink>
 
@@ -1014,7 +1014,7 @@ onMounted(loadStats)
             </div>
             <div>
               <span class="font-display font-bold text-sm text-foreground block">Orders & Receipts</span>
-              <span class="text-3xs text-muted-foreground">Browse transaction log</span>
+              <span class="text-xs text-muted-foreground">Browse transaction log</span>
             </div>
           </RouterLink>
 
@@ -1024,7 +1024,7 @@ onMounted(loadStats)
             </div>
             <div>
               <span class="font-display font-bold text-sm text-foreground block">Customers & CRM</span>
-              <span class="text-3xs text-muted-foreground">Loyalty & member points</span>
+              <span class="text-xs text-muted-foreground">Loyalty & member points</span>
             </div>
           </RouterLink>
 
@@ -1034,7 +1034,7 @@ onMounted(loadStats)
             </div>
             <div>
               <span class="font-display font-bold text-sm text-foreground block">Daily Closing</span>
-              <span class="text-3xs text-muted-foreground">Reconcile drawer (F8)</span>
+              <span class="text-xs text-muted-foreground">Reconcile drawer (F8)</span>
             </div>
           </div>
         </div>
@@ -1077,7 +1077,7 @@ onMounted(loadStats)
                   {{ ord.order_number || ord.id.slice(0, 8) }}
                 </TableCell>
                 <TableCell>
-                  <Badge :variant="ord._badge.variant" class="text-[11px] px-2 py-0.5">
+                  <Badge :variant="ord._badge.variant" class="text-xs px-2 py-0.5">
                     {{ ord._badge.label }}
                   </Badge>
                 </TableCell>
@@ -1130,7 +1130,7 @@ onMounted(loadStats)
 
           <!-- Quick Preset Pills -->
           <div>
-            <span class="text-3xs uppercase font-bold text-muted-foreground block mb-1.5">Quick Presets</span>
+            <span class="text-xs uppercase font-bold text-muted-foreground block mb-1.5">Quick Presets</span>
             <div class="flex flex-wrap gap-2">
               <button
                 v-for="preset in [1000, 1500, 2500, 5000, 10000]"

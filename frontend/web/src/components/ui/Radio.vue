@@ -76,7 +76,7 @@ function handleChange() {
       <span v-if="label || $slots.default" class="text-xs font-semibold text-foreground">
         <slot>{{ label }}</slot>
       </span>
-      <span v-if="description" class="text-[11px] text-muted-foreground mt-0.5">
+      <span v-if="description" class="text-xs text-muted-foreground mt-0.5">
         {{ description }}
       </span>
     </div>

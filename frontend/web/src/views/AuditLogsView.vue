@@ -409,12 +409,12 @@ onActivated(() => {
               <!-- Operator / Actor -->
               <td class="px-4 py-3 text-xs font-semibold text-foreground whitespace-nowrap">
                 <div class="flex items-center gap-1.5">
-                  <div class="w-5.5 h-5.5 rounded-full bg-cta-muted border border-border-strong text-primary flex items-center justify-center font-bold text-3xs shrink-0">
+                  <div class="w-5.5 h-5.5 rounded-full bg-cta-muted border border-border-strong text-primary flex items-center justify-center font-bold text-xs shrink-0">
                     {{ getOperatorName(log).charAt(0).toUpperCase() }}
                   </div>
                   <div class="min-w-0">
                     <span class="block truncate font-bold text-foreground">{{ getOperatorName(log) }}</span>
-                    <span v-if="log.actor_role" class="block text-3xs text-muted-foreground font-mono uppercase">{{ log.actor_role }}</span>
+                    <span v-if="log.actor_role" class="block text-xs text-muted-foreground font-mono uppercase">{{ log.actor_role }}</span>
                   </div>
                 </div>
               </td>
@@ -452,7 +452,7 @@ onActivated(() => {
                     {{ getIpAddress(log) }}
                   </span>
                   <span v-else class="text-muted-foreground">—</span>
-                  <span v-if="log.device || (log.metadata as any)?.device" class="text-3xs text-muted-foreground truncate max-w-[140px] mt-0.5">
+                  <span v-if="log.device || (log.metadata as any)?.device" class="text-xs text-muted-foreground truncate max-w-[140px] mt-0.5">
                     {{ log.device || (log.metadata as any)?.device }}
                   </span>
                 </div>

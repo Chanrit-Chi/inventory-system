@@ -283,16 +283,16 @@ const currentColumns = computed(() => (activeTab.value === 'products' ? productC
                   </h3>
                   <p class="text-xs text-muted-foreground mt-1 leading-relaxed">
                     <template v-if="activeTab === 'products'">
-                      <strong>Supports Simple &amp; Variable Products:</strong> Multiple rows sharing the same <code class="px-1.5 py-0.5 rounded bg-muted font-mono text-[11px] text-foreground font-semibold">name</code> or <code class="px-1.5 py-0.5 rounded bg-muted font-mono text-[11px] text-foreground font-semibold">parent_sku</code> are automatically merged into a single master product with multiple variants. Use <code class="px-1.5 py-0.5 rounded bg-muted font-mono text-[11px] text-foreground font-semibold">variant_name</code> and <code class="px-1.5 py-0.5 rounded bg-muted font-mono text-[11px] text-foreground font-semibold">attributes</code> (e.g. <span class="font-mono text-[11px] text-foreground font-medium">Color: Red | Size: M</span>) to auto-generate variant attributes and stock matrices.
+                      <strong>Supports Simple &amp; Variable Products:</strong> Multiple rows sharing the same <code class="px-1.5 py-0.5 rounded bg-muted font-mono text-xs text-foreground font-semibold">name</code> or <code class="px-1.5 py-0.5 rounded bg-muted font-mono text-xs text-foreground font-semibold">parent_sku</code> are automatically merged into a single master product with multiple variants. Use <code class="px-1.5 py-0.5 rounded bg-muted font-mono text-xs text-foreground font-semibold">variant_name</code> and <code class="px-1.5 py-0.5 rounded bg-muted font-mono text-xs text-foreground font-semibold">attributes</code> (e.g. <span class="font-mono text-xs text-foreground font-medium">Color: Red | Size: M</span>) to auto-generate variant attributes and stock matrices.
                     </template>
                     <template v-else>
-                      Rows sharing the same <code class="px-1.5 py-0.5 rounded bg-muted font-mono text-[11px] text-foreground font-semibold">order_number</code> are grouped into a single multi-item sales order. Historical import records transaction revenue without deducting current live inventory.
+                      Rows sharing the same <code class="px-1.5 py-0.5 rounded bg-muted font-mono text-xs text-foreground font-semibold">order_number</code> are grouped into a single multi-item sales order. Historical import records transaction revenue without deducting current live inventory.
                     </template>
                   </p>
                 </div>
               </div>
 
-              <Badge variant="neutral" class="text-[11px] shrink-0 font-mono">
+              <Badge variant="neutral" class="text-xs shrink-0 font-mono">
                 Max 10 MB
               </Badge>
             </div>
@@ -350,7 +350,7 @@ const currentColumns = computed(() => (activeTab.value === 'products' ? productC
                   <div class="flex items-center gap-2 mt-0.5">
                     <span class="text-xs font-mono text-muted-foreground">{{ formatSize(currentFile.size) }}</span>
                     <span class="w-1 h-1 rounded-full bg-border" />
-                    <Badge variant="success" class="text-[10px] px-1.5 py-0">Ready for Import</Badge>
+                    <Badge variant="success" class="text-xs px-1.5 py-0">Ready for Import</Badge>
                   </div>
                 </div>
               </div>
@@ -426,28 +426,28 @@ const currentColumns = computed(() => (activeTab.value === 'products' ? productC
             <!-- 4-Stat Metric Pills Grid -->
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div class="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-center">
-                <span class="text-3xs uppercase font-bold tracking-wider text-emerald-700 dark:text-emerald-300 block">Imported</span>
+                <span class="text-xs uppercase font-bold tracking-wider text-emerald-700 dark:text-emerald-300 block">Imported</span>
                 <span class="text-2xl font-black font-display text-emerald-700 dark:text-emerald-300 block mt-0.5">
                   {{ importStore.result.imported }}
                 </span>
               </div>
 
               <div v-if="activeTab === 'products'" class="p-3.5 rounded-xl bg-blue-500/15 border border-blue-500/30 text-center">
-                <span class="text-3xs uppercase font-bold tracking-wider text-blue-700 dark:text-blue-300 block">Updated</span>
+                <span class="text-xs uppercase font-bold tracking-wider text-blue-700 dark:text-blue-300 block">Updated</span>
                 <span class="text-2xl font-black font-display text-blue-700 dark:text-blue-300 block mt-0.5">
                   {{ importStore.result.updated ?? 0 }}
                 </span>
               </div>
 
               <div class="p-3.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-center">
-                <span class="text-3xs uppercase font-bold tracking-wider text-amber-700 dark:text-amber-300 block">Skipped</span>
+                <span class="text-xs uppercase font-bold tracking-wider text-amber-700 dark:text-amber-300 block">Skipped</span>
                 <span class="text-2xl font-black font-display text-amber-700 dark:text-amber-300 block mt-0.5">
                   {{ importStore.result.skipped }}
                 </span>
               </div>
 
               <div class="p-3.5 rounded-xl bg-red-500/15 border border-red-500/30 text-center">
-                <span class="text-3xs uppercase font-bold tracking-wider text-red-700 dark:text-red-300 block">Errors</span>
+                <span class="text-xs uppercase font-bold tracking-wider text-red-700 dark:text-red-300 block">Errors</span>
                 <span class="text-2xl font-black font-display text-red-700 dark:text-red-300 block mt-0.5">
                   {{ importStore.result.errors.length }}
                 </span>
@@ -525,7 +525,7 @@ const currentColumns = computed(() => (activeTab.value === 'products' ? productC
                 <Layers :size="16" class="text-primary" />
                 <CardTitle class="font-display font-bold text-base">Column Reference</CardTitle>
               </div>
-              <Badge variant="default" class="text-[10px] px-2 py-0.5">
+              <Badge variant="default" class="text-xs px-2 py-0.5">
                 {{ activeTab === 'products' ? 'Products Matrix' : 'Sales Orders' }}
               </Badge>
             </div>

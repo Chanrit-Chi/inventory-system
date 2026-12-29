@@ -188,7 +188,7 @@ function close() {
           </div>
           <div>
             <h3 class="text-sm font-bold text-foreground font-display">Customer & Loyalty</h3>
-            <p class="text-3xs text-muted-foreground">Search loyalty members or register new walk-in</p>
+            <p class="text-xs text-muted-foreground">Search loyalty members or register new walk-in</p>
           </div>
         </div>
 
@@ -215,14 +215,14 @@ function close() {
               <span class="text-xs font-bold text-foreground">{{ currentCustomer.name }}</span>
               <span
                 :class="[
-                  'px-1.5 py-0.2 text-3xs font-semibold rounded-full border',
+                  'px-1.5 py-0.2 text-xs font-semibold rounded-full border',
                   getTierStyle(currentCustomer.loyalty_tier).bg
                 ]"
               >
                 {{ currentCustomer.loyalty_tier || 'Bronze' }}
               </span>
             </div>
-            <span class="text-3xs text-muted-foreground font-mono">{{ currentCustomer.phone || 'No phone' }}</span>
+            <span class="text-xs text-muted-foreground font-mono">{{ currentCustomer.phone || 'No phone' }}</span>
           </div>
         </div>
 
@@ -301,14 +301,14 @@ function close() {
                   <span class="text-xs font-bold text-foreground">{{ cust.name }}</span>
                   <span
                     :class="[
-                      'px-1.5 py-0.2 text-3xs font-semibold rounded-full border',
+                      'px-1.5 py-0.2 text-xs font-semibold rounded-full border',
                       getTierStyle(cust.loyalty_tier).bg
                     ]"
                   >
                     {{ cust.loyalty_tier || 'Bronze' }}
                   </span>
                 </div>
-                <div class="flex items-center gap-3 text-3xs text-muted-foreground font-mono">
+                <div class="flex items-center gap-3 text-xs text-muted-foreground font-mono">
                   <span v-if="cust.phone" class="flex items-center gap-1">
                     <Phone class="w-3 h-3 text-primary" />
                     {{ cust.phone }}
@@ -334,7 +334,7 @@ function close() {
           <!-- Empty State -->
           <div v-else-if="hasSearched" class="py-6 text-center space-y-1.5">
             <p class="text-xs font-bold text-foreground">No customer found</p>
-            <p class="text-3xs text-muted-foreground">Would you like to register this customer?</p>
+            <p class="text-xs text-muted-foreground">Would you like to register this customer?</p>
             <button
               type="button"
               @click="() => { activeTab = 'create'; newCustomer.phone = searchQuery; }"
@@ -348,14 +348,14 @@ function close() {
           <!-- Initial Helper -->
           <div v-else class="py-6 text-center text-xs text-muted-foreground space-y-1">
             <Sparkles class="w-5 h-5 mx-auto text-primary/50 mb-1" />
-            <p class="text-3xs">Type 2+ characters to search customer registry</p>
+            <p class="text-xs">Type 2+ characters to search customer registry</p>
           </div>
         </div>
 
         <!-- Create Tab -->
         <form v-else-if="activeTab === 'create'" @submit.prevent="handleCreateCustomer" class="space-y-3">
           <div>
-            <label class="block text-3xs font-bold text-foreground uppercase mb-1">Customer Full Name *</label>
+            <label class="block text-xs font-bold text-foreground uppercase mb-1">Customer Full Name *</label>
             <input
               v-model="newCustomer.name"
               type="text"
@@ -366,7 +366,7 @@ function close() {
           </div>
 
           <div>
-            <label class="block text-3xs font-bold text-foreground uppercase mb-1">Phone Number</label>
+            <label class="block text-xs font-bold text-foreground uppercase mb-1">Phone Number</label>
             <input
               v-model="newCustomer.phone"
               type="tel"
@@ -376,7 +376,7 @@ function close() {
           </div>
 
           <div>
-            <label class="block text-3xs font-bold text-foreground uppercase mb-1">Email Address</label>
+            <label class="block text-xs font-bold text-foreground uppercase mb-1">Email Address</label>
             <input
               v-model="newCustomer.email"
               type="email"
@@ -386,7 +386,7 @@ function close() {
           </div>
 
           <div>
-            <label class="block text-3xs font-bold text-foreground uppercase mb-1">Delivery / Street Address</label>
+            <label class="block text-xs font-bold text-foreground uppercase mb-1">Delivery / Street Address</label>
             <input
               v-model="newCustomer.address"
               type="text"
@@ -417,7 +417,7 @@ function close() {
 
       <!-- Footer -->
       <div class="px-5 py-2.5 bg-surface-subtle border-t border-border flex items-center justify-between text-xs text-muted-foreground">
-        <span>Press <kbd class="px-1.5 py-0.5 rounded bg-card border border-border font-mono text-3xs text-foreground">Esc</kbd> to close</span>
+        <span>Press <kbd class="px-1.5 py-0.5 rounded bg-card border border-border font-mono text-xs text-foreground">Esc</kbd> to close</span>
         <button
           type="button"
           @click="close"

@@ -445,41 +445,55 @@ defineExpose({
 </script>
 
 <template>
-  <div class="flex flex-col gap-6 max-w-5xl mx-auto w-full">
-    <!-- Breadcrumb & Header -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+  <div class="flex flex-col gap-5 max-w-6xl mx-auto w-full">
+    <!-- Sticky Top Action Bar (Always reachable without scrolling) -->
+    <div class="sticky top-14 z-20 -mx-2 px-2 py-2.5 bg-background/95 backdrop-blur-sm border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div class="flex items-center gap-3">
         <RouterLink to="/products">
-          <Button variant="outline" size="sm" class="h-9 px-3 gap-1.5 text-xs">
+          <Button variant="outline" size="sm" class="h-8 px-2.5 gap-1 text-xs">
             <ArrowLeft :size="14" />
-            <span>Back to Catalog</span>
+            <span>Products</span>
           </Button>
         </RouterLink>
         <div>
-          <h1 class="text-2xl sm:text-3xl font-display font-bold text-foreground tracking-tight">Create Product Line</h1>
-          <p class="text-xs text-muted-foreground mt-0.5">
-            Configure master pricing, assign variant options, and generate SKU matrices.
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-display font-bold text-foreground tracking-tight">New Product</h1>
+            <Badge v-if="matrixPreview.length > 0" variant="success" class="font-mono text-xs px-2 py-0.5 tabular-nums">
+              {{ matrixPreview.length }} SKUs
+            </Badge>
+          </div>
+          <p class="text-xs text-muted-foreground">
+            Set pricing, optional checkout choices, and sizes.
           </p>
         </div>
       </div>
 
       <div class="flex items-center gap-2">
-        <Badge v-if="matrixPreview.length > 0" variant="success" class="font-mono text-xs px-2.5 py-1">
-          ✓ {{ matrixPreview.length }} SKUs ready
-        </Badge>
+        <RouterLink to="/products">
+          <Button variant="outline" size="sm" class="h-8 px-3 text-xs">Discard</Button>
+        </RouterLink>
+        <Button
+          variant="primary"
+          size="sm"
+          class="h-8 px-4 text-xs font-semibold"
+          :disabled="productStore.mutating"
+          @click="submit"
+        >
+          {{ productStore.mutating ? 'Saving…' : 'Save Product' }}
+        </Button>
       </div>
     </div>
 
-    <!-- Step 1 & 2 Grid Section -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <!-- Left: Base Product Details Form -->
+    <!-- Product Details & Attributes Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <!-- Left: Product Details Form -->
       <Card class="p-5 flex flex-col gap-4">
         <div class="flex items-center justify-between pb-2 border-b border-border/60">
           <div class="flex items-center gap-2">
-            <div class="w-6 h-6 rounded-md bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold font-mono">1</div>
-            <h2 class="font-display font-bold text-base text-foreground">Base Product Details</h2>
+            <div class="w-5 h-5 rounded-md bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold tabular-nums">1</div>
+            <h2 class="font-display font-bold text-sm text-foreground">Product Details</h2>
           </div>
-          <span class="text-[11px] text-muted-foreground font-medium">* Required</span>
+          <span class="text-xs text-muted-foreground font-medium">* Required</span>
         </div>
 
         <div class="flex flex-col gap-4">
@@ -516,7 +530,7 @@ defineExpose({
                 />
                 <div class="flex flex-col">
                   <span class="text-xs font-bold text-foreground">Simple Product</span>
-                  <span class="text-[11px] text-muted-foreground">Single SKU inventory item</span>
+                  <span class="text-xs text-muted-foreground">Single SKU inventory item</span>
                 </div>
               </label>
 
@@ -536,7 +550,7 @@ defineExpose({
                 />
                 <div class="flex flex-col">
                   <span class="text-xs font-bold text-foreground">Variable Product</span>
-                  <span class="text-[11px] text-muted-foreground">Multi-variant matrix (size/color)</span>
+                  <span class="text-xs text-muted-foreground">Multi-variant matrix (size/color)</span>
                 </div>
               </label>
             </div>
@@ -639,7 +653,7 @@ defineExpose({
               <span class="font-mono font-bold" :class="grossProfit >= 0 ? 'text-success' : 'text-destructive'">
                 {{ fmtMoney(grossProfit) }} / unit
               </span>
-              <Badge :variant="grossProfit >= 0 ? 'success' : 'destructive'" class="text-[10px] font-mono px-1.5 py-0">
+              <Badge :variant="grossProfit >= 0 ? 'success' : 'destructive'" class="text-xs font-mono px-1.5 py-0 tabular-nums">
                 {{ grossMarginPercent }}% Margin
               </Badge>
             </div>
@@ -670,7 +684,7 @@ defineExpose({
           <div class="flex items-center justify-between pt-3 border-t border-border/60">
             <div>
               <span class="text-xs font-semibold text-foreground block">Active for Sale</span>
-              <span class="text-[11px] text-muted-foreground">Available on POS registers & channels</span>
+              <span class="text-xs text-muted-foreground">Available on POS registers & channels</span>
             </div>
             <Switch
               :checked="form.is_active"
@@ -698,7 +712,7 @@ defineExpose({
             <h2 class="font-display font-bold text-sm text-foreground">Variant Attributes</h2>
           </div>
           <span
-            class="px-2 py-0.5 rounded-md font-mono text-3xs font-semibold"
+            class="px-2 py-0.5 rounded-md font-mono text-xs font-semibold"
             :class="form.product_type === 'SIMPLE'
               ? 'bg-muted text-muted-foreground border border-border'
               : 'bg-cta-muted text-primary border border-border-strong'"
@@ -754,7 +768,7 @@ defineExpose({
                 <span>{{ attr.name }}</span>
               </button>
 
-              <span v-if="isAttrActive(attr.id)" class="text-3xs font-mono font-bold text-primary">
+              <span v-if="isAttrActive(attr.id)" class="text-xs font-mono font-semibold text-primary tabular-nums">
                 {{ selectedAttrs[attr.id]?.size || 0 }} of {{ attr.values.length }} selected
               </span>
             </div>
@@ -800,12 +814,12 @@ defineExpose({
           <div class="w-6 h-6 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center justify-center text-xs font-bold font-mono">3</div>
           <div>
             <h2 class="font-display font-bold text-sm text-foreground flex items-center gap-2">
-              <span>Live Cartesian Variant Matrix Preview</span>
-              <span v-if="matrixPreview.length > 0" class="px-2 py-0.5 rounded-md bg-cta-muted text-primary border border-border-strong font-mono text-3xs font-semibold">
+              <span>Sizes &amp; Variant List</span>
+              <span v-if="matrixPreview.length > 0" class="px-2 py-0.5 rounded-md bg-cta-muted text-primary border border-border-strong font-mono text-xs font-semibold tabular-nums">
                 {{ matrixPreview.length }} SKUs
               </span>
             </h2>
-            <p class="text-3xs text-muted-foreground mt-0.5">
+            <p class="text-xs text-muted-foreground mt-0.5">
               Assign individual barcodes, stock levels, and review SKU combinations before saving.
             </p>
           </div>
@@ -832,7 +846,7 @@ defineExpose({
             <span>Clear</span>
           </Button>
           <div class="flex items-center gap-1.5 pl-2 border-l border-border">
-            <span class="text-3xs text-muted-foreground whitespace-nowrap">Default Stock:</span>
+            <span class="text-xs text-muted-foreground whitespace-nowrap">Default Stock:</span>
             <Input
               v-model.number="form.initial_stock"
               type="number"
@@ -862,11 +876,11 @@ defineExpose({
           <div class="flex items-center gap-2">
             <ScanBarcode class="w-4 h-4 text-primary shrink-0" />
             <span>
-              <strong class="text-primary font-bold">⚡ Rapid Scan Auto-Advance Active:</strong> Scan with hardware scanner or press <kbd class="px-1.5 py-0.5 rounded bg-surface border border-border-strong text-foreground font-mono text-[10px] font-bold shadow-2xs">Enter</kbd> to automatically jump to the next variant row.
+              <strong class="text-primary font-bold">Rapid Scan Auto-Advance:</strong> Scan with hardware scanner or press <kbd class="px-1.5 py-0.5 rounded bg-surface border border-border-strong text-foreground font-mono text-xs font-bold shadow-2xs">Enter</kbd> to jump to the next row.
             </span>
           </div>
-          <span class="text-[11px] text-muted-foreground hidden md:inline font-mono">
-            <kbd class="px-1 py-0.5 bg-surface rounded border border-border-strong text-foreground text-[10px] font-bold">↑</kbd> <kbd class="px-1 py-0.5 bg-surface rounded border border-border-strong text-foreground text-[10px] font-bold">↓</kbd> or <kbd class="px-1 py-0.5 bg-surface rounded border border-border-strong text-foreground text-[10px] font-bold">Shift+Enter</kbd> to navigate
+          <span class="text-xs text-muted-foreground hidden md:inline font-mono">
+            <kbd class="px-1 py-0.5 bg-surface rounded border border-border-strong text-foreground text-xs font-bold">↑</kbd> <kbd class="px-1 py-0.5 bg-surface rounded border border-border-strong text-foreground text-xs font-bold">↓</kbd> or <kbd class="px-1 py-0.5 bg-surface rounded border border-border-strong text-foreground text-xs font-bold">Shift+Enter</kbd> to navigate
           </span>
         </div>
 
@@ -898,7 +912,7 @@ defineExpose({
                 <td class="px-4 py-2.5 font-mono text-xs font-bold text-foreground whitespace-nowrap">
                   <div class="flex items-center gap-1.5">
                     <span>{{ row.sku }}</span>
-                    <span v-if="activeScanIndex === idx" class="px-1.5 py-0.2 rounded bg-cta text-cta-foreground text-[9px] font-sans font-bold">
+                    <span v-if="activeScanIndex === idx" class="px-1.5 py-0.5 rounded bg-cta text-cta-foreground text-xs font-sans font-bold">
                       SCANNING
                     </span>
                   </div>
@@ -931,8 +945,8 @@ defineExpose({
                       />
                       <ScanBarcode :size="14" class="text-muted-foreground/60 absolute right-2 pointer-events-none" />
                     </div>
-                    <span v-if="duplicateBarcodeSkus.has(row.sku)" class="text-[10px] text-destructive font-semibold">
-                      ⚠ Duplicate barcode detected
+                    <span v-if="duplicateBarcodeSkus.has(row.sku)" class="text-xs text-destructive font-semibold">
+                      Duplicate barcode detected
                     </span>
                   </div>
                 </td>
@@ -964,12 +978,11 @@ defineExpose({
         id="btn-create-product"
         variant="primary"
         size="sm"
-        class="h-8.5 px-5 text-xs gap-1.5 font-bold shadow-2xs cursor-pointer text-white"
+        class="h-9 px-5 text-xs gap-1.5 font-semibold"
         :disabled="productStore.mutating"
         @click="submit"
       >
-        <span v-if="productStore.mutating" class="animate-spin mr-1">⏳</span>
-        <span>{{ productStore.mutating ? 'Saving Product…' : '✓ Save Product Line' }}</span>
+        <span>{{ productStore.mutating ? 'Saving Product…' : 'Save Product' }}</span>
       </Button>
     </div>
   </div>

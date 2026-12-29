@@ -52,6 +52,7 @@ const inputClasses = computed(() =>
     'placeholder:text-muted-foreground',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 focus-visible:border-ring',
     'disabled:cursor-not-allowed disabled:opacity-50 disabled:bg-muted',
+    props.type === 'number' && 'tabular-nums',
     props.error && 'border-destructive bg-destructive/5 focus-visible:ring-destructive/25 focus-visible:border-destructive',
     props.class,
   ),

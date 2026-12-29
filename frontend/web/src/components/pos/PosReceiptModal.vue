@@ -230,7 +230,7 @@ onUnmounted(() => {
               {{ storeName }}
             </h2>
             <p class="text-2xs font-semibold text-primary uppercase tracking-wider">{{ receiptHeader }}</p>
-            <p v-if="storeAddress || storePhone" class="text-3xs text-muted-foreground pt-0.5">
+            <p v-if="storeAddress || storePhone" class="text-xs text-muted-foreground pt-0.5">
               {{ [storeAddress, storePhone].filter(Boolean).join(' • ') }}
             </p>
           </div>
@@ -248,7 +248,7 @@ onUnmounted(() => {
             <div class="flex items-center justify-between">
               <span class="text-muted-foreground">Sales Channel:</span>
               <div
-                class="px-2 py-0.5 rounded-md flex items-center gap-1.5 font-bold text-[10px] border"
+                class="px-2 py-0.5 rounded-md flex items-center gap-1.5 font-bold text-xs border"
                 :style="{
                   backgroundColor: channelMeta.badgeBg,
                   borderColor: channelMeta.border,
@@ -257,7 +257,7 @@ onUnmounted(() => {
               >
                 <SocialPlatformIcon :platform="order.channel_platform" :name="order.channel_name" :size="12" />
                 <span>{{ order.channel_name || channelMeta.label }}</span>
-                <span v-if="order.channel_name && order.channel_name.toLowerCase() !== channelMeta.label.toLowerCase()" class="opacity-70 font-mono text-[9px]">
+                <span v-if="order.channel_name && order.channel_name.toLowerCase() !== channelMeta.label.toLowerCase()" class="opacity-70 font-mono text-xs">
                   ({{ channelMeta.label }})
                 </span>
               </div>
@@ -286,7 +286,7 @@ onUnmounted(() => {
 
           <!-- Bill To / Customer & Delivery Card -->
           <div v-if="customerDisplay?.name || order.delivery_address" class="mt-2 pt-2.5 border-t border-dashed border-border space-y-1 text-2xs text-muted-foreground">
-            <div class="text-[9px] uppercase font-bold text-muted-foreground tracking-wider">Bill To</div>
+            <div class="text-xs uppercase font-bold text-muted-foreground tracking-wider">Bill To</div>
             <div v-if="customerDisplay?.name" class="font-bold text-xs text-foreground flex items-center gap-1.5">
               <span>{{ customerDisplay.name }}</span>
               <Badge
@@ -303,11 +303,11 @@ onUnmounted(() => {
 
             <!-- Delivery Fulfillment Badge -->
             <div v-if="order.delivery_address || order.delivery_company" class="mt-1.5 p-2 rounded-lg bg-surface-subtle border border-border space-y-0.5">
-              <div class="flex items-center gap-1.5 text-primary font-bold text-[10px]">
+              <div class="flex items-center gap-1.5 text-primary font-bold text-xs">
                 <Bike class="w-3 h-3 shrink-0" />
                 <span>{{ order.delivery_company || 'Delivery' }}</span>
               </div>
-              <p v-if="order.delivery_address" class="text-3xs text-muted-foreground leading-tight break-words">
+              <p v-if="order.delivery_address" class="text-xs text-muted-foreground leading-tight break-words">
                 {{ order.delivery_address }}
               </p>
             </div>
@@ -322,7 +322,7 @@ onUnmounted(() => {
 
           <!-- Items Table -->
           <div class="py-1 space-y-2">
-            <div class="flex justify-between font-bold text-[10px] text-foreground uppercase tracking-wider pb-1 border-b border-border">
+            <div class="flex justify-between font-bold text-xs text-foreground uppercase tracking-wider pb-1 border-b border-border">
               <span>Item Description</span>
               <span>Total</span>
             </div>
@@ -397,7 +397,7 @@ onUnmounted(() => {
             <div class="mt-2 p-2.5 rounded-xl bg-surface-subtle border border-border flex items-center justify-between">
               <div>
                 <span class="text-xs font-bold font-display uppercase tracking-tight text-foreground block">Total Paid</span>
-                <span class="text-[10px] text-muted-foreground block">Authorized via {{ order.payment_method || 'Cash' }}</span>
+                <span class="text-xs text-muted-foreground block">Authorized via {{ order.payment_method || 'Cash' }}</span>
               </div>
               <span class="text-base font-bold font-mono font-display text-primary">
                 {{ formatMoney(order.total_amount) }}
@@ -438,8 +438,8 @@ onUnmounted(() => {
               <span class="w-0.5 bg-black h-7"></span>
               <span class="w-1.5 bg-black h-7"></span>
             </div>
-            <p class="text-3xs font-mono text-muted-foreground tracking-widest">{{ orderNumber }}</p>
-            <p class="text-3xs text-muted-foreground leading-tight pt-0.5">
+            <p class="text-xs font-mono text-muted-foreground tracking-widest">{{ orderNumber }}</p>
+            <p class="text-xs text-muted-foreground leading-tight pt-0.5">
               {{ footerMessage }}
             </p>
           </div>

@@ -139,7 +139,7 @@ const handleSearch = (query: string) => {
   align-items: center;
   justify-content: space-between;
   padding: 14px 18px;
-  background: var(--color-surface-subtle, #FAF7F2);
+  background: var(--color-surface-subtle, #F1F5F9);
   border-bottom: 1px solid var(--color-border, #E8E2D9);
 }
 
@@ -181,7 +181,7 @@ const handleSearch = (query: string) => {
   padding: 7px 12px;
   border: 1px solid var(--color-input, #E8E2D9);
   border-radius: 8px;
-  background: var(--color-surface-subtle, #FAF7F2);
+  background: var(--color-surface-subtle, #F1F5F9);
   font-size: 12px;
   color: var(--color-foreground, #1A1C1C);
   transition: all 0.15s ease;
@@ -189,7 +189,7 @@ const handleSearch = (query: string) => {
 
 .search-input:focus {
   outline: none;
-  border-color: var(--color-cta, #FF8800);
+  border-color: var(--color-cta, #C2410C);
   background: var(--color-card, #FFFFFF);
 }
 
@@ -212,13 +212,13 @@ const handleSearch = (query: string) => {
 }
 
 .list-item:hover {
-  background: var(--color-surface-subtle, #FAF7F2);
+  background: var(--color-surface-subtle, #F1F5F9);
 }
 
 .list-item.selected {
   background: var(--color-cta-muted, #FFF3E0);
   border: 1px solid var(--color-border-strong, #FFDCC4);
-  color: var(--color-primary, #924C00);
+  color: var(--color-primary, #C2410C);
 }
 
 .item-content {
@@ -244,7 +244,7 @@ const handleSearch = (query: string) => {
 }
 
 .list-item.selected .item-name {
-  color: var(--color-primary, #924C00);
+  color: var(--color-primary, #C2410C);
 }
 
 .item-description {
@@ -253,7 +253,7 @@ const handleSearch = (query: string) => {
 }
 
 .check-icon {
-  color: var(--color-cta, #924C00);
+  color: var(--color-cta, #C2410C);
 }
 
 .empty-state {

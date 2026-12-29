@@ -70,16 +70,16 @@ function getInitials(name?: string): string {
           </div>
           <div class="min-w-0">
             <p class="text-xs font-semibold text-foreground truncate">{{ user?.name }}</p>
-            <p class="text-[11px] text-muted-foreground truncate font-mono">{{ user?.email }}</p>
+            <p class="text-xs text-muted-foreground truncate font-mono">{{ user?.email }}</p>
           </div>
-          <Badge :variant="user?.role === 'SUPER_ADMIN' ? 'destructive' : user?.role === 'ADMIN' ? 'warning' : 'info'" class="ml-auto text-[10px] font-mono flex-shrink-0">
+          <Badge :variant="user?.role === 'SUPER_ADMIN' ? 'destructive' : user?.role === 'ADMIN' ? 'warning' : 'info'" class="ml-auto text-xs font-mono flex-shrink-0">
             {{ user?.role }}
           </Badge>
         </div>
 
         <!-- Password field -->
         <div class="flex flex-col gap-2">
-          <label class="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Temporary Password</label>
+          <label class="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Temporary Password</label>
           <div class="flex items-center gap-1.5">
             <div class="relative flex-1">
               <Input
@@ -126,7 +126,7 @@ function getInitials(name?: string): string {
               <span v-else>📋 Copy</span>
             </Button>
           </div>
-          <p class="text-[11px] text-muted-foreground">Minimum 8 characters. Click <strong>Regen</strong> to auto-generate a secure password.</p>
+          <p class="text-xs text-muted-foreground">Minimum 8 characters. Click <strong>Regen</strong> to auto-generate a secure password.</p>
         </div>
 
         <!-- Warning note -->
@@ -157,7 +157,7 @@ function getInitials(name?: string): string {
           class="gap-1.5"
           @click="emit('confirm')"
         >
-          <span v-if="loading" class="animate-spin mr-0.5">⏳</span>
+          <span v-if="loading" class="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin mr-0.5" />
           <Key v-else :size="14" />
           <span>{{ loading ? 'Resetting…' : 'Reset Password' }}</span>
         </Button>

@@ -46,14 +46,14 @@ const emit = defineEmits<{
           >
             <div>
               <div class="font-semibold text-foreground text-xs">{{ u.name }}</div>
-              <div class="text-3xs text-muted-foreground">
+              <div class="text-xs text-muted-foreground">
                 Accrued: {{ formatMoney(thirteenthMonthSummaries[u.id]?.total_accrued || 0) }} • Paid: {{ formatMoney(thirteenthMonthSummaries[u.id]?.total_paid_out || thirteenthMonthSummaries[u.id]?.total_disbursed || 0) }}
               </div>
             </div>
 
             <div class="flex items-center gap-3">
               <div class="text-right">
-                <span class="text-3xs text-muted-foreground block font-semibold">Available</span>
+                <span class="text-xs text-muted-foreground block font-semibold">Available</span>
                 <span class="font-bold text-xs font-mono text-primary">
                   {{ formatMoney(thirteenthMonthSummaries[u.id]?.available_balance || 0) }}
                 </span>

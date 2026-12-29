@@ -306,7 +306,7 @@ onMounted(load)
             Cancel
           </Button>
           <Button variant="destructive" :disabled="isDeleting" @click="executeDelete">
-            <span v-if="isDeleting" class="animate-spin mr-1.5">⏳</span>
+            <span v-if="isDeleting" class="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin mr-1.5" />
             <span>{{ isDeleting ? 'Deleting…' : 'Delete Category' }}</span>
           </Button>
         </DialogFooter>

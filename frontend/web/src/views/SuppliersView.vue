@@ -292,7 +292,7 @@ onActivated(() => {
                 <span v-else class="text-muted-foreground">—</span>
               </TableCell>
               <TableCell>
-                <Badge :variant="s.is_active ? 'success' : 'neutral'" class="text-[10px] px-2 py-0.5">
+                <Badge :variant="s.is_active ? 'success' : 'neutral'" class="text-xs px-2 py-0.5">
                   {{ s.is_active ? 'Active' : 'Inactive' }}
                 </Badge>
               </TableCell>
@@ -370,7 +370,7 @@ onActivated(() => {
           <div class="flex items-center justify-between pt-2 border-t border-border">
             <div>
               <span class="text-xs font-semibold text-foreground block">Active Vendor</span>
-              <span class="text-[11px] text-muted-foreground">Enabled for restock purchase orders</span>
+              <span class="text-xs text-muted-foreground">Enabled for restock purchase orders</span>
             </div>
             <Switch
               :checked="editing.is_active"
@@ -400,7 +400,7 @@ onActivated(() => {
             Cancel
           </Button>
           <Button variant="destructive" :disabled="isDeleting" @click="executeDelete">
-            <span v-if="isDeleting" class="animate-spin mr-1.5">⏳</span>
+            <span v-if="isDeleting" class="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin mr-1.5" />
             <span>{{ isDeleting ? 'Deleting…' : 'Delete Supplier' }}</span>
           </Button>
         </DialogFooter>

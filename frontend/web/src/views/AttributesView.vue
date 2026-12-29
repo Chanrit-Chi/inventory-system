@@ -312,7 +312,7 @@ onMounted(load)
                 {{ a.slug || '—' }}
               </TableCell>
               <TableCell>
-                <Badge :variant="typeBadge(a.type)" class="text-[10px] px-2 py-0.5 uppercase tracking-wider font-semibold">
+                <Badge :variant="typeBadge(a.type)" class="text-xs px-2 py-0.5 uppercase tracking-wider font-semibold">
                   {{ a.type }}
                 </Badge>
               </TableCell>
@@ -322,7 +322,7 @@ onMounted(load)
                     v-for="v in (a.values || [])"
                     :key="typeof v === 'string' ? v : (v as any).value_name || (v as any).id"
                     variant="neutral"
-                    class="text-[11px] px-2 py-0.5 font-medium"
+                    class="text-xs px-2 py-0.5 font-medium"
                   >
                     {{ typeof v === 'string' ? v : (v as any).value_name || (v as any).id }}
                   </Badge>
@@ -382,7 +382,7 @@ onMounted(load)
           <div>
             <div class="flex items-center justify-between mb-1">
               <label class="block text-xs font-semibold text-foreground">Preset Option Values</label>
-              <span class="text-[11px] font-mono text-muted-foreground">{{ valuesList.length }} value(s)</span>
+              <span class="text-xs font-mono text-muted-foreground">{{ valuesList.length }} value(s)</span>
             </div>
 
             <!-- Interactive Tag / Chip Box -->
@@ -418,8 +418,8 @@ onMounted(load)
                 @blur="addChip()"
               />
             </div>
-            <p class="text-[11px] text-muted-foreground mt-1.5">
-              Press <kbd class="px-1 py-0.5 rounded bg-muted font-mono text-[10px] text-foreground border border-border">Enter</kbd> or <kbd class="px-1 py-0.5 rounded bg-muted font-mono text-[10px] text-foreground border border-border">,</kbd> to add. You can also paste comma-separated lists to import in bulk.
+            <p class="text-xs text-muted-foreground mt-1.5">
+              Press <kbd class="px-1 py-0.5 rounded bg-muted font-mono text-xs text-foreground border border-border">Enter</kbd> or <kbd class="px-1 py-0.5 rounded bg-muted font-mono text-xs text-foreground border border-border">,</kbd> to add. You can also paste comma-separated lists to import in bulk.
             </p>
           </div>
         </div>
@@ -445,7 +445,7 @@ onMounted(load)
             Cancel
           </Button>
           <Button variant="destructive" :disabled="isDeleting" @click="executeDelete">
-            <span v-if="isDeleting" class="animate-spin mr-1.5">⏳</span>
+            <span v-if="isDeleting" class="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin mr-1.5" />
             <span>{{ isDeleting ? 'Deleting…' : 'Delete Attribute' }}</span>
           </Button>
         </DialogFooter>

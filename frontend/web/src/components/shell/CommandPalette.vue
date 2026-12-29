@@ -706,7 +706,7 @@ onUnmounted(() => {
               </span>
             </div>
             <div class="command-palette-footer-right">
-              <span>OmniPOS Suite • 26 Modules</span>
+              <span>KC Shop Suite • 26 Modules</span>
             </div>
           </div>
         </div>
@@ -760,11 +760,11 @@ onUnmounted(() => {
   gap: 12px;
   padding: 16px 20px;
   border-bottom: 1px solid var(--color-border, #E8E2D9);
-  background: linear-gradient(180deg, var(--color-card, #FFFFFF) 0%, var(--color-surface-subtle, #FAF7F2) 100%);
+  background: linear-gradient(180deg, var(--color-card, #FFFFFF) 0%, var(--color-surface-subtle, #F8FAFC) 100%);
 }
 
 .command-palette-search-icon {
-  color: var(--color-primary, #924C00);
+  color: var(--color-primary, #C2410C);
   flex-shrink: 0;
 }
 
@@ -882,17 +882,17 @@ onUnmounted(() => {
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  background: var(--color-surface-subtle, #FAF7F2);
+  background: var(--color-surface-subtle, #F8FAFC);
   border: 1px solid var(--color-border, #E8E2D9);
-  color: var(--color-primary, #924C00);
+  color: var(--color-primary, #C2410C);
   flex-shrink: 0;
   transition: all 150ms ease;
 }
 
 .command-palette-item--selected .command-palette-item-icon-wrap {
-  background: var(--color-primary, #924C00);
+  background: var(--color-primary, #C2410C);
   color: var(--color-primary-foreground, #FFFFFF);
-  border-color: var(--color-primary, #924C00);
+  border-color: var(--color-primary, #C2410C);
 }
 
 .command-palette-item-content {
@@ -919,7 +919,7 @@ onUnmounted(() => {
 }
 
 .command-palette-item--selected .command-palette-item-title {
-  color: var(--color-primary, #924C00);
+  color: var(--color-primary, #C2410C);
 }
 
 .command-palette-item-badge {
@@ -929,7 +929,7 @@ onUnmounted(() => {
   padding: 1px 6px;
   border-radius: 9999px;
   background: var(--color-cta-muted, #FFE4CC);
-  color: var(--color-primary, #924C00);
+  color: var(--color-primary, #C2410C);
   border: 1px solid var(--color-border, #FFDCC4);
 }
 
@@ -976,7 +976,7 @@ onUnmounted(() => {
   width: 20px;
   height: 20px;
   border-radius: 4px;
-  background: var(--color-cta, #924C00);
+  background: var(--color-cta, #C2410C);
   color: var(--color-cta-foreground, #FFFFFF);
 }
 
@@ -997,7 +997,7 @@ onUnmounted(() => {
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  background: var(--color-surface-subtle, #FAF7F2);
+  background: var(--color-surface-subtle, #F8FAFC);
   border: 1px solid var(--color-border, #E8E2D9);
   color: var(--color-muted-foreground, #8C8275);
   margin-bottom: 4px;
@@ -1022,7 +1022,7 @@ onUnmounted(() => {
   justify-content: space-between;
   padding: 10px 18px;
   border-top: 1px solid var(--color-border, #E8E2D9);
-  background-color: var(--color-surface-subtle, #FAF7F2);
+  background-color: var(--color-surface-subtle, #F8FAFC);
   font-size: 11px;
   color: var(--color-muted-foreground, #6B6358);
 }

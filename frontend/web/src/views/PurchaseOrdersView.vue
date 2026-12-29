@@ -460,7 +460,7 @@ function getStatusBadge(status: string) {
         <div class="text-2xl font-black text-foreground font-display mt-2">
           {{ purchaseOrders.length }}
         </div>
-        <span class="text-3xs text-muted-foreground block mt-1">
+        <span class="text-xs text-muted-foreground block mt-1">
           Purchase orders tracked in ledger
         </span>
       </Card>
@@ -475,7 +475,7 @@ function getStatusBadge(status: string) {
         <div class="text-2xl font-black text-warning font-display mt-2">
           {{ formatMoney(totalPendingValue) }}
         </div>
-        <span class="text-3xs text-muted-foreground block mt-1">
+        <span class="text-xs text-muted-foreground block mt-1">
           {{ purchaseOrders.filter((p) => p.status === 'ORDERED').length }} orders awaiting warehouse receipt
         </span>
       </Card>
@@ -490,7 +490,7 @@ function getStatusBadge(status: string) {
         <div class="text-2xl font-black text-emerald-600 dark:text-emerald-400 font-display mt-2">
           {{ totalReceivedUnits.toLocaleString() }}
         </div>
-        <span class="text-3xs text-muted-foreground block mt-1">
+        <span class="text-xs text-muted-foreground block mt-1">
           Stock units processed from completed POs
         </span>
       </Card>
@@ -505,7 +505,7 @@ function getStatusBadge(status: string) {
         <div class="text-2xl font-black text-foreground font-display mt-2">
           {{ suppliers.length }}
         </div>
-        <span class="text-3xs text-muted-foreground block mt-1">
+        <span class="text-xs text-muted-foreground block mt-1">
           Authorized vendor partners
         </span>
       </Card>
@@ -602,7 +602,7 @@ function getStatusBadge(status: string) {
 
             <td class="px-4 py-3 text-muted-foreground">
               <span>{{ po.items.length }} line items</span>
-              <span class="text-3xs block text-muted-foreground/70">
+              <span class="text-xs block text-muted-foreground/70">
                 ({{ po.items.reduce((sum, i) => sum + i.quantity, 0) }} total units)
               </span>
             </td>
@@ -614,7 +614,7 @@ function getStatusBadge(status: string) {
             <td class="px-4 py-3">
               <Badge
                 :variant="getStatusBadge(po.status).variant"
-                class="text-[11px] px-2.5 py-0.5"
+                class="text-xs px-2.5 py-0.5"
               >
                 {{ getStatusBadge(po.status).label }}
               </Badge>
@@ -686,7 +686,7 @@ function getStatusBadge(status: string) {
             <div class="flex items-center justify-between">
               <div>
                 <span class="text-xs font-bold text-foreground">Purchase Line Items ({{ createItems.length }})</span>
-                <span class="text-3xs text-muted-foreground block">Add variants and specify target purchase costs</span>
+                <span class="text-xs text-muted-foreground block">Add variants and specify target purchase costs</span>
               </div>
 
               <Button
@@ -719,8 +719,8 @@ function getStatusBadge(status: string) {
                 >
                   <div>
                     <span class="font-semibold text-foreground">{{ v.product_name }}</span>
-                    <span v-if="v.variant_name" class="text-3xs text-primary ml-1.5">({{ v.variant_name }})</span>
-                    <span class="text-3xs text-muted-foreground block font-mono">SKU: {{ v.sku }} · Stock: {{ v.stock }}</span>
+                    <span v-if="v.variant_name" class="text-xs text-primary ml-1.5">({{ v.variant_name }})</span>
+                    <span class="text-xs text-muted-foreground block font-mono">SKU: {{ v.sku }} · Stock: {{ v.stock }}</span>
                   </div>
 
                   <div class="flex items-center gap-3">
@@ -741,7 +741,7 @@ function getStatusBadge(status: string) {
             <!-- Items Table in Create PO -->
             <div v-if="createItems.length > 0" class="rounded-lg border border-border overflow-hidden bg-card">
               <table class="w-full text-xs text-left">
-                <thead class="bg-muted/40 text-muted-foreground text-3xs uppercase font-semibold">
+                <thead class="bg-muted/40 text-muted-foreground text-xs uppercase font-semibold">
                   <tr>
                     <th class="px-3 py-2">Item</th>
                     <th class="px-2 py-2 text-center">Qty</th>
@@ -754,7 +754,7 @@ function getStatusBadge(status: string) {
                   <tr v-for="it in createItems" :key="it.id">
                     <td class="px-3 py-2 font-medium text-foreground">
                       <div>{{ it.product_name }}</div>
-                      <span class="text-3xs text-muted-foreground font-mono">{{ it.sku }}</span>
+                      <span class="text-xs text-muted-foreground font-mono">{{ it.sku }}</span>
                     </td>
                     <td class="px-2 py-2 text-center">
                       <input
@@ -843,7 +843,7 @@ function getStatusBadge(status: string) {
           <!-- Line Items Table -->
           <div class="rounded-xl border border-border overflow-hidden bg-card">
             <table class="w-full text-xs text-left">
-              <thead class="bg-muted/40 text-muted-foreground text-3xs uppercase font-semibold">
+              <thead class="bg-muted/40 text-muted-foreground text-xs uppercase font-semibold">
                 <tr>
                   <th class="px-4 py-2.5">Product Variant</th>
                   <th class="px-3 py-2.5 text-center">Ordered Qty</th>
@@ -855,8 +855,8 @@ function getStatusBadge(status: string) {
                 <tr v-for="it in selectedPO.items" :key="it.id">
                   <td class="px-4 py-2.5">
                     <span class="font-semibold text-foreground block">{{ it.product_name }}</span>
-                    <span v-if="it.variant_name" class="text-3xs text-primary">{{ it.variant_name }} · </span>
-                    <span class="text-3xs text-muted-foreground font-mono">SKU: {{ it.sku }}</span>
+                    <span v-if="it.variant_name" class="text-xs text-primary">{{ it.variant_name }} · </span>
+                    <span class="text-xs text-muted-foreground font-mono">SKU: {{ it.sku }}</span>
                   </td>
                   <td class="px-3 py-2.5 text-center font-mono font-bold text-foreground">
                     {{ it.quantity }} units

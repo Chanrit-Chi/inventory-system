@@ -197,7 +197,7 @@ function getModuleTitle(moduleId: string): string {
 }
 
 function getModuleColor(moduleId: string): string {
-  return PERMISSION_MODULES[moduleId]?.color || '#FF8800'
+  return PERMISSION_MODULES[moduleId]?.color || '#C2410C'
 }
 
 function toggleModuleCollapse(moduleId: string) {
@@ -337,8 +337,8 @@ onMounted(loadData)
           <div>
             <div class="flex items-center gap-2">
               <h1 class="text-xl font-display font-bold text-foreground tracking-tight">Roles & Permissions</h1>
-              <Badge variant="info" class="font-mono text-3xs">{{ totalRolesCount }} Roles</Badge>
-              <Badge variant="neutral" class="font-mono text-3xs">{{ totalAssignedUsers }} Assigned Users</Badge>
+              <Badge variant="info" class="font-mono text-xs">{{ totalRolesCount }} Roles</Badge>
+              <Badge variant="neutral" class="font-mono text-xs">{{ totalAssignedUsers }} Assigned Users</Badge>
             </div>
             <p class="text-xs text-muted-foreground mt-0.5">
               Role-based access control: configure granular permissions and capability grants per user role.
@@ -392,7 +392,7 @@ onMounted(loadData)
         />
         <span>{{ r.display_name || r.name }}</span>
         <span
-          class="px-1.5 py-0.2 rounded-full font-mono text-3xs"
+          class="px-1.5 py-0.2 rounded-full font-mono text-xs"
           :class="[
             selectedRole?.id === r.id
               ? 'bg-cta text-cta-foreground'
@@ -410,8 +410,8 @@ onMounted(loadData)
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <h2 class="text-sm font-display font-bold text-foreground">{{ selectedRole.display_name || selectedRole.name }}</h2>
-            <Badge variant="neutral" class="font-mono text-3xs">{{ selectedRole.slug }}</Badge>
-            <Badge v-if="isSuperAdminRole" variant="purple" class="font-mono text-3xs font-bold">
+            <Badge variant="neutral" class="font-mono text-xs">{{ selectedRole.slug }}</Badge>
+            <Badge v-if="isSuperAdminRole" variant="purple" class="font-mono text-xs font-bold">
               ROOT (Permanent Wildcard *)
             </Badge>
           </div>
@@ -493,7 +493,7 @@ onMounted(loadData)
         <div class="inline-flex rounded-lg border border-border bg-surface p-0.5 text-xs font-semibold">
           <button
             type="button"
-            class="px-2.5 py-1 rounded-md transition-all text-3xs cursor-pointer"
+            class="px-2.5 py-1 rounded-md transition-all text-xs cursor-pointer"
             :class="grantFilter === 'all' ? 'bg-card shadow-2xs text-primary font-bold' : 'text-muted-foreground hover:text-foreground'"
             @click="grantFilter = 'all'"
           >
@@ -501,7 +501,7 @@ onMounted(loadData)
           </button>
           <button
             type="button"
-            class="px-2.5 py-1 rounded-md transition-all text-3xs cursor-pointer"
+            class="px-2.5 py-1 rounded-md transition-all text-xs cursor-pointer"
             :class="grantFilter === 'granted' ? 'bg-card shadow-2xs text-emerald-600 dark:text-emerald-400 font-bold' : 'text-muted-foreground hover:text-foreground'"
             @click="grantFilter = 'granted'"
           >
@@ -509,7 +509,7 @@ onMounted(loadData)
           </button>
           <button
             type="button"
-            class="px-2.5 py-1 rounded-md transition-all text-3xs cursor-pointer"
+            class="px-2.5 py-1 rounded-md transition-all text-xs cursor-pointer"
             :class="grantFilter === 'ungranted' ? 'bg-card shadow-2xs text-amber-600 dark:text-amber-400 font-bold' : 'text-muted-foreground hover:text-foreground'"
             @click="grantFilter = 'ungranted'"
           >
@@ -521,7 +521,7 @@ onMounted(loadData)
         <div class="flex items-center gap-1">
           <button
             type="button"
-            class="p-1.5 rounded-lg border border-border bg-surface text-muted-foreground hover:text-foreground text-3xs font-semibold"
+            class="p-1.5 rounded-lg border border-border bg-surface text-muted-foreground hover:text-foreground text-xs font-semibold"
             title="Expand all modules"
             @click="expandAllModules"
           >
@@ -529,7 +529,7 @@ onMounted(loadData)
           </button>
           <button
             type="button"
-            class="p-1.5 rounded-lg border border-border bg-surface text-muted-foreground hover:text-foreground text-3xs font-semibold"
+            class="p-1.5 rounded-lg border border-border bg-surface text-muted-foreground hover:text-foreground text-xs font-semibold"
             title="Collapse all modules"
             @click="collapseAllModules"
           >
@@ -574,13 +574,13 @@ onMounted(loadData)
             <div class="min-w-0">
               <h3 class="font-display font-bold text-xs text-foreground flex items-center gap-1.5">
                 <span>{{ getModuleTitle(String(group)) }}</span>
-                <span class="text-3xs font-mono font-normal text-muted-foreground uppercase">({{ group }})</span>
+                <span class="text-xs font-mono font-normal text-muted-foreground uppercase">({{ group }})</span>
               </h3>
             </div>
           </div>
 
           <div class="flex items-center gap-2 shrink-0" @click.stop>
-            <Badge variant="neutral" class="font-mono text-3xs px-2 py-0.5">
+            <Badge variant="neutral" class="font-mono text-xs px-2 py-0.5">
               {{ perms.filter(p => activePermissions.has(p.slug) || isSuperAdminRole).length }}/{{ perms.length }} Active
             </Badge>
 
@@ -588,16 +588,16 @@ onMounted(loadData)
               <div class="flex items-center gap-1 bg-surface border border-border rounded-md px-1 py-0.5">
                 <button
                   type="button"
-                  class="px-1.5 py-0.5 rounded text-3xs font-semibold text-primary hover:bg-primary/10 transition-colors cursor-pointer"
+                  class="px-1.5 py-0.5 rounded text-xs font-semibold text-primary hover:bg-primary/10 transition-colors cursor-pointer"
                   title="Select all in this module"
                   @click="selectAllInModule(String(group))"
                 >
                   Select All
                 </button>
-                <span class="text-border text-3xs">|</span>
+                <span class="text-border text-xs">|</span>
                 <button
                   type="button"
-                  class="px-1.5 py-0.5 rounded text-3xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                  class="px-1.5 py-0.5 rounded text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                   title="Clear this module"
                   @click="deselectAllInModule(String(group))"
                 >
@@ -685,7 +685,7 @@ onMounted(loadData)
                     </Badge>
                   </template>
                 </div>
-                <span class="text-[11px] text-muted-foreground truncate leading-tight">
+                <span class="text-xs text-muted-foreground truncate leading-tight">
                   {{ formatPermissionDesc(p) }}
                 </span>
               </div>
@@ -693,7 +693,7 @@ onMounted(loadData)
 
             <!-- Right: System Key Slug -->
             <div class="shrink-0 flex items-center gap-2">
-              <span class="font-mono text-3xs px-2 py-0.5 rounded bg-surface border border-border/70 text-muted-foreground font-medium">
+              <span class="font-mono text-xs px-2 py-0.5 rounded bg-surface border border-border/70 text-muted-foreground font-medium">
                 {{ p.slug }}
               </span>
             </div>

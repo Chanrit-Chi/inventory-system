@@ -315,21 +315,21 @@ function formatTime(isoStr: string | undefined): string {
               <Badge
                 v-if="settlementData?.is_confirmed"
                 variant="success"
-                class="text-3xs px-2 py-0.5"
+                class="text-xs px-2 py-0.5"
               >
                 Confirmed & Signed Off
               </Badge>
               <Badge
                 v-else-if="settlementData?.settlement?.status === 'REVISED'"
                 variant="warning"
-                class="text-3xs px-2 py-0.5"
+                class="text-xs px-2 py-0.5"
               >
                 Orders Revised
               </Badge>
               <Badge
                 v-else
                 variant="warning"
-                class="text-3xs px-2 py-0.5"
+                class="text-xs px-2 py-0.5"
               >
                 Pending Sign-Off
               </Badge>
@@ -337,7 +337,7 @@ function formatTime(isoStr: string | undefined): string {
             <div class="flex items-center gap-2 mt-0.5">
               <!-- Role-aware seller indicator/switcher -->
               <div v-if="isManager && staffList.length > 0" class="flex items-center gap-1.5">
-                <span class="text-3xs text-muted-foreground font-bold uppercase">Seller:</span>
+                <span class="text-xs text-muted-foreground font-bold uppercase">Seller:</span>
                 <SelectField
                   v-model="selectedStaffId"
                   :options="staffOptions"
@@ -346,7 +346,7 @@ function formatTime(isoStr: string | undefined): string {
                   @change="loadSettlement"
                 />
               </div>
-              <div v-else class="flex items-center gap-1 text-3xs text-primary font-bold bg-cta-muted px-2 py-0.5 rounded-full border border-border-strong">
+              <div v-else class="flex items-center gap-1 text-xs text-primary font-bold bg-cta-muted px-2 py-0.5 rounded-full border border-border-strong">
                 <User class="w-3 h-3" />
                 <span>{{ settlementData?.seller?.name || authStore.user?.name || 'My Shift Sales' }}</span>
               </div>
@@ -398,7 +398,7 @@ function formatTime(isoStr: string | undefined): string {
             v-if="selectedDate !== todayStr"
             variant="outline"
             size="sm"
-            class="h-7 text-3xs gap-1 ml-1 border-border text-foreground bg-card hover:bg-surface-subtle"
+            class="h-7 text-xs gap-1 ml-1 border-border text-foreground bg-card hover:bg-surface-subtle"
             @click="handleResetToToday"
           >
             <RotateCcw class="w-2.5 h-2.5" />
@@ -479,11 +479,11 @@ function formatTime(isoStr: string | undefined): string {
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
             <!-- Total Sales -->
             <div class="p-3 rounded-xl bg-surface-subtle border border-border shadow-2xs">
-              <span class="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">Total Sales</span>
+              <span class="text-xs font-bold uppercase tracking-wider text-muted-foreground block mb-1">Total Sales</span>
               <div class="text-base font-bold text-foreground font-mono leading-tight">
                 {{ formatMoney(settlementData.total_sales_amount) }}
               </div>
-              <span class="text-[10px] text-muted-foreground block mt-0.5">
+              <span class="text-xs text-muted-foreground block mt-0.5">
                 {{ settlementData.total_orders_count }} orders
               </span>
             </div>
@@ -491,33 +491,33 @@ function formatTime(isoStr: string | undefined): string {
             <!-- Est. Incentive -->
             <div class="p-3 rounded-xl bg-cta-muted border border-border-strong shadow-2xs">
               <div class="flex items-center justify-between mb-1">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-primary">Incentive</span>
+                <span class="text-xs font-bold uppercase tracking-wider text-primary">Incentive</span>
                 <Sparkles class="w-3 h-3 text-primary" />
               </div>
               <div class="text-base font-bold text-primary font-mono leading-tight">
                 +{{ formatMoney(settlementData.total_incentive_amount ?? (settlementData.total_sales_amount * 0.03)) }}
               </div>
-              <span class="text-[10px] text-primary/80 block mt-0.5">Commission credit</span>
+              <span class="text-xs text-primary/80 block mt-0.5">Commission credit</span>
             </div>
 
             <!-- Direct Sales -->
             <div class="p-3 rounded-xl bg-surface-subtle border border-border shadow-2xs">
-              <span class="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">Direct Sales</span>
+              <span class="text-xs font-bold uppercase tracking-wider text-muted-foreground block mb-1">Direct Sales</span>
               <div class="text-base font-bold text-success-text font-mono leading-tight">
                 {{ formatMoney(settlementData.direct_orders.reduce((sum, o) => sum + (parseFloat(String(o.total_amount)) || 0), 0)) }}
               </div>
-              <span class="text-[10px] text-muted-foreground block mt-0.5">
+              <span class="text-xs text-muted-foreground block mt-0.5">
                 {{ settlementData.direct_orders_count }} direct
               </span>
             </div>
 
             <!-- Assisted Sales -->
             <div class="p-3 rounded-xl bg-surface-subtle border border-border shadow-2xs">
-              <span class="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">Team Assisted</span>
+              <span class="text-xs font-bold uppercase tracking-wider text-muted-foreground block mb-1">Team Assisted</span>
               <div class="text-base font-bold text-info-text font-mono leading-tight">
                 {{ formatMoney(settlementData.assisted_orders.reduce((sum, o) => sum + (parseFloat(String(o.total_amount)) || 0), 0)) }}
               </div>
-              <span class="text-[10px] text-muted-foreground block mt-0.5">
+              <span class="text-xs text-muted-foreground block mt-0.5">
                 {{ settlementData.assisted_orders_count }} assisted
               </span>
             </div>
@@ -584,7 +584,7 @@ function formatTime(isoStr: string | undefined): string {
                 </button>
               </div>
 
-              <span class="text-3xs text-muted-foreground font-mono">
+              <span class="text-xs text-muted-foreground font-mono">
                 Date: {{ settlementData.date }}
               </span>
             </div>
@@ -594,12 +594,12 @@ function formatTime(isoStr: string | undefined): string {
               <div v-if="displayedOrders.length === 0" class="p-8 text-center text-muted-foreground text-xs space-y-1">
                 <Ban class="w-8 h-8 mx-auto text-muted-foreground/40" />
                 <p class="font-bold text-foreground">No orders recorded in this category</p>
-                <p class="text-3xs text-muted-foreground">No sales match your current tab filter on {{ settlementData.date }}.</p>
+                <p class="text-xs text-muted-foreground">No sales match your current tab filter on {{ settlementData.date }}.</p>
               </div>
 
               <div v-else class="overflow-x-auto">
                 <table class="w-full text-xs text-left min-w-[560px]">
-                  <thead class="bg-surface-subtle text-muted-foreground text-3xs uppercase border-b border-border font-bold tracking-wider">
+                  <thead class="bg-surface-subtle text-muted-foreground text-xs uppercase border-b border-border font-bold tracking-wider">
                     <tr>
                       <th class="px-3.5 py-2">Order #</th>
                       <th class="px-3 py-2">Customer</th>
@@ -616,7 +616,7 @@ function formatTime(isoStr: string | undefined): string {
                         <!-- Assisted operator badge -->
                         <div
                           v-if="order.is_assisted && order.input_by_user"
-                          class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-bg border border-purple-border text-purple-text text-[10px] font-sans font-semibold"
+                          class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-bg border border-purple-border text-purple-text text-xs font-sans font-semibold"
                         >
                           <Users class="w-3 h-3 text-purple-text" />
                           <span>Input by {{ order.input_by_user.name }} ({{ order.input_by_user.role || 'Staff' }})</span>
@@ -626,11 +626,11 @@ function formatTime(isoStr: string | undefined): string {
                         {{ order.customer_name || 'Walk-in Customer' }}
                       </td>
                       <td class="px-3 py-2.5">
-                        <span class="inline-block px-1.5 py-0.2 rounded text-3xs font-semibold uppercase bg-surface-subtle border border-border text-muted-foreground">
+                        <span class="inline-block px-1.5 py-0.2 rounded text-xs font-semibold uppercase bg-surface-subtle border border-border text-muted-foreground">
                           {{ order.channel_name || 'POS' }}
                         </span>
                       </td>
-                      <td class="px-3 py-2.5 text-muted-foreground font-mono text-3xs">
+                      <td class="px-3 py-2.5 text-muted-foreground font-mono text-xs">
                         {{ formatTime(order.created_at) }}
                       </td>
                       <td class="px-3.5 py-2.5 text-right font-mono text-xs text-success-text font-bold">
@@ -651,13 +651,13 @@ function formatTime(isoStr: string | undefined): string {
             <div class="flex items-center justify-between">
               <div>
                 <h4 class="text-xs font-bold text-foreground">Shift Sign-Off & Closing Notes</h4>
-                <p class="text-3xs text-muted-foreground">Record audit notes and confirm shift drawer balances</p>
+                <p class="text-xs text-muted-foreground">Record audit notes and confirm shift drawer balances</p>
               </div>
 
               <Badge
                 v-if="settlementData.settlement"
                 variant="success"
-                class="text-3xs px-2 py-0.5 gap-1 font-semibold"
+                class="text-xs px-2 py-0.5 gap-1 font-semibold"
               >
                 <CheckCircle2 class="w-3 h-3" />
                 <span>Signed off by {{ settlementData.settlement.confirmer?.name || 'Manager' }}</span>

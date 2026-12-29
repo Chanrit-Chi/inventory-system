@@ -133,7 +133,7 @@ const tagline = computed(() => brandingStore.branding.tagline || 'High-Velocity 
           class="h-10 w-full gap-2 text-sm font-semibold mt-1"
           :disabled="isLoading"
         >
-          <span v-if="isLoading" class="animate-spin mr-1">⏳</span>
+          <span v-if="isLoading" class="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin mr-1" />
           <span v-if="!isLoading">Sign In</span>
           <span v-else>Authenticating…</span>
           <ArrowRight v-if="!isLoading" :size="15" />
@@ -142,8 +142,8 @@ const tagline = computed(() => brandingStore.branding.tagline || 'High-Velocity 
     </Card>
 
     <!-- Footer Security Notice -->
-    <div class="mt-6 text-center text-[11px] text-muted-foreground">
-      OmniPOS &bull; Enterprise Point of Sale & ERP &bull; 256-bit Encrypted Session
+    <div class="mt-6 text-center text-xs text-muted-foreground">
+      KC Shop &bull; Point of Sale &amp; Inventory &bull; 256-bit Encrypted Session
     </div>
   </div>
 </template>

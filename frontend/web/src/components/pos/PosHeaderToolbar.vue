@@ -94,7 +94,7 @@ const formatMoney = (amount: number): string => {
   <header class="pos-header">
     <div class="pos-header-left">
       <div class="header-brand">
-        <span class="brand-icon">🛒</span>
+        <ShoppingCart :size="18" class="text-primary" />
         <h1 class="brand-title">POS Terminal</h1>
       </div>
 
@@ -419,7 +419,7 @@ const formatMoney = (amount: number): string => {
   height: 20px;
   padding: 0 6px;
   background: #FFFFFF;
-  color: #924C00;
+  color: var(--color-primary, #C2410C);
   border-radius: var(--radius-full);
   font-size: 11px;
   font-weight: 700;

@@ -139,13 +139,13 @@ async function handleSaveAdjustment() {
             <span class="text-xs font-bold text-foreground block">
               {{ productName || variant.product_name || 'Product Variant' }}
             </span>
-            <span class="text-3xs text-muted-foreground font-mono">
+            <span class="text-xs text-muted-foreground font-mono">
               SKU: {{ variant.sku }} <span v-if="variant.name">({{ variant.name }})</span>
             </span>
           </div>
 
           <div class="text-right">
-            <span class="text-3xs uppercase font-bold text-muted-foreground block">Current Stock</span>
+            <span class="text-xs uppercase font-bold text-muted-foreground block">Current Stock</span>
             <span class="text-base font-black font-mono text-foreground">{{ currentQty }} units</span>
           </div>
         </div>
@@ -202,7 +202,7 @@ async function handleSaveAdjustment() {
                 />
                 <span>{{ r.label }}</span>
               </div>
-              <span class="text-3xs text-muted-foreground">{{ r.desc }}</span>
+              <span class="text-xs text-muted-foreground">{{ r.desc }}</span>
             </label>
           </div>
         </div>

@@ -19,7 +19,7 @@ export const PERMISSION_MODULES: Record<string, PermissionModuleInfo> = {
     id: 'sales',
     name: 'Sales & POS Register',
     icon: 'ShoppingCart',
-    color: '#FF8800',
+    color: '#C2410C',
   },
   quotations: {
     id: 'quotations',

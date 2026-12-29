@@ -111,7 +111,7 @@ const categoryBreakdown = computed(() => {
       name,
       amount,
       percent,
-      color: categoryColors[name] || '#924C00',
+      color: categoryColors[name] || '#C2410C',
     }
   }).sort((a, b) => b.amount - a.amount)
 })
@@ -341,7 +341,7 @@ onActivated(() => {
       <Card class="p-5 flex flex-col gap-4 lg:col-span-1">
         <div class="flex items-center justify-between border-b border-border pb-3">
           <h2 class="font-display font-bold text-base text-foreground">Record Outflow</h2>
-          <Badge variant="neutral" class="text-[10px]">Expense Entry</Badge>
+          <Badge variant="neutral" class="text-xs">Expense Entry</Badge>
         </div>
 
         <Alert v-if="formError || expenseStore.error" variant="error">
@@ -417,7 +417,7 @@ onActivated(() => {
             :disabled="expenseStore.mutating"
             @click="handleRecordExpense"
           >
-            <span v-if="expenseStore.mutating" class="animate-spin mr-1">⏳</span>
+            <span v-if="expenseStore.mutating" class="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin mr-1" />
             <Plus v-else :size="15" />
             <span>{{ expenseStore.mutating ? 'Saving Outflow…' : 'Record Expense' }}</span>
           </Button>
@@ -430,7 +430,7 @@ onActivated(() => {
         <div class="rounded-xl border border-border bg-card p-4 shadow-xs flex flex-col gap-3">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-[11px] font-semibold text-muted-foreground mb-1">Category</label>
+              <label class="block text-xs font-semibold text-muted-foreground mb-1">Category</label>
               <SelectField
                 id="expense-filter-cat"
                 v-model="filterCategory"
@@ -442,7 +442,7 @@ onActivated(() => {
             </div>
 
             <div>
-              <label class="block text-[11px] font-semibold text-muted-foreground mb-1">Payment Method</label>
+              <label class="block text-xs font-semibold text-muted-foreground mb-1">Payment Method</label>
               <SelectField
                 id="expense-filter-pm"
                 v-model="filterPaymentMethod"
@@ -496,7 +496,7 @@ onActivated(() => {
                 <TableRow v-for="e in expenseStore.expenses" :key="e.id" class="hover:bg-surface-subtle/80 transition-colors">
                   <TableCell>
                     <div class="font-semibold text-foreground flex items-center gap-2">
-                      <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" :style="{ backgroundColor: categoryColors[e.category] || '#924C00' }" />
+                      <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" :style="{ backgroundColor: categoryColors[e.category] || '#C2410C' }" />
                       <span>{{ e.category }}</span>
                     </div>
                   </TableCell>
@@ -504,7 +504,7 @@ onActivated(() => {
                     {{ fmtMoney(e.amount) }}
                   </TableCell>
                   <TableCell class="text-xs">
-                    <Badge variant="neutral" class="text-[10px] px-2 py-0.5">
+                    <Badge variant="neutral" class="text-xs px-2 py-0.5">
                       {{ e.payment_method }}
                     </Badge>
                   </TableCell>

@@ -62,7 +62,7 @@ const emit = defineEmits<{
       <DialogFooter class="gap-2 sm:gap-0 mt-4">
         <Button variant="outline" :disabled="isSaving" @click="emit('update:open', false)">Cancel</Button>
         <Button variant="primary" :disabled="isSaving" @click="emit('save')">
-          <span v-if="isSaving">⏳</span>
+          <span v-if="isSaving" class="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
           <span v-else>Record Payout</span>
         </Button>
       </DialogFooter>

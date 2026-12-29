@@ -314,7 +314,7 @@ onMounted(loadAll)
                   {{ c.email || '—' }}
                 </TableCell>
                 <TableCell>
-                  <Badge :variant="c.is_active ? 'success' : 'neutral'" class="text-[10px] px-2 py-0.5">
+                  <Badge :variant="c.is_active ? 'success' : 'neutral'" class="text-xs px-2 py-0.5">
                     {{ c.is_active ? 'Active' : 'Inactive' }}
                   </Badge>
                 </TableCell>
@@ -392,7 +392,7 @@ onMounted(loadAll)
                   {{ z.estimated_days || '1-2' }} days
                 </TableCell>
                 <TableCell>
-                  <Badge :variant="z.is_active ? 'success' : 'neutral'" class="text-[10px] px-2 py-0.5">
+                  <Badge :variant="z.is_active ? 'success' : 'neutral'" class="text-xs px-2 py-0.5">
                     {{ z.is_active ? 'Active' : 'Inactive' }}
                   </Badge>
                 </TableCell>
@@ -445,7 +445,7 @@ onMounted(loadAll)
           <div class="flex items-center justify-between pt-2 border-t border-border">
             <div>
               <span class="text-xs font-semibold text-foreground block">Active Courier</span>
-              <span class="text-[11px] text-muted-foreground">Enabled for order shipment routing</span>
+              <span class="text-xs text-muted-foreground">Enabled for order shipment routing</span>
             </div>
             <Switch
               :checked="editingCompany.is_active"
@@ -514,7 +514,7 @@ onMounted(loadAll)
           <div class="flex items-center justify-between pt-2 border-t border-border">
             <div>
               <span class="text-xs font-semibold text-foreground block">Active Zone</span>
-              <span class="text-[11px] text-muted-foreground">Available at POS checkout</span>
+              <span class="text-xs text-muted-foreground">Available at POS checkout</span>
             </div>
             <Switch
               :checked="editingZone.is_active"
@@ -544,7 +544,7 @@ onMounted(loadAll)
             Cancel
           </Button>
           <Button variant="destructive" :disabled="isDeleting" @click="executeDelete">
-            <span v-if="isDeleting" class="animate-spin mr-1.5">⏳</span>
+            <span v-if="isDeleting" class="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin mr-1.5" />
             <span>{{ isDeleting ? 'Deleting…' : 'Delete' }}</span>
           </Button>
         </DialogFooter>

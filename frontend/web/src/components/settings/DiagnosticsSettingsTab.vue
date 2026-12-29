@@ -92,14 +92,14 @@ const emit = defineEmits<{
         </div>
         <div class="p-3 rounded-lg border border-border bg-surface flex items-center justify-between text-xs">
           <span class="text-muted-foreground font-semibold">Server Clock</span>
-          <span class="font-mono text-foreground text-[11px]">{{ healthStatus.serverTime || new Date().toISOString() }}</span>
+          <span class="font-mono text-foreground text-xs">{{ healthStatus.serverTime || new Date().toISOString() }}</span>
         </div>
       </div>
 
       <div class="flex items-center justify-between pt-4 border-t border-border">
         <div>
           <span class="font-semibold text-xs text-foreground block">Health Check Trigger</span>
-          <span class="text-[11px] text-muted-foreground">Ping backend microservices and calculate gateway round-trip time.</span>
+          <span class="text-xs text-muted-foreground">Ping backend microservices and calculate gateway round-trip time.</span>
         </div>
         <Button
           id="btn-check-health"
@@ -127,7 +127,7 @@ const emit = defineEmits<{
         :disabled="cacheClearing"
         @click="emit('clear-cache')"
       >
-        <span v-if="cacheClearing" class="animate-spin mr-1">⏳</span>
+        <span v-if="cacheClearing" class="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin mr-1" />
         <span>{{ cacheClearing ? 'Clearing…' : 'Clear Local Cache' }}</span>
       </Button>
     </Card>

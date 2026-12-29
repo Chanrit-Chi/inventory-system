@@ -74,7 +74,7 @@ function close() {
           </div>
           <div>
             <h3 class="text-sm font-bold text-foreground font-display">Parked / Held Orders</h3>
-            <p class="text-3xs text-muted-foreground">Resume or manage open transactions on hold</p>
+            <p class="text-xs text-muted-foreground">Resume or manage open transactions on hold</p>
           </div>
         </div>
 
@@ -95,7 +95,7 @@ function close() {
         >
           <ShoppingBag class="w-8 h-8 mx-auto text-primary/30" />
           <p class="text-xs font-bold text-foreground">No orders currently on hold</p>
-          <p class="text-3xs">You can hold an active cart anytime using the Hold button or F3 key.</p>
+          <p class="text-xs">You can hold an active cart anytime using the Hold button or F3 key.</p>
         </div>
 
         <div
@@ -114,7 +114,7 @@ function close() {
               </Badge>
             </div>
 
-            <div class="flex items-center gap-2.5 text-3xs text-muted-foreground">
+            <div class="flex items-center gap-2.5 text-xs text-muted-foreground">
               <span>{{ getItemCount(order) }} items</span>
               <span v-if="order.customer?.name" class="flex items-center gap-1 text-primary font-medium">
                 <User class="w-3 h-3" />
@@ -123,7 +123,7 @@ function close() {
             </div>
 
             <!-- Items snippet -->
-            <p class="text-3xs text-muted-foreground font-mono truncate">
+            <p class="text-xs text-muted-foreground font-mono truncate">
               {{ order.items.map(i => `${i.quantity}x ${i.name}`).join(', ') }}
             </p>
           </div>
@@ -159,7 +159,7 @@ function close() {
 
       <!-- Footer -->
       <div class="px-5 py-2.5 bg-surface-subtle border-t border-border flex items-center justify-between text-xs text-muted-foreground">
-        <span class="text-3xs">Total {{ heldOrders.length }} held order(s)</span>
+        <span class="text-xs">Total {{ heldOrders.length }} held order(s)</span>
         <button
           type="button"
           @click="close"

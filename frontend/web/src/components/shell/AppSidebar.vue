@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import {
   CreditCard,
   Receipt,
   Package,
-  Sparkles,
   FolderTree,
+  ChevronDown,
   SlidersHorizontal,
   ArrowDownToLine,
   Truck,
@@ -88,35 +88,35 @@ const route = useRoute()
 const authStore = useAuthStore()
 const { can } = usePermissions()
 
-// Comprehensive 5 Navigation Groups covering all 26 application routes
+// Navigation Groups — calm Daily Ops + collapsible Administration & Settings
 const navGroups: NavGroup[] = [
   {
     id: 'pos-sales',
-    title: 'POS & Sales',
+    title: 'Daily Ops',
     items: [
+      {
+        to: '/dashboard',
+        label: 'Dashboard',
+        icon: LayoutDashboard,
+        permission: 'reports:view',
+      },
       {
         to: '/pos',
         label: 'POS Terminal',
         icon: CreditCard,
-        badge: 'Quick Sale',
-        badgeVariant: 'orange',
         highlight: true,
         permission: 'pos:checkout',
       },
       {
         to: '/orders',
-        label: 'Orders & POS Sales',
+        label: 'Orders',
         icon: Receipt,
-        badge: 'Live',
-        badgeVariant: 'primary',
         permission: 'transactions:view',
       },
       {
         to: '/daily-settlements',
         label: 'Shift Settlements',
         icon: ShieldCheck,
-        badge: 'Reconcile',
-        badgeVariant: 'success',
         permission: 'settlements:view',
       },
     ],
@@ -127,17 +127,9 @@ const navGroups: NavGroup[] = [
     items: [
       {
         to: '/products',
-        label: 'Products Matrix',
+        label: 'Products',
         icon: Package,
         permission: 'products:read',
-      },
-      {
-        to: '/products/create',
-        label: 'New Product',
-        icon: Sparkles,
-        badge: 'New',
-        badgeVariant: 'info',
-        permission: 'products:create',
       },
       {
         to: '/categories',
@@ -251,14 +243,8 @@ const navGroups: NavGroup[] = [
   },
   {
     id: 'admin-analytics',
-    title: 'Administration & Reports',
+    title: 'Settings & Admin',
     items: [
-      {
-        to: '/dashboard',
-        label: 'Executive Dashboard',
-        icon: LayoutDashboard,
-        permission: 'reports:view',
-      },
       {
         to: '/reports',
         label: 'Reports & Analytics',
@@ -361,6 +347,30 @@ function formatRole(role: string) {
   return map[role] || role
 }
 
+const adminGroupExpanded = ref(false)
+
+watch(
+  () => route.path,
+  (path) => {
+    const adminGroup = navGroups.find((g) => g.id === 'admin-analytics')
+    if (adminGroup?.items.some((it) => path === it.to || path.startsWith(`${it.to}/`))) {
+      adminGroupExpanded.value = true
+    }
+  },
+  { immediate: true }
+)
+
+function isGroupExpanded(groupId: string): boolean {
+  if (props.collapsed || groupId !== 'admin-analytics') return true
+  return adminGroupExpanded.value
+}
+
+function toggleGroup(groupId: string) {
+  if (groupId === 'admin-analytics') {
+    adminGroupExpanded.value = !adminGroupExpanded.value
+  }
+}
+
 function handleLogout() {
   emit('logout')
 }
@@ -378,13 +388,13 @@ function handleLogout() {
         <div class="sidebar-brand-logo-wrap">
           <img
             :src="branding.logo_url || '/logo.png'"
-            alt="OmniPOS Logo"
+            alt="KC Shop Logo"
             class="sidebar-brand-logo-img"
             @error="(e: any) => { e.target.style.display = 'none' }"
           />
         </div>
         <div v-if="!collapsed" class="sidebar-brand-text">
-          <span class="sidebar-brand-name">{{ branding.store_name || 'OmniPOS' }}</span>
+          <span class="sidebar-brand-name">{{ branding.store_name || 'KC Shop' }}</span>
           <span class="sidebar-brand-tagline">{{ branding.tagline || 'Retail Suite' }}</span>
         </div>
       </RouterLink>
@@ -405,14 +415,27 @@ function handleLogout() {
     <nav class="sidebar-nav-scroll">
       <div v-for="group in visibleNavGroups" :key="group.id" class="sidebar-nav-group">
         <!-- Group Header in Expanded Mode -->
-        <div v-if="!collapsed" class="sidebar-group-header">
+        <button
+          v-if="!collapsed && group.id === 'admin-analytics'"
+          type="button"
+          class="sidebar-group-header w-full flex items-center justify-between cursor-pointer hover:text-foreground transition-colors bg-transparent border-0"
+          @click="toggleGroup(group.id)"
+        >
+          <span>{{ group.title }}</span>
+          <ChevronDown
+            :size="13"
+            class="transition-transform duration-150"
+            :class="{ 'rotate-180': adminGroupExpanded }"
+          />
+        </button>
+        <div v-else-if="!collapsed" class="sidebar-group-header">
           <span>{{ group.title }}</span>
         </div>
         <!-- Divider in Collapsed Mode -->
         <div v-else class="sidebar-group-divider" :title="group.title"></div>
 
         <!-- Nav Items -->
-        <div class="sidebar-group-items">
+        <div v-show="isGroupExpanded(group.id)" class="sidebar-group-items">
           <RouterLink
             v-for="item in group.items"
             :key="item.to"
@@ -435,7 +458,7 @@ function handleLogout() {
 
             <!-- Nav Badge (Expanded) -->
             <span
-              v-if="!collapsed && item.badge"
+              v-if="false && !collapsed && item.badge"
               class="sidebar-nav-badge"
               :class="`sidebar-nav-badge--${item.badgeVariant || 'primary'}`"
             >
@@ -472,7 +495,7 @@ function handleLogout() {
           v-if="!collapsed"
           type="button"
           class="sidebar-logout-btn"
-          title="Sign out of OmniPOS"
+          title="Sign out of KC Shop"
           @click="handleLogout"
         >
           <LogOut :size="15" />
@@ -484,7 +507,7 @@ function handleLogout() {
 
 <style scoped>
 .app-sidebar {
-  width: 260px;
+  width: 240px;
   background-color: var(--color-card, #FFFFFF);
   border-right: 1px solid var(--color-border, #E8E2D9);
   display: flex;
@@ -503,13 +526,13 @@ function handleLogout() {
 
 /* Brand Header */
 .sidebar-brand-container {
-  height: 64px;
+  height: 56px;
   padding: 0 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   border-bottom: 1px solid var(--color-border, #E8E2D9);
-  background: linear-gradient(180deg, var(--color-card, #FFFFFF) 0%, var(--color-surface-subtle, #FAF7F2) 100%);
+  background: linear-gradient(180deg, var(--color-card, #FFFFFF) 0%, var(--color-surface-subtle, #F8FAFC) 100%);
   flex-shrink: 0;
 }
 
@@ -633,19 +656,19 @@ function handleLogout() {
 }
 
 .sidebar-nav-link:hover {
-  background-color: var(--color-muted, #FAF7F2);
+  background-color: var(--color-muted, #F8FAFC);
   color: var(--color-foreground, #1A1C1C);
 }
 
 .sidebar-nav-link--highlight {
   background-color: var(--color-accent, #FFF9F2);
-  color: var(--color-primary, #924C00);
+  color: var(--color-primary, #C2410C);
   font-weight: 600;
 }
 
 .sidebar-nav-link--active {
   background-color: var(--color-cta-muted, #FFF3E0);
-  color: var(--color-primary, #924C00);
+  color: var(--color-primary, #C2410C);
   font-weight: 600;
 }
 
@@ -660,7 +683,7 @@ function handleLogout() {
   bottom: 6px;
   width: 3.5px;
   border-radius: 0 4px 4px 0;
-  background-color: var(--color-cta, #924C00);
+  background-color: var(--color-cta, #C2410C);
 }
 
 .sidebar-nav-icon-wrap {
@@ -690,12 +713,12 @@ function handleLogout() {
 
 .sidebar-nav-badge--primary {
   background-color: var(--color-cta-muted, #FFF3E0);
-  color: var(--color-primary, #924C00);
+  color: var(--color-primary, #C2410C);
   border: 1px solid var(--color-border, #FFDCC4);
 }
 
 .sidebar-nav-badge--orange {
-  background-color: var(--color-cta, #FF8800);
+  background-color: var(--color-cta, #C2410C);
   color: var(--color-cta-foreground, #FFFFFF);
 }
 
@@ -762,7 +785,7 @@ function handleLogout() {
 .sidebar-footer {
   padding: 10px;
   border-top: 1px solid var(--color-border, #E8E2D9);
-  background: var(--color-surface-subtle, #FAF7F2);
+  background: var(--color-surface-subtle, #F8FAFC);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -789,7 +812,7 @@ function handleLogout() {
   height: 32px;
   border-radius: 50%;
   background: var(--color-accent, #FFF3E0);
-  color: var(--color-primary, #924C00);
+  color: var(--color-primary, #C2410C);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -863,7 +886,7 @@ function handleLogout() {
   height: 32px;
   border-radius: 8px;
   border: 1px solid var(--color-border, #E8E2D9);
-  background: var(--color-surface-subtle, #FAF7F2);
+  background: var(--color-surface-subtle, #F8FAFC);
   color: var(--color-muted-foreground, #6B6358);
   align-items: center;
   justify-content: center;
@@ -874,7 +897,7 @@ function handleLogout() {
 
 .sidebar-mobile-close-btn:hover {
   background: var(--color-accent, #FFF3E0);
-  color: var(--color-primary, #924C00);
+  color: var(--color-primary, #C2410C);
   border-color: var(--color-border-strong, #FFDCC4);
 }
 

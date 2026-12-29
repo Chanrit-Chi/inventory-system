@@ -611,8 +611,8 @@ describe('Milestone 4 Empirical Challenge: Store Reactions, Dialog Lifecycles, a
       await wrapper.vm.$nextTick()
 
       expect(wrapper.text()).toContain('POS Terminal')
-      expect(wrapper.text()).toContain('Orders & POS Sales')
-      expect(wrapper.text()).toContain('Products Matrix')
+      expect(wrapper.text()).toContain('Orders')
+      expect(wrapper.text()).toContain('Products')
       expect(wrapper.text()).toContain('Customer Loyalty')
     })
   })

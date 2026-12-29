@@ -527,7 +527,7 @@ function fmtMoney(amount: number): string {
           </div>
           <div>
             <div class="text-xs font-bold text-foreground">Scan / Select Products</div>
-            <div class="text-[11px] text-muted-foreground">Barcode gun, search, or PO link</div>
+            <div class="text-xs text-muted-foreground">Barcode gun, search, or PO link</div>
           </div>
         </div>
 
@@ -546,7 +546,7 @@ function fmtMoney(amount: number): string {
           </div>
           <div>
             <div class="text-xs font-bold text-foreground">Verify Quantities & Costs</div>
-            <div class="text-[11px] text-muted-foreground">Review projected stock & unit cost</div>
+            <div class="text-xs text-muted-foreground">Review projected stock & unit cost</div>
           </div>
         </div>
 
@@ -564,7 +564,7 @@ function fmtMoney(amount: number): string {
           </div>
           <div>
             <div class="text-xs font-bold text-foreground">Review & Commit</div>
-            <div class="text-[11px] text-muted-foreground">Atomic stock ledger update</div>
+            <div class="text-xs text-muted-foreground">Atomic stock ledger update</div>
           </div>
         </div>
       </div>
@@ -616,7 +616,7 @@ function fmtMoney(amount: number): string {
         <div>
           <label class="block text-xs font-semibold text-foreground mb-1 flex items-center justify-between">
             <span>Supplier / Vendor</span>
-            <span v-if="loadingSuppliers" class="text-[10px] text-muted-foreground animate-pulse">Loading…</span>
+            <span v-if="loadingSuppliers" class="text-xs text-muted-foreground animate-pulse">Loading…</span>
           </label>
           <SelectField
             :model-value="restockStore.supplierId || ''"
@@ -681,13 +681,13 @@ function fmtMoney(amount: number): string {
           <div>
             <div class="flex items-center gap-2 flex-wrap">
               <h2 class="font-display font-bold text-base text-foreground">Rapid Barcode Scanner & Product Intake</h2>
-              <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-success/10 text-success border border-success/20">
+              <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-bold bg-success/10 text-success border border-success/20">
                 <span class="w-1.5 h-1.5 rounded-full bg-success animate-pulse"></span>
                 Scanner Ready
               </span>
             </div>
             <p class="text-xs text-muted-foreground mt-0.5">
-              Scan physical barcodes with any USB/Bluetooth gun or type SKU and press <kbd class="px-1.5 py-0.5 text-[10px] font-mono font-semibold bg-surface rounded border border-border">Enter ↵</kbd>
+              Scan physical barcodes with any USB/Bluetooth gun or type SKU and press <kbd class="px-1.5 py-0.5 text-xs font-mono font-semibold bg-surface rounded border border-border">Enter ↵</kbd>
             </p>
           </div>
         </div>
@@ -712,7 +712,7 @@ function fmtMoney(amount: number): string {
           >
             <FileText :size="14" class="text-primary" />
             <span>Link Purchase Order</span>
-            <Badge v-if="restockStore.linkedPoNumber" variant="primary" class="ml-1 text-[10px] py-0 px-1.5">Linked</Badge>
+            <Badge v-if="restockStore.linkedPoNumber" variant="primary" class="ml-1 text-xs py-0 px-1.5">Linked</Badge>
           </Button>
         </div>
       </div>
@@ -746,7 +746,7 @@ function fmtMoney(amount: number): string {
               <X :size="13" />
             </button>
 
-            <span class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-bold text-muted-foreground bg-surface-subtle border border-border rounded">
+            <span class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-xs font-mono font-bold text-muted-foreground bg-surface-subtle border border-border rounded">
               ENTER ↵
             </span>
           </div>
@@ -759,7 +759,7 @@ function fmtMoney(amount: number): string {
           :disabled="!barcodeInput.trim() || restockStore.loading || restockStore.submitting"
           @click="handleBarcodeScan"
         >
-          <span v-if="restockStore.loading" class="animate-spin mr-1">⏳</span>
+          <span v-if="restockStore.loading" class="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin mr-1" />
           <ArrowDownToLine v-else :size="16" />
           <span>{{ restockStore.loading ? 'Looking up…' : 'Add to Batch' }}</span>
         </Button>
@@ -771,7 +771,7 @@ function fmtMoney(amount: number): string {
         <span class="font-semibold text-foreground">Scanned:</span>
         <span class="font-bold font-mono text-primary">{{ lastScanFeedback.sku }}</span>
         <span class="text-foreground truncate">— {{ lastScanFeedback.name }}</span>
-        <Badge variant="success" class="ml-auto text-[10px] font-mono shrink-0">+1 Staged</Badge>
+        <Badge variant="success" class="ml-auto text-xs font-mono shrink-0">+1 Staged</Badge>
       </div>
     </div>
 
@@ -827,7 +827,7 @@ function fmtMoney(amount: number): string {
               </div>
               <div>
                 <h3 class="text-sm font-bold text-foreground font-display">{{ group.parentName }}</h3>
-                <span class="text-[11px] text-muted-foreground font-mono">
+                <span class="text-xs text-muted-foreground font-mono">
                   {{ group.items.length }} variant{{ group.items.length > 1 ? 's' : '' }} receiving
                 </span>
               </div>
@@ -836,11 +836,11 @@ function fmtMoney(amount: number): string {
             <!-- Group Summary Badges -->
             <div class="flex items-center gap-3 text-xs">
               <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface border border-border text-foreground font-mono font-semibold">
-                <span class="text-muted-foreground text-[10px] uppercase font-sans">Group Qty:</span>
+                <span class="text-muted-foreground text-xs uppercase font-sans">Group Qty:</span>
                 <span>{{ group.totalQty }} units</span>
               </div>
               <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary/10 border border-primary/20 text-primary font-mono font-bold">
-                <span class="text-[10px] uppercase font-sans">Subtotal:</span>
+                <span class="text-xs uppercase font-sans">Subtotal:</span>
                 <span>{{ fmtMoney(group.totalCost) }}</span>
               </div>
             </div>
@@ -850,7 +850,7 @@ function fmtMoney(amount: number): string {
           <div class="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow class="bg-muted/20 text-[11px]">
+                <TableRow class="bg-muted/20 text-xs">
                   <TableHead>Variant / SKU</TableHead>
                   <TableHead>Barcode</TableHead>
                   <TableHead class="text-center w-36">Stock Projection</TableHead>
@@ -869,12 +869,12 @@ function fmtMoney(amount: number): string {
                   <!-- SKU & Variant Title -->
                   <TableCell>
                     <div class="text-xs font-semibold text-foreground">{{ item.product_name }}</div>
-                    <span class="font-mono text-[11px] text-primary">{{ item.sku }}</span>
+                    <span class="font-mono text-xs text-primary">{{ item.sku }}</span>
                   </TableCell>
 
                   <!-- Barcode -->
                   <TableCell class="font-mono text-xs">
-                    <span v-if="item.scanned_barcode" class="px-2 py-0.5 rounded bg-surface-subtle border border-border text-foreground text-[11px]">
+                    <span v-if="item.scanned_barcode" class="px-2 py-0.5 rounded bg-surface-subtle border border-border text-foreground text-xs">
                       {{ item.scanned_barcode }}
                     </span>
                     <span v-else class="text-muted-foreground text-xs">—</span>
@@ -886,7 +886,7 @@ function fmtMoney(amount: number): string {
                       <span class="text-muted-foreground">{{ item.current_stock ?? 0 }}</span>
                       <span class="text-muted-foreground">→</span>
                       <span class="font-bold text-success">{{ (item.current_stock ?? 0) + item.quantity }}</span>
-                      <span class="text-[10px] text-primary font-bold">(+{{ item.quantity }})</span>
+                      <span class="text-xs text-primary font-bold">(+{{ item.quantity }})</span>
                     </div>
                   </TableCell>
 
@@ -928,7 +928,7 @@ function fmtMoney(amount: number): string {
                         type="button"
                         variant="ghost"
                         size="sm"
-                        class="h-7 px-1.5 text-[10px] font-mono text-muted-foreground hover:text-primary hover:bg-primary/10 cursor-pointer"
+                        class="h-7 px-1.5 text-xs font-mono text-muted-foreground hover:text-primary hover:bg-primary/10 cursor-pointer"
                         title="Add 5"
                         @click="restockStore.quickAdjustQty(item.tempId, 5)"
                       >
@@ -981,17 +981,17 @@ function fmtMoney(amount: number): string {
       >
         <div class="flex items-center gap-6 text-xs flex-wrap">
           <div>
-            <span class="text-muted-foreground block text-[10px] uppercase font-semibold">Total Intake Units</span>
+            <span class="text-muted-foreground block text-xs uppercase font-semibold">Total Intake Units</span>
             <span class="font-display font-bold text-lg text-foreground tabular-nums">{{ restockStore.totals.totalUnits }} units</span>
           </div>
 
           <div>
-            <span class="text-muted-foreground block text-[10px] uppercase font-semibold">Batch Cost Investment</span>
+            <span class="text-muted-foreground block text-xs uppercase font-semibold">Batch Cost Investment</span>
             <span class="font-display font-bold text-lg text-primary tabular-nums">{{ fmtMoney(restockStore.totals.totalCost) }}</span>
           </div>
 
           <div>
-            <span class="text-muted-foreground block text-[10px] uppercase font-semibold">Est. Retail Value</span>
+            <span class="text-muted-foreground block text-xs uppercase font-semibold">Est. Retail Value</span>
             <span class="font-display font-bold text-lg text-success tabular-nums">{{ fmtMoney(restockStore.totals.totalRetailValue) }}</span>
           </div>
         </div>
@@ -1013,7 +1013,7 @@ function fmtMoney(amount: number): string {
             :disabled="restockStore.submitting"
             @click="handleCompleteSession"
           >
-            <span v-if="restockStore.submitting" class="animate-spin mr-1">⏳</span>
+            <span v-if="restockStore.submitting" class="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin mr-1" />
             <Check v-else :size="16" />
             <span>{{ restockStore.submitting ? 'Committing Ledger…' : 'Commit Restock Batch' }}</span>
           </Button>
@@ -1070,11 +1070,11 @@ function fmtMoney(amount: number): string {
                 </div>
                 <div>
                   <h4 class="text-xs font-bold text-foreground">{{ prod.name }}</h4>
-                  <span class="text-[10px] text-muted-foreground font-mono">{{ prod.sku || 'No SKU' }}</span>
+                  <span class="text-xs text-muted-foreground font-mono">{{ prod.sku || 'No SKU' }}</span>
                 </div>
               </div>
 
-              <Badge v-if="prod.category?.name" variant="neutral" class="text-[10px]">
+              <Badge v-if="prod.category?.name" variant="neutral" class="text-xs">
                 {{ prod.category.name }}
               </Badge>
             </div>
@@ -1093,11 +1093,11 @@ function fmtMoney(amount: number): string {
                 ]"
                 @click="toggleCatalogVariant(prod, v)"
               >
-                <span class="w-3.5 h-3.5 rounded flex items-center justify-center border text-[9px]" :class="selectedCatalogVariants[v.id] ? 'bg-primary text-white border-primary' : 'border-muted-foreground/40'">
+                <span class="w-3.5 h-3.5 rounded flex items-center justify-center border text-xs" :class="selectedCatalogVariants[v.id] ? 'bg-primary text-white border-primary' : 'border-muted-foreground/40'">
                   <Check v-if="selectedCatalogVariants[v.id]" :size="10" />
                 </span>
                 <span>{{ v.sku || v.name }}</span>
-                <span class="text-[10px] text-muted-foreground font-sans">Stock: {{ v.quantity_on_hand ?? 0 }}</span>
+                <span class="text-xs text-muted-foreground font-sans">Stock: {{ v.quantity_on_hand ?? 0 }}</span>
               </button>
             </div>
           </div>
@@ -1154,7 +1154,7 @@ function fmtMoney(amount: number): string {
             <div class="space-y-1">
               <div class="flex items-center gap-2">
                 <span class="font-mono font-bold text-sm text-primary">{{ po.po_number || po.poNumber }}</span>
-                <Badge variant="warning" class="text-[10px] font-mono">
+                <Badge variant="warning" class="text-xs font-mono">
                   {{ po.status || 'ORDERED' }}
                 </Badge>
               </div>
@@ -1162,7 +1162,7 @@ function fmtMoney(amount: number): string {
                 <Truck :size="13" class="text-muted-foreground" />
                 <span>{{ po.supplier_name || po.supplierName || 'Unknown Supplier' }}</span>
               </div>
-              <div class="text-[11px] text-muted-foreground font-mono">
+              <div class="text-xs text-muted-foreground font-mono">
                 {{ (po.items || []).length }} line items • Total: {{ fmtMoney(po.total_amount || 0) }}
               </div>
             </div>

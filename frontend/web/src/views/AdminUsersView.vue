@@ -25,6 +25,19 @@ import {
   TrendingUp,
   BarChart2,
   Lock,
+  Loader2,
+  Tag,
+  Package,
+  Receipt,
+  Settings,
+  Copy,
+  Zap,
+  FlaskConical,
+  Crown,
+  CreditCard,
+  ClipboardList,
+  User,
+  Banknote,
 } from 'lucide-vue-next'
 import {
   Button,
@@ -375,7 +388,12 @@ const groupsWithCounts = computed<PermissionGroup[]>(() =>
 )
 
 // --- Staff Filtering State ---
+const staffStatusFilter = ref<'ACTIVE' | 'INACTIVE' | 'ALL'>('ACTIVE')
 const staffTypeFilter = ref<'ALL' | 'OPERATIONAL' | 'TEST'>('ALL')
+
+const inactiveUsersCount = computed(() =>
+  users.value.filter(u => !isUserActive(u)).length
+)
 
 const operationalStaffCount = computed(() =>
   users.value.filter(u => {
@@ -392,6 +410,12 @@ const testStaffCount = computed(() =>
 // --- Computed: filtered staff ---
 const filteredUsers = computed(() => {
   let list = users.value
+
+  if (staffStatusFilter.value === 'ACTIVE') {
+    list = list.filter(u => isUserActive(u))
+  } else if (staffStatusFilter.value === 'INACTIVE') {
+    list = list.filter(u => !isUserActive(u))
+  }
 
   if (staffTypeFilter.value === 'OPERATIONAL') {
     list = list.filter(u => {
@@ -454,18 +478,18 @@ function getInitials(name: string | undefined | null): string {
   return name.slice(0, 2).toUpperCase()
 }
 
-function categoryIcon(cat: string | undefined): string {
+function categoryIcon(cat: string | undefined) {
   const c = (cat || '').toLowerCase()
-  if (c.includes('auth') || c.includes('security')) return '🔐'
-  if (c.includes('product')) return '🏷️'
-  if (c.includes('inventory') || c.includes('stock')) return '📦'
-  if (c.includes('order') || c.includes('sale')) return '🧾'
-  if (c.includes('customer')) return '👥'
-  if (c.includes('expense')) return '💰'
-  if (c.includes('payroll')) return '💵'
-  if (c.includes('system')) return '⚙️'
-  if (c.includes('user') || c.includes('role') || c.includes('staff')) return '👤'
-  return '📋'
+  if (c.includes('auth') || c.includes('security')) return Lock
+  if (c.includes('product')) return Tag
+  if (c.includes('inventory') || c.includes('stock')) return Package
+  if (c.includes('order') || c.includes('sale')) return Receipt
+  if (c.includes('customer')) return Users
+  if (c.includes('expense')) return DollarSign
+  if (c.includes('payroll')) return Banknote
+  if (c.includes('system')) return Settings
+  if (c.includes('user') || c.includes('role') || c.includes('staff')) return User
+  return ClipboardList
 }
 
 function fmtDate(d: string | undefined | null): string {
@@ -1207,31 +1231,62 @@ onMounted(() => {
           </Input>
         </div>
 
-        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          <button
-            type="button"
-            class="px-2.5 py-1 text-xs font-semibold rounded-lg border transition-colors cursor-pointer select-none"
-            :class="staffTypeFilter === 'ALL' ? 'bg-cta-muted border-cta text-primary font-bold' : 'bg-surface border-border text-muted-foreground hover:text-foreground'"
-            @click="staffTypeFilter = 'ALL'"
-          >
-            All ({{ users.length }})
-          </button>
-          <button
-            type="button"
-            class="px-2.5 py-1 text-xs font-semibold rounded-lg border transition-colors cursor-pointer select-none"
-            :class="staffTypeFilter === 'OPERATIONAL' ? 'bg-cta-muted border-cta text-primary font-bold' : 'bg-surface border-border text-muted-foreground hover:text-foreground'"
-            @click="staffTypeFilter = 'OPERATIONAL'"
-          >
-            👥 Operational ({{ operationalStaffCount }})
-          </button>
-          <button
-            type="button"
-            class="px-2.5 py-1 text-xs font-semibold rounded-lg border transition-colors cursor-pointer select-none"
-            :class="staffTypeFilter === 'TEST' ? 'bg-cta-muted border-cta text-primary font-bold' : 'bg-surface border-border text-muted-foreground hover:text-foreground'"
-            @click="staffTypeFilter = 'TEST'"
-          >
-            🧪 Test ({{ testStaffCount }})
-          </button>
+        <div class="flex items-center gap-2 flex-wrap">
+          <div class="inline-flex items-center rounded-lg border border-border bg-surface p-0.5">
+            <button
+              type="button"
+              class="px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer select-none"
+              :class="staffStatusFilter === 'ACTIVE' ? 'bg-cta text-cta-foreground font-bold' : 'text-muted-foreground hover:text-foreground'"
+              @click="staffStatusFilter = 'ACTIVE'"
+            >
+              Active ({{ activeUsersCount }})
+            </button>
+            <button
+              type="button"
+              class="px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer select-none"
+              :class="staffStatusFilter === 'INACTIVE' ? 'bg-cta text-cta-foreground font-bold' : 'text-muted-foreground hover:text-foreground'"
+              @click="staffStatusFilter = 'INACTIVE'"
+            >
+              Inactive ({{ inactiveUsersCount }})
+            </button>
+            <button
+              type="button"
+              class="px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer select-none"
+              :class="staffStatusFilter === 'ALL' ? 'bg-cta text-cta-foreground font-bold' : 'text-muted-foreground hover:text-foreground'"
+              @click="staffStatusFilter = 'ALL'"
+            >
+              All ({{ users.length }})
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <button
+              type="button"
+              class="px-2.5 py-1 text-xs font-semibold rounded-lg border transition-colors cursor-pointer select-none"
+              :class="staffTypeFilter === 'ALL' ? 'bg-cta-muted border-cta text-primary font-bold' : 'bg-surface border-border text-muted-foreground hover:text-foreground'"
+              @click="staffTypeFilter = 'ALL'"
+            >
+              All Types
+            </button>
+            <button
+              type="button"
+              class="px-2.5 py-1 text-xs font-semibold rounded-lg border transition-colors cursor-pointer select-none inline-flex items-center gap-1"
+              :class="staffTypeFilter === 'OPERATIONAL' ? 'bg-cta-muted border-cta text-primary font-bold' : 'bg-surface border-border text-muted-foreground hover:text-foreground'"
+              @click="staffTypeFilter = 'OPERATIONAL'"
+            >
+              <Users :size="12" />
+              <span>Operational ({{ operationalStaffCount }})</span>
+            </button>
+            <button
+              type="button"
+              class="px-2.5 py-1 text-xs font-semibold rounded-lg border transition-colors cursor-pointer select-none inline-flex items-center gap-1"
+              :class="staffTypeFilter === 'TEST' ? 'bg-cta-muted border-cta text-primary font-bold' : 'bg-surface border-border text-muted-foreground hover:text-foreground'"
+              @click="staffTypeFilter = 'TEST'"
+            >
+              <FlaskConical :size="12" />
+              <span>Test ({{ testStaffCount }})</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -1288,25 +1343,27 @@ onMounted(() => {
                 </TableCell>
                 <TableCell>
                   <div class="text-xs font-medium text-foreground">{{ u.email }}</div>
-                  <div v-if="u.phone" class="text-[11px] text-muted-foreground font-mono mt-0.5 flex items-center gap-1">
+                  <div v-if="u.phone" class="text-xs text-muted-foreground font-mono mt-0.5 flex items-center gap-1">
                     <Phone :size="11" />
                     <span>{{ u.phone }}</span>
                   </div>
-                  <div v-else class="text-[11px] text-muted-foreground">—</div>
+                  <div v-else class="text-xs text-muted-foreground">—</div>
                 </TableCell>
                 <TableCell>
                   <div class="flex items-center gap-1.5 flex-wrap">
-                    <Badge :variant="getRoleVariant(u.role)" class="text-[11px] px-2.5 py-0.5 font-mono font-bold flex items-center gap-1">
-                      <span v-if="u.role === 'SUPER_ADMIN'">👑 Super Admin</span>
-                      <span v-else-if="u.role === 'ADMIN'">🛡️ Admin</span>
-                      <span v-else-if="u.role === 'MANAGER'">👔 Manager</span>
-                      <span v-else>💳 Cashier</span>
+                    <Badge :variant="getRoleVariant(u.role)" class="text-xs px-2.5 py-0.5 font-mono font-bold inline-flex items-center gap-1">
+                      <template v-if="u.role === 'SUPER_ADMIN'"><Crown :size="12" /><span>Super Admin</span></template>
+                      <template v-else-if="u.role === 'ADMIN'"><Shield :size="12" /><span>Admin</span></template>
+                      <template v-else-if="u.role === 'MANAGER'"><Briefcase :size="12" /><span>Manager</span></template>
+                      <template v-else><CreditCard :size="12" /><span>Cashier</span></template>
                     </Badge>
-                    <Badge v-if="u.is_test_account || u.isTestAccount" variant="warning" class="text-[10px] px-1.5 py-0.5 font-bold font-mono">
-                      🧪 Test
+                    <Badge v-if="u.is_test_account || u.isTestAccount" variant="warning" class="text-xs px-1.5 py-0.5 font-bold font-mono inline-flex items-center gap-1">
+                      <FlaskConical :size="11" />
+                      <span>Test</span>
                     </Badge>
-                    <Badge v-if="u.role === 'SUPER_ADMIN'" variant="purple" class="text-[10px] px-1.5 py-0.5 font-bold font-mono">
-                      ⚙️ Root
+                    <Badge v-if="u.role === 'SUPER_ADMIN'" variant="purple" class="text-xs px-1.5 py-0.5 font-bold font-mono inline-flex items-center gap-1">
+                      <Settings :size="11" />
+                      <span>Root</span>
                     </Badge>
                   </div>
                 </TableCell>
@@ -1327,7 +1384,7 @@ onMounted(() => {
                     <Badge
                       :variant="isUserActive(u) ? 'success' : 'neutral'"
                       dot
-                      class="text-[10px] font-bold font-mono px-2 py-0.5"
+                      class="text-xs font-bold font-mono px-2 py-0.5"
                     >
                       {{ isUserActive(u) ? 'ACTIVE' : 'INACTIVE' }}
                     </Badge>
@@ -1441,7 +1498,7 @@ onMounted(() => {
             </div>
             <p class="text-muted-foreground text-xs">{{ group.description }}</p>
             <div class="flex items-center gap-2 pt-1">
-              <span class="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Default Role Capabilities:</span>
+              <span class="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Default Role Capabilities:</span>
             </div>
             <div class="flex flex-wrap gap-2">
               <Badge
@@ -1465,7 +1522,7 @@ onMounted(() => {
       <div class="rounded-xl border border-border bg-card p-4 shadow-xs flex flex-col gap-3">
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label class="block text-[11px] font-semibold text-muted-foreground mb-1">Search</label>
+            <label class="block text-xs font-semibold text-muted-foreground mb-1">Search</label>
             <Input
               id="audit-search-input"
               v-model="auditSearch"
@@ -1476,7 +1533,7 @@ onMounted(() => {
             />
           </div>
           <div>
-            <label class="block text-[11px] font-semibold text-muted-foreground mb-1">Category</label>
+            <label class="block text-xs font-semibold text-muted-foreground mb-1">Category</label>
             <SelectField
               id="audit-category-filter"
               v-model="auditCategory"
@@ -1487,7 +1544,7 @@ onMounted(() => {
             />
           </div>
           <div>
-            <label class="block text-[11px] font-semibold text-muted-foreground mb-1">Quick Date Range</label>
+            <label class="block text-xs font-semibold text-muted-foreground mb-1">Quick Date Range</label>
             <SelectField
               id="audit-date-preset"
               v-model="auditDatePreset"
@@ -1501,7 +1558,7 @@ onMounted(() => {
 
         <div v-if="auditDatePreset === 'custom'" class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end pt-2 border-t border-border/50">
           <div>
-            <label class="block text-[11px] font-semibold text-muted-foreground mb-1">Date From</label>
+            <label class="block text-xs font-semibold text-muted-foreground mb-1">Date From</label>
             <DatePicker
               id="audit-date-from"
               v-model="auditDateFrom"
@@ -1511,7 +1568,7 @@ onMounted(() => {
             />
           </div>
           <div>
-            <label class="block text-[11px] font-semibold text-muted-foreground mb-1">Date To</label>
+            <label class="block text-xs font-semibold text-muted-foreground mb-1">Date To</label>
             <DatePicker
               id="audit-date-to"
               v-model="auditDateTo"
@@ -1586,28 +1643,28 @@ onMounted(() => {
             </TableHeader>
             <TableBody>
               <TableRow v-for="log in auditLogs" :key="log.id" class="hover:bg-surface-subtle/80 transition-colors">
-                <TableCell class="text-center font-bold text-base">
-                  {{ categoryIcon(log.category || log.action) }}
+                <TableCell class="text-center">
+                  <component :is="categoryIcon(log.category || log.action)" :size="15" class="text-muted-foreground mx-auto" />
                 </TableCell>
                 <TableCell>
                   <div class="font-semibold text-foreground text-xs">{{ log.action || '—' }}</div>
-                  <div v-if="log.details" class="text-[11px] text-muted-foreground truncate max-w-sm mt-0.5">
+                  <div v-if="log.details" class="text-xs text-muted-foreground truncate max-w-sm mt-0.5">
                     {{ log.details }}
                   </div>
-                  <div v-if="log.ip || log.device" class="text-[10px] text-muted-foreground font-mono mt-0.5">
+                  <div v-if="log.ip || log.device" class="text-xs text-muted-foreground font-mono mt-0.5">
                     <span v-if="log.ip">IP: {{ log.ip }}</span>
                     <span v-if="log.ip && log.device"> &bull; </span>
                     <span v-if="log.device">{{ log.device }}</span>
                   </div>
                 </TableCell>
                 <TableCell>
-                  <Badge v-if="log.category" :variant="getCategoryVariant(log.category)" class="text-[10px] px-2 py-0.5">
+                  <Badge v-if="log.category" :variant="getCategoryVariant(log.category)" class="text-xs px-2 py-0.5">
                     {{ log.category }}
                   </Badge>
                   <span v-else class="text-muted-foreground text-xs">—</span>
                 </TableCell>
                 <TableCell>
-                  <span v-if="log.target" class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-muted text-foreground">
+                  <span v-if="log.target" class="font-mono text-xs px-1.5 py-0.5 rounded bg-muted text-foreground">
                     {{ log.target }}
                   </span>
                   <span v-else class="text-muted-foreground text-xs">—</span>
@@ -1639,7 +1696,7 @@ onMounted(() => {
             :disabled="!auditHasMore || auditLoadingMore"
             @click="loadMoreAudit"
           >
-            <span v-if="auditLoadingMore" class="animate-spin mr-1">⏳</span>
+            <Loader2 v-if="auditLoadingMore" :size="13" class="animate-spin mr-1" />
             <span>{{ auditLoadingMore ? 'Loading…' : (auditHasMore ? 'Load More' : 'No More Entries') }}</span>
           </Button>
         </div>
@@ -1683,7 +1740,7 @@ onMounted(() => {
                   placeholder="e.g. Sophy Chen"
                   class="h-9 bg-surface text-xs"
                 />
-                <span v-if="fieldErrors.name" class="text-[11px] text-destructive mt-0.5 block">{{ fieldErrors.name }}</span>
+                <span v-if="fieldErrors.name" class="text-xs text-destructive mt-0.5 block">{{ fieldErrors.name }}</span>
               </div>
               <div>
                 <label class="block text-xs font-semibold text-foreground mb-1">Email Address (Login ID) *</label>
@@ -1694,7 +1751,7 @@ onMounted(() => {
                   placeholder="e.g. sophy@company.com"
                   class="h-9 bg-surface text-xs"
                 />
-                <span v-if="fieldErrors.email" class="text-[11px] text-destructive mt-0.5 block">{{ fieldErrors.email }}</span>
+                <span v-if="fieldErrors.email" class="text-xs text-destructive mt-0.5 block">{{ fieldErrors.email }}</span>
               </div>
             </div>
 
@@ -1729,28 +1786,31 @@ onMounted(() => {
                     <Lock :size="13" class="text-primary" />
                   </button>
                 </div>
-                <span v-if="fieldErrors.password" class="text-[11px] text-destructive mt-0.5 block">{{ fieldErrors.password }}</span>
+                <span v-if="fieldErrors.password" class="text-xs text-destructive mt-0.5 block">{{ fieldErrors.password }}</span>
               </div>
             </div>
 
             <!-- Fast Generated Password Banner -->
             <div v-if="!editingUser" class="flex items-center justify-between p-2 rounded-lg bg-surface border border-border/80 text-xs">
-              <span class="text-muted-foreground text-[11px]">Quick random password generator:</span>
+              <span class="text-muted-foreground text-xs">Quick random password generator:</span>
               <div class="flex items-center gap-2">
                 <button
                   type="button"
-                  class="text-xs text-primary font-bold hover:underline cursor-pointer"
+                  class="text-xs text-primary font-bold hover:underline cursor-pointer inline-flex items-center gap-1"
                   @click="handleRegeneratePassword"
                 >
-                  ⚡ Regenerate
+                  <Zap :size="12" />
+                  <span>Regenerate</span>
                 </button>
                 <span class="text-border text-xs">|</span>
                 <button
                   type="button"
-                  class="text-xs text-muted-foreground hover:text-foreground font-medium cursor-pointer"
+                  class="text-xs text-muted-foreground hover:text-foreground font-medium cursor-pointer inline-flex items-center gap-1"
                   @click="handleCopyPassword"
                 >
-                  {{ copiedPassword ? '✓ Copied!' : '📋 Copy' }}
+                  <Check v-if="copiedPassword" :size="12" class="text-success" />
+                  <Copy v-else :size="12" />
+                  <span>{{ copiedPassword ? 'Copied!' : 'Copy' }}</span>
                 </button>
               </div>
             </div>
@@ -1758,11 +1818,11 @@ onMounted(() => {
             <div class="flex items-center justify-between pt-2 border-t border-border/50">
               <div>
                 <span class="text-xs font-semibold text-foreground block">Account Active Status</span>
-                <span class="text-[11px] text-muted-foreground">Inactive staff cannot log into POS registers or admin console</span>
+                <span class="text-xs text-muted-foreground">Inactive staff cannot log into POS registers or admin console</span>
               </div>
               <div class="flex items-center gap-2">
                 <span
-                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold font-mono"
+                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold font-mono"
                   :class="userForm.is_active ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30' : 'bg-muted text-muted-foreground border border-border'"
                 >
                   <span class="w-1.5 h-1.5 rounded-full" :class="userForm.is_active ? 'bg-emerald-500' : 'bg-muted-foreground'"></span>
@@ -1777,12 +1837,15 @@ onMounted(() => {
 
             <div class="flex items-center justify-between pt-2 border-t border-border/50">
               <div>
-                <span class="text-xs font-semibold text-foreground block">🧪 Mark as Test / QA Account</span>
-                <span class="text-[11px] text-muted-foreground">Used for role testing. Excluded from live operational payroll, daily settlements, and business KPIs</span>
+                <span class="text-xs font-semibold text-foreground inline-flex items-center gap-1.5">
+                  <FlaskConical :size="13" class="text-warning" />
+                  <span>Mark as Test / QA Account</span>
+                </span>
+                <span class="text-xs text-muted-foreground">Used for role testing. Excluded from live operational payroll, daily settlements, and business KPIs</span>
               </div>
               <div class="flex items-center gap-2">
                 <span
-                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold font-mono"
+                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold font-mono"
                   :class="userForm.is_test_account ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30' : 'bg-muted text-muted-foreground border border-border'"
                 >
                   <span class="w-1.5 h-1.5 rounded-full" :class="userForm.is_test_account ? 'bg-amber-500' : 'bg-muted-foreground'"></span>
@@ -1810,7 +1873,7 @@ onMounted(() => {
                   v-for="d in ['Main Counter', 'Sales Floor', 'Inventory & Warehouse', 'Delivery & Logistics', 'Management']"
                   :key="d"
                   type="button"
-                  class="px-2 py-1 text-[11px] font-medium rounded-md border transition-all cursor-pointer select-none"
+                  class="px-2 py-1 text-xs font-medium rounded-md border transition-all cursor-pointer select-none"
                   :class="userForm.department === d ? 'bg-cta-muted border-cta text-primary font-bold shadow-2xs' : 'bg-surface border-border text-muted-foreground hover:bg-surface-subtle hover:text-foreground'"
                   @click="userForm.department = d"
                 >
@@ -1914,7 +1977,7 @@ onMounted(() => {
                     <span class="font-bold text-xs">{{ r }}</span>
                     <Check v-if="userForm.role === r" :size="12" class="text-cta" />
                   </div>
-                  <span class="text-[10px] text-muted-foreground line-clamp-1 leading-tight">
+                  <span class="text-xs text-muted-foreground line-clamp-1 leading-tight">
                     {{ r === 'SUPER_ADMIN' ? 'Root access' : (r === 'ADMIN' ? 'Full admin' : (r === 'MANAGER' ? 'Store operations' : 'Cashier/POS')) }}
                   </span>
                 </button>
@@ -1956,7 +2019,7 @@ onMounted(() => {
                     <span class="text-xs text-muted-foreground">$</span>
                   </template>
                 </Input>
-                <span v-if="fieldErrors.base_salary" class="text-[11px] text-destructive mt-0.5 block">{{ fieldErrors.base_salary }}</span>
+                <span v-if="fieldErrors.base_salary" class="text-xs text-destructive mt-0.5 block">{{ fieldErrors.base_salary }}</span>
               </div>
               <div>
                 <label class="block text-xs font-semibold text-foreground mb-1">Salary Package / Adjustment Reason</label>
@@ -1977,11 +2040,11 @@ onMounted(() => {
               </div>
               <div class="grid grid-cols-2 gap-3 text-xs pt-1 border-t border-emerald-500/10">
                 <div>
-                  <span class="text-[10px] text-muted-foreground font-semibold uppercase block">Daily Rate (26 working days)</span>
+                  <span class="text-xs text-muted-foreground font-semibold uppercase block">Daily Rate (26 working days)</span>
                   <span class="font-mono font-bold text-foreground text-xs">${{ formDailyRate }} / day</span>
                 </div>
                 <div>
-                  <span class="text-[10px] text-muted-foreground font-semibold uppercase block">13th Month Monthly Reserve</span>
+                  <span class="text-xs text-muted-foreground font-semibold uppercase block">13th Month Monthly Reserve</span>
                   <span class="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-xs">+${{ formThirteenthMonthAccrual }} / mo</span>
                 </div>
               </div>
@@ -2005,7 +2068,7 @@ onMounted(() => {
               class="font-bold"
               :disabled="formSaving"
             >
-              <span v-if="formSaving" class="animate-spin mr-1">⏳</span>
+              <Loader2 v-if="formSaving" :size="14" class="animate-spin mr-1" />
               <span>{{ formSaving ? 'Saving…' : (editingUser ? 'Save All Changes' : 'Create Staff Member') }}</span>
             </Button>
           </DialogFooter>
@@ -2025,8 +2088,8 @@ onMounted(() => {
               <div>
                 <div class="flex items-center gap-2 flex-wrap">
                   <DialogTitle class="font-display text-base font-bold text-foreground">{{ detailUser.name }}</DialogTitle>
-                  <Badge :variant="getRoleVariant(detailUser.role)" class="font-mono text-3xs font-bold">{{ detailUser.role }}</Badge>
-                  <Badge :variant="detailUser.is_active !== false && detailUser.isActive !== false ? 'success' : 'neutral'" class="text-3xs">
+                  <Badge :variant="getRoleVariant(detailUser.role)" class="font-mono text-xs font-bold">{{ detailUser.role }}</Badge>
+                  <Badge :variant="detailUser.is_active !== false && detailUser.isActive !== false ? 'success' : 'neutral'" class="text-xs">
                     {{ detailUser.is_active !== false && detailUser.isActive !== false ? 'Active' : 'Inactive' }}
                   </Badge>
                 </div>

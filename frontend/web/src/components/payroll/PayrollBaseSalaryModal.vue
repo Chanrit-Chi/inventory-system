@@ -45,14 +45,14 @@ function formatAmount(userId: string): number {
           >
             <div>
               <div class="font-semibold text-foreground text-xs">{{ u.name }}</div>
-              <div class="text-3xs text-muted-foreground">{{ u.role }} • {{ u.department || 'Operations' }}</div>
+              <div class="text-xs text-muted-foreground">{{ u.role }} • {{ u.department || 'Operations' }}</div>
             </div>
 
-            <div class="text-right">
+            <div class="text-right tabular-nums">
               <div class="font-mono font-bold text-foreground text-xs">
                 ${{ formatAmount(u.id).toFixed(2) }} <span class="text-muted-foreground font-normal">/ mo</span>
               </div>
-              <div class="text-3xs text-muted-foreground font-mono">
+              <div class="text-xs text-muted-foreground font-mono">
                 ${{ (formatAmount(u.id) / 26).toFixed(2) }}/day · +${{ (formatAmount(u.id) / 12).toFixed(2) }}/mo 13th
               </div>
             </div>

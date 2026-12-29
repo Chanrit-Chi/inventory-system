@@ -175,7 +175,7 @@ function exportCSV(kind: string) {
       return
     }
     const rows: (string | number)[][] = [
-      ['OmniPOS Sales & Revenue Analytics Report'],
+      ['KC Shop Sales & Revenue Analytics Report'],
       ['Exported Date', todayStr],
       ['Period', selectedPeriod.value],
       ['Date Range', `${filters.value.from} to ${filters.value.to}`],
@@ -218,7 +218,7 @@ function exportCSV(kind: string) {
       return
     }
     const rows: (string | number)[][] = [
-      ['OmniPOS Staff Register Productivity Report'],
+      ['KC Shop Staff Register Productivity Report'],
       ['Exported Date', todayStr],
       ['Date Range', `${filters.value.from} to ${filters.value.to}`],
       [],
@@ -245,7 +245,7 @@ function exportCSV(kind: string) {
       return
     }
     const rows: (string | number)[][] = [
-      ['OmniPOS Inventory Valuation & Stock Health Report'],
+      ['KC Shop Inventory Valuation & Stock Health Report'],
       ['Exported Date', todayStr],
       [],
       ['--- ASSET VALUATION METRICS ---'],
@@ -435,7 +435,7 @@ onMounted(() => {
           <div class="flex items-center justify-between flex-wrap gap-2">
             <div>
               <h3 class="font-display font-bold text-sm text-foreground">Revenue Trend Over Time</h3>
-              <p class="text-[11px] text-muted-foreground">Aggregated order volume across the selected time period.</p>
+              <p class="text-xs text-muted-foreground">Aggregated order volume across the selected time period.</p>
             </div>
             <Badge variant="neutral" class="font-mono text-xs">
               {{ sales.chartBars?.length ?? 0 }} Data Points
@@ -456,7 +456,7 @@ onMounted(() => {
                 <!-- Tooltip on hover -->
                 <div
                   v-if="hoveredBar?.label === bar.label"
-                  class="absolute -top-9 z-20 bg-foreground text-background text-[11px] font-mono py-1 px-2 rounded-md shadow-md whitespace-nowrap pointer-events-none"
+                  class="absolute -top-9 z-20 bg-foreground text-background text-xs font-mono py-1 px-2 rounded-md shadow-md whitespace-nowrap pointer-events-none"
                 >
                   {{ bar.label }}: {{ formatMoney(bar.val) }}
                 </div>
@@ -473,7 +473,7 @@ onMounted(() => {
             </div>
 
             <!-- Horizontal Labels -->
-            <div class="flex items-center justify-between text-[10px] sm:text-xs font-mono text-muted-foreground px-2">
+            <div class="flex items-center justify-between text-xs sm:text-xs font-mono text-muted-foreground px-2">
               <span v-for="(bar, idx) in sales.chartBars" :key="idx" class="flex-1 text-center truncate px-0.5">
                 {{ bar.label }}
               </span>
@@ -495,7 +495,7 @@ onMounted(() => {
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <h3 class="font-display font-bold text-sm text-foreground">Profit &amp; Loss</h3>
-                <p class="text-[11px] text-muted-foreground mt-0.5">Revenue minus COGS and operational expenses.</p>
+                <p class="text-xs text-muted-foreground mt-0.5">Revenue minus COGS and operational expenses.</p>
               </div>
               <Badge
                 :variant="(sales.net_margin_pct ?? 0) >= 0 ? 'success' : 'error'"
@@ -521,7 +521,7 @@ onMounted(() => {
               <div class="flex items-center justify-between gap-4 text-xs">
                 <div class="flex items-center gap-1.5 min-w-0">
                   <span class="font-bold text-foreground">Gross Profit</span>
-                  <span class="text-[10px] text-muted-foreground shrink-0">({{ sales.gross_margin_pct ?? 0 }}%)</span>
+                  <span class="text-xs text-muted-foreground shrink-0">({{ sales.gross_margin_pct ?? 0 }}%)</span>
                 </div>
                 <span class="font-mono font-bold text-emerald-600 dark:text-emerald-400 shrink-0">{{ formatMoney(sales.gross_profit) }}</span>
               </div>
@@ -553,7 +553,7 @@ onMounted(() => {
                   {{ sales.payment_breakdown?.length ?? 0 }} Methods
                 </Badge>
               </div>
-              <p class="text-[11px] text-muted-foreground mt-0.5">Distribution of collected payments by tender type.</p>
+              <p class="text-xs text-muted-foreground mt-0.5">Distribution of collected payments by tender type.</p>
             </div>
 
             <div v-if="sales.payment_breakdown?.length" class="space-y-3">
@@ -570,13 +570,13 @@ onMounted(() => {
                   </div>
                   <div>
                     <div class="font-bold text-xs text-foreground">{{ p.method }}</div>
-                    <div class="text-[11px] text-muted-foreground">{{ p.count }} transaction{{ p.count === 1 ? '' : 's' }}</div>
+                    <div class="text-xs text-muted-foreground">{{ p.count }} transaction{{ p.count === 1 ? '' : 's' }}</div>
                   </div>
                 </div>
 
                 <div class="text-right">
                   <div class="font-mono font-bold text-xs text-foreground">{{ formatMoney(p.total) }}</div>
-                  <div class="text-[10px] font-mono text-muted-foreground font-semibold">{{ p.percentage }}% share</div>
+                  <div class="text-xs font-mono text-muted-foreground font-semibold">{{ p.percentage }}% share</div>
                 </div>
               </div>
             </div>
@@ -594,7 +594,7 @@ onMounted(() => {
         <div class="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
           <div class="p-4 border-b border-border bg-surface-subtle">
             <h3 class="font-display font-bold text-sm text-foreground">Top Selling Products Leaderboard</h3>
-            <p class="text-[11px] text-muted-foreground">Ranked by overall sales revenue for the active date range.</p>
+            <p class="text-xs text-muted-foreground">Ranked by overall sales revenue for the active date range.</p>
           </div>
 
           <EmptyState
@@ -624,15 +624,15 @@ onMounted(() => {
                   <TableCell class="text-center font-bold font-mono text-xs text-muted-foreground">
                     <span
                       v-if="i === 0"
-                      class="inline-flex w-5 h-5 items-center justify-center rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[11px] font-bold"
+                      class="inline-flex w-5 h-5 items-center justify-center rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-bold"
                     >1</span>
                     <span
                       v-else-if="i === 1"
-                      class="inline-flex w-5 h-5 items-center justify-center rounded-full bg-muted text-muted-foreground text-[11px] font-bold"
+                      class="inline-flex w-5 h-5 items-center justify-center rounded-full bg-muted text-muted-foreground text-xs font-bold"
                     >2</span>
                     <span
                       v-else-if="i === 2"
-                      class="inline-flex w-5 h-5 items-center justify-center rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[11px] font-bold"
+                      class="inline-flex w-5 h-5 items-center justify-center rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-bold"
                     >3</span>
                     <span v-else>{{ i + 1 }}</span>
                   </TableCell>
@@ -657,7 +657,7 @@ onMounted(() => {
                           }"
                         />
                       </div>
-                      <span class="text-[11px] text-muted-foreground font-semibold w-8 text-right">
+                      <span class="text-xs text-muted-foreground font-semibold w-8 text-right">
                         {{ sales.total_revenue > 0 ? Math.round((p.revenue / sales.total_revenue) * 100) : 0 }}%
                       </span>
                     </div>
@@ -680,7 +680,7 @@ onMounted(() => {
         <div class="p-4 border-b border-border bg-surface-subtle flex items-center justify-between">
           <div>
             <h3 class="font-display font-bold text-sm text-foreground">Cashier & Staff Register Productivity</h3>
-            <p class="text-[11px] text-muted-foreground">Transactions processed, sales volume, and ticket averages per team member.</p>
+            <p class="text-xs text-muted-foreground">Transactions processed, sales volume, and ticket averages per team member.</p>
           </div>
           <Badge variant="neutral" class="font-mono text-xs">
             {{ staff.length }} Active Staff
@@ -716,16 +716,16 @@ onMounted(() => {
                 <TableCell class="text-center font-bold font-mono text-xs">
                   <span
                     v-if="s.rank === 1"
-                    class="inline-flex w-6 h-6 items-center justify-center rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 font-bold"
-                  >🥇</span>
+                    class="inline-flex w-6 h-6 items-center justify-center rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 font-bold text-xs tabular-nums"
+                  >#1</span>
                   <span
                     v-else-if="s.rank === 2"
-                    class="inline-flex w-6 h-6 items-center justify-center rounded-full bg-muted text-muted-foreground font-bold"
-                  >🥈</span>
+                    class="inline-flex w-6 h-6 items-center justify-center rounded-full bg-slate-500/15 text-slate-700 dark:text-slate-300 font-bold text-xs tabular-nums"
+                  >#2</span>
                   <span
                     v-else-if="s.rank === 3"
-                    class="inline-flex w-6 h-6 items-center justify-center rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold"
-                  >🥉</span>
+                    class="inline-flex w-6 h-6 items-center justify-center rounded-full bg-orange-500/15 text-orange-700 dark:text-orange-300 font-bold text-xs tabular-nums"
+                  >#3</span>
                   <span v-else class="text-muted-foreground font-semibold">#{{ s.rank }}</span>
                 </TableCell>
                 <TableCell class="font-semibold text-foreground">
@@ -737,7 +737,7 @@ onMounted(() => {
                   </div>
                 </TableCell>
                 <TableCell>
-                  <Badge variant="neutral" class="text-[11px] capitalize">
+                  <Badge variant="neutral" class="text-xs capitalize">
                     {{ s.staff_role || 'Staff' }}
                   </Badge>
                 </TableCell>
@@ -850,7 +850,7 @@ onMounted(() => {
           <div class="p-4 border-b border-border bg-surface-subtle flex items-center justify-between">
             <div>
               <h3 class="font-display font-bold text-sm text-foreground">Category Asset Valuation</h3>
-              <p class="text-[11px] text-muted-foreground">Inventory distribution, units on hand, and wholesale cost per product category.</p>
+              <p class="text-xs text-muted-foreground">Inventory distribution, units on hand, and wholesale cost per product category.</p>
             </div>
             <Badge variant="neutral" class="font-mono text-xs">
               {{ inventory.categories_breakdown?.length ?? 0 }} Categories
@@ -913,7 +913,7 @@ onMounted(() => {
               </div>
               <div>
                 <h3 class="font-display font-bold text-sm text-foreground">Slow Moving & Dead Stock Watchlist</h3>
-                <p class="text-[11px] text-muted-foreground">SKUs with positive inventory count but zero sales recorded over the last 30 days.</p>
+                <p class="text-xs text-muted-foreground">SKUs with positive inventory count but zero sales recorded over the last 30 days.</p>
               </div>
             </div>
             <Badge variant="warning" class="text-xs font-bold">
@@ -943,7 +943,7 @@ onMounted(() => {
                     {{ d.name }}
                   </TableCell>
                   <TableCell>
-                    <Badge variant="neutral" class="text-3xs font-medium">
+                    <Badge variant="neutral" class="text-xs font-medium">
                       {{ d.category }}
                     </Badge>
                   </TableCell>

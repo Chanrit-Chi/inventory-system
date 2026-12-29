@@ -67,7 +67,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
             <CalendarHeadCell
               v-for="day in weekDays"
               :key="day"
-              class="w-8 h-8 rounded-md flex items-center justify-center text-center text-3xs font-semibold text-muted-foreground uppercase tracking-wider"
+              class="w-8 h-8 rounded-md flex items-center justify-center text-center text-xs font-semibold text-muted-foreground uppercase tracking-wider"
             >
               {{ day }}
             </CalendarHeadCell>

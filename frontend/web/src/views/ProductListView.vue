@@ -12,12 +12,10 @@ import {
   RefreshCw,
   LayoutGrid,
   List,
-  CheckCircle2,
   Package,
   Edit2,
   Trash2,
   AlertCircle,
-  Layers,
   SlidersHorizontal,
   Copy,
 } from 'lucide-vue-next'
@@ -33,7 +31,6 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
-  StatCard,
   EmptyState,
   Skeleton,
   Alert,
@@ -316,22 +313,22 @@ onBeforeRouteLeave(() => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6 max-w-7xl mx-auto w-full">
-    <!-- Header & Action Toolbar -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+  <div class="flex flex-col gap-4 max-w-7xl mx-auto w-full">
+    <!-- Compact Header & Inline Stats -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div>
-        <div class="flex items-center gap-3">
-          <h1 class="text-2xl sm:text-3xl font-display font-bold text-foreground tracking-tight">Product Catalog</h1>
-          <Badge variant="info" class="tabular-nums font-semibold px-2.5 py-0.5">
-            {{ totalProductsCount }} Items
-          </Badge>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-xl sm:text-2xl font-display font-bold text-foreground tracking-tight">Products</h1>
+          <span class="text-xs text-muted-foreground tabular-nums">
+            {{ totalProductsCount }} total · {{ activeProductsCount }} active · {{ totalVariantsCount }} SKUs
+          </span>
         </div>
-        <p class="text-muted-foreground text-sm mt-1">
-          Master catalog, barcodes, margin calculations, and multi-tier Cartesian variant matrices.
+        <p class="text-muted-foreground text-xs mt-0.5">
+          Manage products, factory barcodes, stock levels, and pricing. In-stock items appear first.
         </p>
       </div>
 
-      <div class="flex items-center gap-2.5 flex-wrap">
+      <div class="flex items-center gap-2 flex-wrap">
         <Button
           id="btn-refresh-products"
           variant="outline"
@@ -351,31 +348,6 @@ onBeforeRouteLeave(() => {
           </Button>
         </RouterLink>
       </div>
-    </div>
-
-    <!-- KPI Summary Stat Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      <StatCard
-        label="Total Master Products"
-        :value="totalProductsCount"
-        sub="Items configured in system"
-        :icon="Package"
-        icon-variant="primary"
-      />
-      <StatCard
-        label="Active for Sale"
-        :value="activeProductsCount"
-        sub="Enabled for POS & channels"
-        :icon="CheckCircle2"
-        icon-variant="success"
-      />
-      <StatCard
-        label="Variant Matrix SKUs"
-        :value="totalVariantsCount"
-        sub="Total size/color combinations"
-        :icon="Layers"
-        icon-variant="warning"
-      />
     </div>
 
     <!-- Category Filter Pills Carousel / Bar -->
@@ -510,20 +482,20 @@ onBeforeRouteLeave(() => {
         </template>
       </EmptyState>
 
-      <!-- Table View -->
+      <!-- Table View (Compact for 1280px laptop screens) -->
       <div v-else-if="viewMode === 'table'" class="overflow-x-auto">
-        <table class="w-full text-xs text-left min-w-[980px]">
-          <thead class="bg-surface-subtle text-muted-foreground text-xs font-bold border-b border-border">
+        <table class="w-full text-xs text-left">
+          <thead class="bg-surface-subtle text-muted-foreground text-xs font-semibold border-b border-border sticky top-0 z-10">
             <tr>
-              <th class="px-4 py-3 w-14">Image</th>
-              <th class="px-4 py-3 min-w-[200px]">Product Name</th>
-              <th class="px-4 py-3 w-36">Barcode / SKU</th>
-              <th class="px-4 py-3 w-40 min-w-[140px]">Variants</th>
-              <th class="px-4 py-3 w-36 min-w-[130px]">Stock</th>
-              <th v-if="canViewCosts" class="px-4 py-3 text-right w-28 font-mono">Cost Price</th>
-              <th class="px-4 py-3 text-right w-44 min-w-[160px] font-mono">{{ canViewCosts ? 'Selling Price & Margin' : 'Selling Price' }}</th>
-              <th class="px-4 py-3 text-center w-20">Active</th>
-              <th class="px-4 py-3 text-right w-36">Actions</th>
+              <th class="px-3 py-2.5 w-12"></th>
+              <th class="px-3 py-2.5">Product</th>
+              <th class="px-3 py-2.5 w-32">Barcode</th>
+              <th class="px-3 py-2.5 w-24">Variants</th>
+              <th class="px-3 py-2.5 w-28">Stock</th>
+              <th v-if="canViewCosts" class="px-3 py-2.5 text-right w-24 tabular-nums">Cost</th>
+              <th class="px-3 py-2.5 text-right w-32 tabular-nums">{{ canViewCosts ? 'Price / Margin' : 'Price' }}</th>
+              <th class="px-3 py-2.5 text-center w-16">Active</th>
+              <th class="px-3 py-2.5 text-right w-28">Actions</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-border/70">
@@ -532,7 +504,7 @@ onBeforeRouteLeave(() => {
               :key="p.id"
               class="hover:bg-surface-subtle/50 transition-colors"
             >
-              <td class="px-4 py-3">
+              <td class="px-3 py-2.5">
                 <div class="w-10 h-10 rounded-lg bg-surface-subtle border border-border flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
                   <img
                     v-if="p.image_url"
@@ -545,7 +517,7 @@ onBeforeRouteLeave(() => {
                 </div>
               </td>
 
-              <td class="px-4 py-3">
+              <td class="px-3 py-2.5">
                 <div class="font-bold text-xs text-foreground hover:text-primary transition-colors cursor-pointer" @click="router.push(`/products/${p.id}/edit`)">
                   {{ p.name }}
                 </div>
@@ -556,7 +528,7 @@ onBeforeRouteLeave(() => {
                 </div>
               </td>
 
-              <td class="px-4 py-3 font-mono text-xs">
+              <td class="px-3 py-2.5 font-mono text-xs">
                 <button
                   v-if="p.barcode || (p as any).sku"
                   type="button"
@@ -570,13 +542,13 @@ onBeforeRouteLeave(() => {
                 <span v-else class="text-muted-foreground">—</span>
               </td>
 
-              <td class="px-4 py-3">
+              <td class="px-3 py-2.5">
                 <Badge variant="info" class="font-mono text-xs font-semibold">
                   {{ p.variants ? p.variants.length : 0 }} variants
                 </Badge>
               </td>
 
-              <td class="px-4 py-3 font-mono text-xs tabular-nums">
+              <td class="px-3 py-2.5 font-mono text-xs tabular-nums">
                 <div class="flex items-center gap-1.5 whitespace-nowrap">
                   <Badge
                     v-if="totalStock(p) > 0"
@@ -595,11 +567,11 @@ onBeforeRouteLeave(() => {
                 </div>
               </td>
 
-              <td v-if="canViewCosts" class="px-4 py-3 text-right font-mono text-xs text-muted-foreground font-medium tabular-nums whitespace-nowrap">
+              <td v-if="canViewCosts" class="px-3 py-2.5 text-right font-mono text-xs text-muted-foreground font-medium tabular-nums whitespace-nowrap">
                 {{ fmtMoney(p.purchase_price) }}
               </td>
 
-              <td class="px-4 py-3 text-right tabular-nums whitespace-nowrap">
+              <td class="px-3 py-2.5 text-right tabular-nums whitespace-nowrap">
                 <div class="flex flex-col items-end">
                   <span class="font-mono text-xs font-bold text-primary">
                     {{ fmtMoney(p.selling_price) }}
@@ -614,7 +586,7 @@ onBeforeRouteLeave(() => {
                 </div>
               </td>
 
-              <td class="px-4 py-3 text-center">
+              <td class="px-3 py-2.5 text-center">
                 <Switch
                   :checked="p.is_active"
                   :disabled="!canUpdateProduct || productStore.mutating"
@@ -622,7 +594,7 @@ onBeforeRouteLeave(() => {
                 />
               </td>
 
-              <td class="px-4 py-3 text-right whitespace-nowrap">
+              <td class="px-3 py-2.5 text-right whitespace-nowrap">
                 <div class="flex items-center justify-end gap-1.5">
                   <Button
                     v-if="canAdjustStock"
@@ -683,10 +655,10 @@ onBeforeRouteLeave(() => {
             </div>
 
             <div class="flex flex-col items-end gap-1">
-              <Badge :variant="p.is_active ? 'success' : 'neutral'" class="text-[10px] px-2 py-0.5">
+              <Badge :variant="p.is_active ? 'success' : 'neutral'" class="text-xs px-2 py-0.5">
                 {{ p.is_active ? 'Active' : 'Inactive' }}
               </Badge>
-              <Badge variant="info" class="text-[10px] font-mono px-1.5 py-0">
+              <Badge variant="info" class="text-xs font-mono px-1.5 py-0">
                 {{ p.variants ? p.variants.length : 0 }} variants
               </Badge>
             </div>
@@ -714,21 +686,21 @@ onBeforeRouteLeave(() => {
 
           <div class="flex items-center justify-between pt-2 border-t border-border/60">
             <div>
-              <span class="text-[10px] text-muted-foreground block uppercase font-medium">Selling Price</span>
+              <span class="text-xs text-muted-foreground block font-medium">Selling Price</span>
               <div class="flex items-baseline gap-1.5">
                 <span class="font-mono font-bold text-base text-primary tabular-nums">
                   {{ fmtMoney(p.selling_price) }}
                 </span>
                 <span
                   v-if="canViewCosts && calcMargin(p.selling_price, p.purchase_price) !== null"
-                  class="text-3xs font-bold font-mono text-emerald-600"
+                  class="text-xs font-bold font-mono text-emerald-600 dark:text-emerald-400 tabular-nums"
                 >
                   {{ (calcMargin(p.selling_price, p.purchase_price) ?? 0) > 0 ? `+${calcMargin(p.selling_price, p.purchase_price)}%` : `${calcMargin(p.selling_price, p.purchase_price)}%` }}
                 </span>
               </div>
             </div>
             <div v-if="canViewCosts" class="text-right">
-              <span class="text-[10px] text-muted-foreground block uppercase font-medium">Cost</span>
+              <span class="text-xs text-muted-foreground block font-medium">Cost</span>
               <span class="font-mono text-xs text-muted-foreground tabular-nums">
                 {{ fmtMoney(p.purchase_price) }}
               </span>
@@ -801,7 +773,7 @@ onBeforeRouteLeave(() => {
             :disabled="deleteLoading"
             @click="executeDelete"
           >
-            <span v-if="deleteLoading" class="animate-spin mr-1.5">⏳</span>
+            <span v-if="deleteLoading" class="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin mr-1.5" />
             <span>{{ deleteLoading ? 'Deleting…' : 'Delete Product' }}</span>
           </Button>
         </DialogFooter>

@@ -119,7 +119,7 @@ function triggerPrint() {
       <DialogHeader>
         <div class="flex items-center justify-between pr-4">
           <DialogTitle class="font-display">Staff Payslip Slip</DialogTitle>
-          <div class="flex items-center gap-1 bg-surface border border-border rounded-md p-0.5 text-3xs">
+          <div class="flex items-center gap-1 bg-surface border border-border rounded-md p-0.5 text-xs">
             <button
               type="button"
               :class="['px-2 py-0.5 rounded font-semibold', localFormat === 'A4' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground']"
@@ -150,18 +150,18 @@ function triggerPrint() {
         <!-- Staff Details -->
         <div class="grid grid-cols-2 gap-2 text-xs py-1 border-b border-slate-200">
           <div>
-            <span class="text-slate-400 block text-[10px] uppercase font-semibold">Employee</span>
+            <span class="text-slate-400 block text-xs uppercase font-semibold">Employee</span>
             <span class="font-bold text-slate-800">{{ getStaffName(payroll) }}</span>
           </div>
           <div class="text-right">
-            <span class="text-slate-400 block text-[10px] uppercase font-semibold">Role / Dept</span>
+            <span class="text-slate-400 block text-xs uppercase font-semibold">Role / Dept</span>
             <span class="semibold text-slate-700">{{ getStaffRole(payroll) }}</span>
           </div>
         </div>
 
         <!-- Earnings Table -->
         <div class="space-y-1 text-xs">
-          <div class="font-bold text-[11px] text-slate-700 uppercase tracking-wider">Earnings</div>
+          <div class="font-bold text-xs text-slate-700 uppercase tracking-wider">Earnings</div>
           <div class="flex justify-between py-0.5">
             <span class="text-slate-600">Base Salary ({{ payroll.working_days || 26 }} working days):</span>
             <span class="font-mono font-semibold text-slate-900">{{ formatMoney(payroll.base_salary) }}</span>
@@ -198,7 +198,7 @@ function triggerPrint() {
 
         <!-- Deductions -->
         <div v-if="(payroll.unpaid_leave_deduction || 0) + (payroll.tax_deduction || 0) > 0" class="space-y-1 text-xs border-t border-slate-200 pt-2">
-          <div class="font-bold text-[11px] text-slate-700 uppercase tracking-wider">Deductions</div>
+          <div class="font-bold text-xs text-slate-700 uppercase tracking-wider">Deductions</div>
           <div v-if="(payroll.unpaid_leave_deduction || 0) > 0" class="flex justify-between py-0.5">
             <span class="text-slate-600">Unpaid Leave ({{ payroll.unpaid_leave_days || 0 }} days):</span>
             <span class="font-mono font-semibold text-rose-600">- {{ formatMoney(payroll.unpaid_leave_deduction) }}</span>
@@ -210,7 +210,7 @@ function triggerPrint() {
         </div>
 
         <!-- Monthly Accrual Info -->
-        <div class="flex justify-between items-center py-1 border-t border-slate-100 text-[10px] text-slate-500 italic">
+        <div class="flex justify-between items-center py-1 border-t border-slate-100 text-xs text-slate-500 italic">
           <span>Monthly Seniority Accrual into Reserve Fund:</span>
           <span class="font-mono font-medium text-slate-600">+{{ formatMoney(payroll.thirteenth_month_contribution || payroll.thirteenth_month_accrual || Math.round((payroll.base_salary / 12) * 100) / 100) }}/mo</span>
         </div>
@@ -222,7 +222,7 @@ function triggerPrint() {
         </div>
 
         <!-- Signature Section for A4 -->
-        <div v-if="localFormat === 'A4'" class="grid grid-cols-2 gap-6 pt-6 mt-4 border-t border-slate-200 text-center text-3xs text-slate-500">
+        <div v-if="localFormat === 'A4'" class="grid grid-cols-2 gap-6 pt-6 mt-4 border-t border-slate-200 text-center text-xs text-slate-500">
           <div>
             <div class="h-10 border-b border-slate-300"></div>
             <span class="mt-1 block">Prepared By (Admin)</span>

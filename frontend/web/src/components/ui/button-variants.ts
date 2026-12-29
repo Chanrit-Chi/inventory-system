@@ -1,11 +1,8 @@
 import { cva, type VariantProps } from 'class-variance-authority'
 
 /**
- * shadcn-vue Button Variants — OmniPOS Design Tokens
- * Adheres to:
- * - Brand Primary: Deep Amber (#924C00)
- * - Retail CTA: Vibrant Orange (#FF8800)
- * - Elevated Surfaces & Subtle Borders
+ * shadcn-vue Button Variants — KC Shop Crisp Slate Ops Design Tokens
+ * - Brand Primary / CTA: #C2410C (Light, WCAG AA 5.3:1 w/ white) / #F97316 (Dark, dark ink)
  */
 export const buttonVariants = cva(
   'inline-flex items-center justify-center gap-2 rounded-md font-medium ' +
@@ -16,11 +13,11 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          'bg-cta text-white dark:text-neutral-950 font-semibold hover:bg-cta-hover active:bg-cta-active focus-visible:ring-cta shadow-sm shadow-cta/20',
+          'bg-cta text-white dark:text-[#0B0F14] font-semibold hover:bg-cta-hover active:bg-cta-active focus-visible:ring-cta shadow-xs',
         cta:
-          'bg-cta text-white dark:text-neutral-950 font-semibold hover:bg-cta-hover active:bg-cta-active focus-visible:ring-cta shadow-sm shadow-cta/20',
+          'bg-cta text-white dark:text-[#0B0F14] font-semibold hover:bg-cta-hover active:bg-cta-active focus-visible:ring-cta shadow-xs',
         amber:
-          'bg-primary text-white dark:text-neutral-950 shadow-xs hover:bg-primary-hover active:bg-primary-active focus-visible:ring-primary font-semibold',
+          'bg-primary text-white dark:text-[#0B0F14] shadow-xs hover:bg-primary-hover active:bg-primary-active focus-visible:ring-primary font-semibold',
         destructive:
           'bg-destructive text-destructive-foreground shadow-xs hover:bg-[#9A1414] active:bg-[#7D0F0F] focus-visible:ring-destructive font-semibold',
         success:

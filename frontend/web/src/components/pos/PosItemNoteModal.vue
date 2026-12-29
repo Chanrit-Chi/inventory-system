@@ -65,7 +65,7 @@ function close() {
       <div class="px-5 py-3.5 bg-surface-subtle border-b border-border flex items-center justify-between">
         <div>
           <h3 class="text-sm font-bold text-foreground font-display">Item Options & Discount</h3>
-          <p class="text-3xs text-muted-foreground truncate max-w-[280px]">
+          <p class="text-xs text-muted-foreground truncate max-w-[280px]">
             {{ item.name }} {{ item.variant_name ? `(${item.variant_name})` : '' }}
           </p>
         </div>
@@ -152,7 +152,7 @@ function close() {
                 type="button"
                 @click="setPreset(p)"
                 :class="[
-                  'flex-1 py-1 text-3xs font-bold rounded-md border transition-all cursor-pointer',
+                  'flex-1 py-1 text-xs font-bold rounded-md border transition-all cursor-pointer',
                   discountValue === p
                     ? 'bg-cta-muted text-primary border-border-strong'
                     : 'bg-card text-muted-foreground border-border hover:bg-surface-subtle'

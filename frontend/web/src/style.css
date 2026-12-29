@@ -1,69 +1,69 @@
 /* ==========================================================================
-   OmniPOS — Master Design System & Tailwind v4 Stylesheet
-   Brand Specification: Warm Cream (#FAF7F2/#F8F5F0) | Deep Amber (#924C00) | Vibrant Orange (#FF8800)
-   Typography: Poppins (Headings/Display & UI/Body) | Fira Code (Mono/Numeric)
+   KC Shop — Master Design System & Tailwind v4 Stylesheet
+   Brand Specification: Crisp Slate Ops (#F8FAFC / #0B0F14) | AA Orange (#C2410C / #F97316)
+   Typography: DM Sans (Headings/Display & UI/Body) | Fira Code (Mono/Numeric)
    ========================================================================== */
 
 @import "tailwindcss";
 
 @theme {
   /* ========================================================================
-     BRAND IDENTITY & ACTION PALETTE (Warm Cream, Deep Amber, Vibrant Orange)
+     BRAND IDENTITY & ACTION PALETTE (Crisp Slate Ops, AA Orange CTA)
      ======================================================================== */
-  --color-primary:                    #924C00; /* Deep amber */
-  --color-primary-hover:              #7A3F00;
-  --color-primary-active:             #613000;
+  --color-primary:                    #C2410C; /* KC Shop AA-compliant orange */
+  --color-primary-hover:              #9A3412;
+  --color-primary-active:             #7C2D12;
   --color-primary-foreground:         #FFFFFF;
 
-  --color-cta:                        #FF8800; /* Vibrant retail orange CTA */
-  --color-cta-hover:                  #E67A00;
-  --color-cta-active:                 #C66800;
+  --color-cta:                        #C2410C; /* WCAG AA 5.3:1 with white text */
+  --color-cta-hover:                  #9A3412;
+  --color-cta-active:                 #7C2D12;
   --color-cta-foreground:             #FFFFFF;
-  --color-cta-muted:                  #FFF3E0;
+  --color-cta-muted:                  #FFF7ED;
 
-  --color-brand-primary:              #924C00;
-  --color-brand-primary-hover:        #7A3F00;
-  --color-brand-cta:                  #FF8800;
-  --color-brand-cta-hover:            #E67A00;
-  --color-brand-peach:                #FFDCC4;
-  --color-brand-peach-dim:            #FFB781;
+  --color-brand-primary:              #C2410C;
+  --color-brand-primary-hover:        #9A3412;
+  --color-brand-cta:                  #C2410C;
+  --color-brand-cta-hover:            #9A3412;
+  --color-brand-peach:                #FFEDD5;
+  --color-brand-peach-dim:            #FDBA74;
 
   /* ========================================================================
-     SURFACES & BACKGROUNDS (Modern Tactile Warm Canvas)
+     SURFACES & BACKGROUNDS (Crisp Slate Ops Light Canvas)
      ======================================================================== */
-  --color-background:                 #FAF7F2; /* Warm Cream primary background */
-  --color-foreground:                 #1A1C1C; /* High-contrast Charcoal text */
-  --color-surface:                    #FFFFFF; /* Elevated white container */
-  --color-surface-base:               #FAF7F2;
-  --color-surface-subtle:             #F8F5F0;
+  --color-background:                 #F8FAFC;
+  --color-foreground:                 #0F172A;
+  --color-surface:                    #FFFFFF;
+  --color-surface-base:               #F8FAFC;
+  --color-surface-subtle:             #F1F5F9;
   --color-surface-card:               #FFFFFF;
-  --color-surface-muted:              #F0EAE1;
-  --color-surface-inset:              #EFE9DE;
-  --color-surface-inverse:            #1D1B16;
+  --color-surface-muted:              #F1F5F9;
+  --color-surface-inset:              #E2E8F0;
+  --color-surface-inverse:            #0F172A;
   --color-card:                       #FFFFFF;
-  --color-card-foreground:            #1A1C1C;
+  --color-card-foreground:            #0F172A;
   --color-popover:                    #FFFFFF;
-  --color-popover-foreground:         #1A1C1C;
+  --color-popover-foreground:         #0F172A;
 
   /* ========================================================================
-     BORDERS & OUTLINES (Subtle Amber Tinted)
+     BORDERS & OUTLINES (Crisp 1px Slate)
      ======================================================================== */
-  --color-border:                     #E8E2D9;
-  --color-border-subtle:              #E8E2D9;
-  --color-border-strong:              #D5CCC0;
-  --color-border-focus:               #FF8800;
-  --color-input:                      #E8E2D9;
-  --color-ring:                       #FF8800;
+  --color-border:                     #E2E8F0;
+  --color-border-subtle:              #E2E8F0;
+  --color-border-strong:              #CBD5E1;
+  --color-border-focus:               #C2410C;
+  --color-input:                      #E2E8F0;
+  --color-ring:                       #C2410C;
 
   /* ========================================================================
      TYPOGRAPHY & MUTED
      ======================================================================== */
-  --color-muted:                      #F0EAE1;
-  --color-muted-foreground:           #6B6358;
-  --color-secondary:                  #F0EAE1;
-  --color-secondary-foreground:       #574335;
-  --color-accent:                     #FFF3E0;
-  --color-accent-foreground:          #924C00;
+  --color-muted:                      #F1F5F9;
+  --color-muted-foreground:           #64748B;
+  --color-secondary:                  #F1F5F9;
+  --color-secondary-foreground:       #334155;
+  --color-accent:                     #FFF7ED;
+  --color-accent-foreground:          #C2410C;
 
   /* ========================================================================
      STATUS & FEEDBACK (WCAG AA Compliant)
@@ -107,19 +107,19 @@
   --radius-xs:                        0.25rem;  /* 4px */
   --radius-sm:                        0.375rem; /* 6px */
   --radius-md:                        0.5rem;   /* 8px */
-  --radius-lg:                        0.75rem;  /* 12px - inputs, buttons */
-  --radius-xl:                        1rem;     /* 16px - thumbnails, inner cards */
-  --radius-2xl:                       1.5rem;   /* 24px - standard container cards */
-  --radius-3xl:                       2rem;     /* 32px - app shell modals/nav */
+  --radius-lg:                        0.5rem;   /* 8px - inputs, buttons */
+  --radius-xl:                        0.75rem;  /* 12px - cards, thumbnails */
+  --radius-2xl:                       0.875rem; /* 14px - container cards */
+  --radius-3xl:                       1rem;     /* 16px - modals */
   --radius-full:                      9999px;   /* Pill badges, avatars */
   --radius:                           0.5rem;
 
   /* ========================================================================
      FONTS & TYPOGRAPHY SCALES
      ======================================================================== */
-  --font-sans:                        'Poppins', system-ui, -apple-system, sans-serif;
-  --font-display:                     'Poppins', system-ui, -apple-system, sans-serif;
-  --font-body:                        'Poppins', system-ui, -apple-system, sans-serif;
+  --font-sans:                        'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-display:                     'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-body:                        'DM Sans', system-ui, -apple-system, sans-serif;
   --font-mono:                        'Fira Code', monospace;
 
   --text-2xs:                         0.6875rem; /* 11px */
@@ -130,9 +130,9 @@
   /* ========================================================================
      LAYOUT SIZES
      ======================================================================== */
-  --sidebar-w:                        16rem;
-  --sidebar-collapsed-w:              4.75rem;
-  --topbar-h:                         4.25rem;
+  --sidebar-w:                        15rem;
+  --sidebar-collapsed-w:              4.5rem;
+  --topbar-h:                         3.5rem;
 }
 
 /* ==========================================================================
@@ -222,55 +222,55 @@
    ========================================================================== */
 
 .dark {
-  /* Surfaces & Backgrounds */
-  --color-background:                 #14120E;
-  --color-foreground:                 #EDE6DD;
-  --color-surface:                    #1E1B17;
-  --color-surface-base:               #14120E;
-  --color-surface-subtle:             #191613;
-  --color-surface-card:               #1E1B17;
-  --color-surface-muted:              #29241F;
-  --color-surface-inset:              #0F0D0B;
-  --color-surface-inverse:            #FAF7F2;
-  --color-card:                       #1E1B17;
-  --color-card-foreground:            #EDE6DD;
-  --color-popover:                    #24201B;
-  --color-popover-foreground:         #EDE6DD;
+  /* Surfaces & Backgrounds (Crisp Slate Dark) */
+  --color-background:                 #0B0F14;
+  --color-foreground:                 #F1F5F9;
+  --color-surface:                    #131922;
+  --color-surface-base:               #0B0F14;
+  --color-surface-subtle:             #0F141C;
+  --color-surface-card:               #131922;
+  --color-surface-muted:              #1B2430;
+  --color-surface-inset:              #070A0E;
+  --color-surface-inverse:            #F8FAFC;
+  --color-card:                       #131922;
+  --color-card-foreground:            #F1F5F9;
+  --color-popover:                    #18202B;
+  --color-popover-foreground:         #F1F5F9;
 
   /* Borders & Outlines */
-  --color-border:                     #332C25;
-  --color-border-subtle:              #2A241E;
-  --color-border-strong:              #473E34;
-  --color-border-focus:               #FF941A;
-  --color-input:                      #332C25;
-  --color-ring:                       #FF941A;
+  --color-border:                     #232D3B;
+  --color-border-subtle:              #1B2430;
+  --color-border-strong:              #334155;
+  --color-border-focus:               #F97316;
+  --color-input:                      #232D3B;
+  --color-ring:                       #F97316;
 
   /* Typography & Muted */
-  --color-muted:                      #29241F;
-  --color-muted-foreground:           #A19688;
-  --color-secondary:                  #29241F;
-  --color-secondary-foreground:       #D4C9BC;
-  --color-accent:                     #2E241A;
-  --color-accent-foreground:          #FFB781;
+  --color-muted:                      #1B2430;
+  --color-muted-foreground:           #94A3B8;
+  --color-secondary:                  #1B2430;
+  --color-secondary-foreground:       #CBD5E1;
+  --color-accent:                     #2A1A10;
+  --color-accent-foreground:          #FDBA74;
 
-  /* Brand Action & Primary (Elevated for Dark Contrast) */
-  --color-primary:                    #FFB781;
-  --color-primary-hover:              #FFA866;
-  --color-primary-active:             #FF994D;
-  --color-primary-foreground:         #381E00;
+  /* Brand Action & Primary (Crisp Orange for Dark Contrast) */
+  --color-primary:                    #F97316;
+  --color-primary-hover:              #FB923C;
+  --color-primary-active:             #EA580C;
+  --color-primary-foreground:         #FFFFFF;
 
-  --color-cta:                        #FF941A;
-  --color-cta-hover:                  #FFAA3B;
-  --color-cta-active:                 #E67E00;
-  --color-cta-foreground:             #14120E;
-  --color-cta-muted:                  #382414;
+  --color-cta:                        #F97316;
+  --color-cta-hover:                  #FB923C;
+  --color-cta-active:                 #EA580C;
+  --color-cta-foreground:             #FFFFFF;
+  --color-cta-muted:                  #2A1A10;
 
-  --color-brand-primary:              #FFB781;
-  --color-brand-primary-hover:        #FFA866;
-  --color-brand-cta:                  #FF941A;
-  --color-brand-cta-hover:            #FFAA3B;
-  --color-brand-peach:                #3D2818;
-  --color-brand-peach-dim:            #543922;
+  --color-brand-primary:              #F97316;
+  --color-brand-primary-hover:        #FB923C;
+  --color-brand-cta:                  #F97316;
+  --color-brand-cta-hover:            #FB923C;
+  --color-brand-peach:                #3B2214;
+  --color-brand-peach-dim:            #5A331C;
 
   /* Status & Feedback in Dark Mode */
   --color-destructive:                #F87171;
@@ -1964,4 +1964,23 @@ input[type="radio"]:not(.sr-only):disabled {
   color: var(--color-muted-foreground);
   font-size: 13px;
   margin: 0 4px;
+}
+
+/* ==========================================================================
+   Global Number Input Cleanup (No Native Steppers / Touchpad-Safe)
+   ========================================================================== */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }

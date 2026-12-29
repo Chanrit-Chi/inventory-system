@@ -19,6 +19,9 @@ import {
   Calendar,
   AlertCircle,
   Ban,
+  Loader2,
+  Phone,
+  Mail,
 } from 'lucide-vue-next'
 import {
   Button,
@@ -310,18 +313,18 @@ defineExpose({
 </script>
 
 <template>
-  <div class="flex flex-col gap-6 max-w-7xl mx-auto w-full">
+  <div class="flex flex-col gap-4 max-w-7xl mx-auto w-full">
     <!-- Header -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div>
-        <div class="flex items-center gap-3">
-          <h1 class="text-2xl sm:text-3xl font-display font-bold text-foreground tracking-tight">Orders & Sales</h1>
-          <Badge variant="info" class="font-mono text-xs px-2.5 py-0.5">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-xl sm:text-2xl font-display font-bold text-foreground tracking-tight">Orders &amp; Sales</h1>
+          <Badge variant="info" class="font-mono text-xs px-2 py-0.5 tabular-nums">
             {{ totalOrdersCount }} Orders
           </Badge>
         </div>
         <p class="text-xs text-muted-foreground mt-0.5">
-          Omnichannel transaction ledger across physical POS registers, ABA PayWay checkouts, and online storefronts.
+          Track POS checkouts, payments, and order fulfillment across channels.
         </p>
       </div>
 
@@ -484,7 +487,7 @@ defineExpose({
                 {{ o.order_number }}
               </TableCell>
               <TableCell>
-                <Badge variant="neutral" class="text-[11px] px-2 py-0.5 font-medium">
+                <Badge variant="neutral" class="text-xs px-2 py-0.5 font-medium">
                   {{ o.channel?.name ?? 'Main POS' }}
                 </Badge>
               </TableCell>
@@ -499,7 +502,7 @@ defineExpose({
                 {{ fmtMoney(o.total_amount) }}
               </TableCell>
               <TableCell>
-                <Badge :variant="getOrderStatus(o.status).variant" class="text-[11px] px-2 py-0.5">
+                <Badge :variant="getOrderStatus(o.status).variant" class="text-xs px-2 py-0.5">
                   {{ getOrderStatus(o.status).label }}
                 </Badge>
               </TableCell>
@@ -537,16 +540,16 @@ defineExpose({
     <!-- Order Detail Dialog -->
     <Dialog :open="!!orderStore.selectedOrder || orderStore.detailLoading" @update:open="(val) => { if (!val) closeModal(); }">
       <DialogContent class="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
-        <div v-if="orderStore.detailLoading" class="py-12 text-center text-muted-foreground text-xs space-y-2">
-          <div class="animate-spin text-lg">⏳</div>
-          <span>Loading order breakdown & receipt…</span>
+        <div v-if="orderStore.detailLoading" class="py-12 text-center text-muted-foreground text-xs flex flex-col items-center gap-2">
+          <Loader2 :size="20" class="animate-spin text-primary" />
+          <span>Loading order breakdown &amp; receipt…</span>
         </div>
 
         <template v-else-if="orderStore.selectedOrder">
           <DialogHeader>
             <div class="flex items-center justify-between">
               <div>
-                <span class="text-[11px] uppercase tracking-wider text-muted-foreground block font-semibold">Transaction Record</span>
+                <span class="text-xs uppercase tracking-wider text-muted-foreground block font-semibold">Transaction Record</span>
                 <DialogTitle class="font-display text-xl font-bold flex items-center gap-2 mt-0.5">
                   <span class="font-mono text-primary">{{ orderStore.selectedOrder.order_number }}</span>
                   <button
@@ -580,7 +583,7 @@ defineExpose({
                 <Ban :size="14" />
                 <span>Order Cancelled & Stock Returned</span>
               </div>
-              <p class="text-muted-foreground text-[11px]">
+              <p class="text-muted-foreground text-xs">
                 All line items have been restored to active inventory (CANCELLATION_REVERSAL). Customer VIP lifetime spending has been reversed.
               </p>
               <div v-if="orderStore.selectedOrder.notes" class="text-foreground font-medium mt-0.5">
@@ -592,12 +595,16 @@ defineExpose({
           <!-- Customer & Order Meta -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 py-2">
             <div class="p-3 rounded-lg border border-border/80 bg-surface-subtle/60 text-xs">
-              <span class="font-semibold text-foreground uppercase tracking-wider text-[10px] block mb-1">Customer Profile</span>
+              <span class="font-semibold text-foreground uppercase tracking-wider text-xs block mb-1">Customer Profile</span>
               <div v-if="orderStore.selectedOrder.customer" class="space-y-0.5">
                 <div class="font-bold text-sm text-foreground">{{ orderStore.selectedOrder.customer.name }}</div>
-                <div class="font-mono text-muted-foreground">📞 {{ orderStore.selectedOrder.customer.phone || 'N/A' }}</div>
-                <div v-if="orderStore.selectedOrder.customer.email" class="text-muted-foreground">
-                  ✉️ {{ orderStore.selectedOrder.customer.email }}
+                <div class="font-mono text-muted-foreground flex items-center gap-1.5">
+                  <Phone :size="12" class="shrink-0" />
+                  <span>{{ orderStore.selectedOrder.customer.phone || 'N/A' }}</span>
+                </div>
+                <div v-if="orderStore.selectedOrder.customer.email" class="text-muted-foreground flex items-center gap-1.5">
+                  <Mail :size="12" class="shrink-0" />
+                  <span>{{ orderStore.selectedOrder.customer.email }}</span>
                 </div>
               </div>
               <div v-else class="text-muted-foreground italic">
@@ -606,7 +613,7 @@ defineExpose({
             </div>
 
             <div class="p-3 rounded-lg border border-border/80 bg-surface-subtle/60 text-xs">
-              <span class="font-semibold text-foreground uppercase tracking-wider text-[10px] block mb-1">Transaction Details</span>
+              <span class="font-semibold text-foreground uppercase tracking-wider text-xs block mb-1">Transaction Details</span>
               <div class="space-y-1">
                 <div class="text-muted-foreground flex items-center justify-between">
                   <span>Sales Channel:</span>
@@ -644,7 +651,7 @@ defineExpose({
                   <tr v-for="item in orderStore.selectedOrder.items" :key="item.id">
                     <td class="py-2.5 px-3">
                       <div class="font-semibold text-foreground">{{ item.variant?.product?.name ?? 'Product' }}</div>
-                      <span class="font-mono text-[10px] text-primary">{{ item.variant?.sku ?? 'SKU-N/A' }}</span>
+                      <span class="font-mono text-xs text-primary">{{ item.variant?.sku ?? 'SKU-N/A' }}</span>
                     </td>
                     <td class="py-2.5 px-3 font-mono text-right text-muted-foreground">{{ fmtMoney(item.unit_price) }}</td>
                     <td class="py-2.5 px-3 font-mono text-center font-bold text-foreground">{{ item.quantity }}</td>
@@ -658,7 +665,7 @@ defineExpose({
           <!-- Payment & Financial Totals -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 py-2">
             <div class="p-3 rounded-lg border border-border/80 bg-surface-subtle/40 text-xs">
-              <span class="font-semibold text-foreground uppercase tracking-wider text-[10px] block mb-2">Payment Receipts</span>
+              <span class="font-semibold text-foreground uppercase tracking-wider text-xs block mb-2">Payment Receipts</span>
               <div v-if="!orderStore.selectedOrder.payments || orderStore.selectedOrder.payments.length === 0" class="text-muted-foreground text-xs italic">
                 No payment transactions recorded.
               </div>
@@ -670,11 +677,11 @@ defineExpose({
                 >
                   <div>
                     <span class="font-semibold text-foreground capitalize">{{ p.payment_method }}</span>
-                    <div v-if="p.transaction_ref" class="text-[10px] font-mono text-muted-foreground">Ref: {{ p.transaction_ref }}</div>
+                    <div v-if="p.transaction_ref" class="text-xs font-mono text-muted-foreground">Ref: {{ p.transaction_ref }}</div>
                   </div>
                   <div class="text-right">
-                    <span class="font-mono font-bold text-foreground">{{ fmtMoney(p.amount) }}</span>
-                    <Badge variant="success" class="text-[10px] px-1 py-0 block mt-0.5">Paid</Badge>
+                    <span class="font-mono font-bold text-foreground tabular-nums">{{ fmtMoney(p.amount) }}</span>
+                    <Badge variant="success" class="text-xs px-1.5 py-0 block mt-0.5">Paid</Badge>
                   </div>
                 </div>
               </div>
@@ -749,7 +756,7 @@ defineExpose({
         </DialogHeader>
 
         <div class="flex flex-col gap-3 py-2 text-xs">
-          <div class="p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg text-amber-900 text-xs">
+          <div class="p-3 bg-amber-500/10 border border-amber-500/30 rounded-lg text-amber-900 dark:text-amber-200 text-xs">
             <strong>Inventory Impact:</strong> {{ orderStore.selectedOrder?.items?.length }} line item(s) will be returned to stock (+quantity) via a <code class="font-mono font-bold">CANCELLATION_REVERSAL</code> movement.
           </div>
 
@@ -774,7 +781,7 @@ defineExpose({
             class="gap-1.5"
             @click="confirmCancelOrder"
           >
-            <span v-if="isCancelling" class="animate-spin mr-1">⏳</span>
+            <Loader2 v-if="isCancelling" :size="14" class="animate-spin" />
             <Ban v-else :size="14" />
             <span>{{ isCancelling ? 'Cancelling…' : 'Confirm Cancellation' }}</span>
           </Button>

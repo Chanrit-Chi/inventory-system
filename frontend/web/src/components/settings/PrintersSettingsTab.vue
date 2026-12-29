@@ -99,12 +99,12 @@ const emit = defineEmits<{
               <TableCell>
                 <div class="font-semibold text-foreground text-sm">{{ p.name }}</div>
                 <div v-if="p.isDefault" class="mt-0.5">
-                  <Badge variant="success" class="text-[9px] px-1.5 py-0 font-mono">Default</Badge>
+                  <Badge variant="success" class="text-xs px-1.5 py-0 font-mono">Default</Badge>
                 </div>
               </TableCell>
 
               <TableCell>
-                <Badge :variant="p.connectionType === 'wifi' ? 'info' : 'purple'" class="text-[10px] px-2 py-0.5">
+                <Badge :variant="p.connectionType === 'wifi' ? 'info' : 'purple'" class="text-xs px-2 py-0.5">
                   {{ p.connectionType === 'wifi' ? 'WiFi / LAN' : 'Bluetooth' }}
                 </Badge>
               </TableCell>
@@ -117,7 +117,7 @@ const emit = defineEmits<{
               </TableCell>
 
               <TableCell>
-                <Badge :variant="p.role === 'receipt' ? 'info' : 'warning'" class="text-[10px] px-2 py-0.5">
+                <Badge :variant="p.role === 'receipt' ? 'info' : 'warning'" class="text-xs px-2 py-0.5">
                   {{ p.role === 'receipt' ? 'Receipt' : 'Kitchen' }}
                 </Badge>
               </TableCell>
@@ -127,7 +127,7 @@ const emit = defineEmits<{
               </TableCell>
 
               <TableCell>
-                <Badge :variant="p.autoCut ? 'success' : 'neutral'" class="text-[10px] px-2 py-0.5">
+                <Badge :variant="p.autoCut ? 'success' : 'neutral'" class="text-xs px-2 py-0.5">
                   {{ p.autoCut ? 'Auto-cut' : 'Manual' }}
                 </Badge>
               </TableCell>

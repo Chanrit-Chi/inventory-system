@@ -250,11 +250,11 @@ defineExpose({
       <label class="block text-xs font-semibold text-foreground">
         {{ label }}
       </label>
-      <span v-if="isUploading" class="text-3xs font-mono font-bold text-primary flex items-center gap-1">
+      <span v-if="isUploading" class="text-xs font-mono font-bold text-primary flex items-center gap-1">
         <RefreshCw :size="10" class="animate-spin" />
         Uploading {{ uploadProgress }}%
       </span>
-      <span v-else-if="hasImage" class="text-3xs text-muted-foreground font-mono">
+      <span v-else-if="hasImage" class="text-xs text-muted-foreground font-mono">
         {{ currentFileSize || 'Active Image' }}
       </span>
     </div>
@@ -316,7 +316,7 @@ defineExpose({
         <div class="flex-1 flex flex-col justify-between self-stretch gap-2 min-w-0 w-full">
           <div>
             <div class="flex items-center gap-2">
-              <Badge variant="success" class="text-[10px] font-medium gap-1 px-1.5 py-0">
+              <Badge variant="success" class="text-xs font-medium gap-1 px-1.5 py-0">
                 <CheckCircle2 :size="11" />
                 <span>Ready</span>
               </Badge>
@@ -324,14 +324,14 @@ defineExpose({
                 {{ currentFileName }}
               </span>
             </div>
-            <p class="text-[11px] text-muted-foreground mt-1">
+            <p class="text-xs text-muted-foreground mt-1">
               Visual preview active for POS registers, catalogs, and customer receipts.
             </p>
           </div>
 
           <!-- Progress Bar during Upload -->
           <div v-if="isUploading" class="space-y-1 w-full">
-            <div class="flex justify-between text-3xs font-mono text-muted-foreground">
+            <div class="flex justify-between text-xs font-mono text-muted-foreground">
               <span>Uploading to cloud storage…</span>
               <span>{{ uploadProgress }}%</span>
             </div>
@@ -389,7 +389,7 @@ defineExpose({
             <span v-if="!isUploading"> or drag and drop</span>
             <span v-else>Uploading image… ({{ uploadProgress }}%)</span>
           </p>
-          <p class="text-[11px] text-muted-foreground">
+          <p class="text-xs text-muted-foreground">
             {{ helpText }}
           </p>
         </div>
@@ -419,7 +419,7 @@ defineExpose({
         type="button"
         variant="ghost"
         size="sm"
-        class="h-6 px-2 text-3xs text-destructive hover:bg-destructive/20"
+        class="h-6 px-2 text-xs text-destructive hover:bg-destructive/20"
         @click="retryUpload"
       >
         Retry

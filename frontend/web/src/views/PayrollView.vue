@@ -30,6 +30,7 @@ import {
   Receipt,
   Banknote,
   History,
+  Loader2,
 } from 'lucide-vue-next'
 import {
   Button,
@@ -747,7 +748,7 @@ onMounted(async () => {
       >
         <Gift :size="16" />
         <span>13th-Month & Seniority Reserves</span>
-        <Badge v-if="store.companyReserves?.staff?.length" variant="secondary" class="ml-1 text-[10px] px-1.5 py-0">
+        <Badge v-if="store.companyReserves?.staff?.length" variant="secondary" class="ml-1 text-xs px-1.5 py-0">
           {{ store.companyReserves.staff.length }}
         </Badge>
       </button>
@@ -852,13 +853,13 @@ onMounted(async () => {
           <div class="flex items-center gap-2 flex-wrap">
             <Badge variant="primary" class="font-mono text-xs font-bold">{{ selectedIds.size }} Selected</Badge>
             <div class="flex items-center gap-1.5 text-xs">
-              <span v-if="selectedDraftCount > 0" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-muted text-muted-foreground font-mono text-[11px]">
+              <span v-if="selectedDraftCount > 0" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-muted text-muted-foreground font-mono text-xs">
                 {{ selectedDraftCount }} Draft
               </span>
-              <span v-if="selectedFinalizedCount > 0" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-info-bg text-info-text border border-info-border font-mono text-[11px]">
+              <span v-if="selectedFinalizedCount > 0" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-info-bg text-info-text border border-info-border font-mono text-xs">
                 {{ selectedFinalizedCount }} Finalized
               </span>
-              <span v-if="selectedPaidCount > 0" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-success-bg text-success-text border border-success-border font-mono text-[11px]">
+              <span v-if="selectedPaidCount > 0" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-success-bg text-success-text border border-success-border font-mono text-xs">
                 {{ selectedPaidCount }} Paid (Locked)
               </span>
             </div>
@@ -982,13 +983,13 @@ onMounted(async () => {
                     </div>
                     <div>
                       <div class="font-semibold text-xs text-foreground">{{ getStaffName(p) }}</div>
-                      <div class="text-3xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
+                      <div class="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
                         <span>{{ getStaffRole(p) }}</span>
                         <span>•</span>
                         <span>{{ getStaffDept(p) }}</span>
                         <template v-if="p.user?.is_on_probation">
                           <span>•</span>
-                          <Badge variant="warning" class="text-[10px] px-1.5 py-0 font-medium leading-tight">
+                          <Badge variant="warning" class="text-xs px-1.5 py-0 font-medium leading-tight">
                             Probation
                           </Badge>
                         </template>
@@ -1002,14 +1003,14 @@ onMounted(async () => {
                   <div class="font-medium text-foreground">
                     {{ (p.period_month && p.period_year) ? `${MONTH_NAMES[p.period_month - 1]} ${p.period_year}` : (p.period_start ? `${p.period_start} → ${p.period_end}` : '—') }}
                   </div>
-                  <div v-if="p.period_start && p.period_end" class="text-3xs text-muted-foreground opacity-80">
+                  <div v-if="p.period_start && p.period_end" class="text-xs text-muted-foreground opacity-80">
                     {{ p.period_start }} → {{ p.period_end }}
                   </div>
                 </TableCell>
 
                 <!-- Status -->
                 <TableCell>
-                  <Badge :variant="statusBadge(p.status).variant" class="text-3xs font-semibold">
+                  <Badge :variant="statusBadge(p.status).variant" class="text-xs font-semibold">
                     {{ statusBadge(p.status).label }}
                   </Badge>
                 </TableCell>
@@ -1311,13 +1312,13 @@ onMounted(async () => {
                     </div>
                     <div>
                       <div class="font-semibold text-xs text-foreground">{{ s.name }}</div>
-                      <div class="text-3xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
+                      <div class="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
                         <span class="font-medium text-primary">{{ s.role }}</span>
                         <span>•</span>
                         <span>{{ s.department || 'General' }}</span>
                         <template v-if="s.is_on_probation">
                           <span>•</span>
-                          <Badge variant="warning" class="text-[10px] px-1.5 py-0 font-medium leading-tight">
+                          <Badge variant="warning" class="text-xs px-1.5 py-0 font-medium leading-tight">
                             Probation (Mo {{ Math.min(3, (s.seniority_months ?? 0) + 1) }}/3)
                           </Badge>
                         </template>
@@ -1329,7 +1330,7 @@ onMounted(async () => {
                 <!-- Base Salary & Accrual Rate -->
                 <TableCell class="font-mono text-xs">
                   <div class="font-semibold text-foreground">{{ formatMoney(s.base_salary) }}</div>
-                  <div class="text-[11px] text-muted-foreground flex items-center gap-1 font-normal">
+                  <div class="text-xs text-muted-foreground flex items-center gap-1 font-normal">
                     <span v-if="s.is_on_probation" class="text-amber-600 font-medium">$0.00/mo (Probation)</span>
                     <span v-else class="text-primary font-medium">+{{ formatMoney(s.monthly_accrual) }}</span>/mo
                   </div>
@@ -1338,7 +1339,7 @@ onMounted(async () => {
                 <!-- Accrual Progress & 12-Month Schedule -->
                 <TableCell class="w-68">
                   <div class="flex flex-col gap-1.5 py-0.5">
-                    <div class="flex items-center justify-between text-[11px]">
+                    <div class="flex items-center justify-between text-xs">
                       <span class="font-medium text-foreground">
                         {{ s.months_accrued }}<span class="text-muted-foreground">/12 months</span>
                       </span>
@@ -1359,7 +1360,7 @@ onMounted(async () => {
                       <span
                         v-for="mIdx in 12"
                         :key="mIdx"
-                        class="w-4.5 h-4.5 rounded text-[10px] flex items-center justify-center font-mono font-bold transition-colors"
+                        class="w-4.5 h-4.5 rounded text-xs flex items-center justify-center font-mono font-bold transition-colors"
                         :class="s.accrued_months?.includes(mIdx)
                           ? 'bg-primary text-primary-foreground shadow-2xs'
                           : 'bg-muted/60 text-muted-foreground/50 border border-border/40'"
@@ -1525,7 +1526,7 @@ onMounted(async () => {
               <span class="text-muted-foreground">Eligible for Generation:</span>
               <span class="font-bold text-emerald-600 font-mono">{{ eligibleStaffUsers.length }}</span>
             </div>
-            <div v-if="existingPayrollStaffMap.size > 0" class="text-3xs text-muted-foreground pt-1 border-t border-border">
+            <div v-if="existingPayrollStaffMap.size > 0" class="text-xs text-muted-foreground pt-1 border-t border-border">
               {{ existingPayrollStaffMap.size }} staff already have payroll for this period and will be skipped to prevent duplicates.
             </div>
           </div>
@@ -1550,10 +1551,10 @@ onMounted(async () => {
                   />
                   <div>
                     <span class="text-xs font-semibold text-foreground block">{{ u.name }}</span>
-                    <span class="text-3xs text-muted-foreground">{{ u.role }} • {{ u.department || 'Operations' }}</span>
+                    <span class="text-xs text-muted-foreground">{{ u.role }} • {{ u.department || 'Operations' }}</span>
                   </div>
                 </div>
-                <Badge v-if="existingPayrollStaffMap.has(u.id)" variant="neutral" class="text-[9px]">Already Generated</Badge>
+                <Badge v-if="existingPayrollStaffMap.has(u.id)" variant="neutral" class="text-xs">Already Generated</Badge>
               </div>
             </div>
           </div>
@@ -1575,7 +1576,7 @@ onMounted(async () => {
         <DialogFooter class="gap-2 sm:gap-0 mt-4">
           <Button variant="outline" :disabled="isGenerating" @click="showGenerateModal = false">Cancel</Button>
           <Button variant="primary" :disabled="isGenerating" @click="handleGenerate">
-            <span v-if="isGenerating" class="animate-spin mr-1.5">⏳</span>
+            <Loader2 v-if="isGenerating" :size="14" class="animate-spin mr-1.5" />
             <span>{{ isGenerating ? 'Generating…' : 'Generate Payroll' }}</span>
           </Button>
         </DialogFooter>
@@ -1592,7 +1593,7 @@ onMounted(async () => {
             <div>
               <DialogTitle class="font-display flex items-center gap-2">
                 <span>{{ editingPayroll ? getStaffName(editingPayroll) : '' }}</span>
-                <Badge :variant="statusBadge(editingPayroll?.status || 'DRAFT').variant" class="text-[10px] px-2 py-0.5">
+                <Badge :variant="statusBadge(editingPayroll?.status || 'DRAFT').variant" class="text-xs px-2 py-0.5">
                   {{ statusBadge(editingPayroll?.status || 'DRAFT').label }}
                 </Badge>
               </DialogTitle>
@@ -1640,11 +1641,11 @@ onMounted(async () => {
 
             <div class="grid grid-cols-2 gap-3">
               <div class="rounded-lg border border-border bg-surface-subtle p-3">
-                <span class="text-[10px] text-muted-foreground uppercase font-semibold block">Base Salary</span>
+                <span class="text-xs text-muted-foreground uppercase font-semibold block">Base Salary</span>
                 <span class="font-bold text-sm text-foreground font-mono">{{ formatMoney(editingPayroll.base_salary) }}</span>
               </div>
               <div class="rounded-lg border border-primary/25 bg-primary/5 p-3">
-                <span class="text-[10px] text-muted-foreground uppercase font-semibold block">Calculated Daily Rate</span>
+                <span class="text-xs text-muted-foreground uppercase font-semibold block">Calculated Daily Rate</span>
                 <span class="font-bold text-sm text-primary font-mono">{{ formatMoney(liveCalculations.dailyRate) }}/day</span>
               </div>
             </div>
@@ -1682,7 +1683,7 @@ onMounted(async () => {
                   :disabled="!canManagePayroll || editingPayroll.status !== 'DRAFT'"
                   placeholder="0"
                 />
-                <span class="text-[10px] text-emerald-600 dark:text-emerald-400 block mt-1 font-medium">
+                <span class="text-xs text-emerald-600 dark:text-emerald-400 block mt-1 font-medium">
                   +{{ formatMoney(liveCalculations.otPay) }} ({{ otDays }} days @ {{ formatMoney(liveCalculations.dailyRate) }})
                 </span>
               </div>
@@ -1697,7 +1698,7 @@ onMounted(async () => {
                   :disabled="!canManagePayroll || editingPayroll.status !== 'DRAFT'"
                   placeholder="0"
                 />
-                <span class="text-[10px] text-destructive block mt-1 font-medium">
+                <span class="text-xs text-destructive block mt-1 font-medium">
                   -{{ formatMoney(liveCalculations.unpaidDeduction) }} ({{ unpaidDays }} days @ {{ formatMoney(liveCalculations.dailyRate) }})
                 </span>
               </div>
@@ -1747,7 +1748,7 @@ onMounted(async () => {
                 <span class="text-xs text-muted-foreground">Auto Calculated Commission:</span>
                 <span class="font-bold text-emerald-600 font-mono">+{{ formatMoney(editingPayroll.sales_commission ?? editingPayroll.incentive_amount ?? 0) }}</span>
               </div>
-              <p class="text-[10px] text-muted-foreground leading-relaxed">
+              <p class="text-xs text-muted-foreground leading-relaxed">
                 Tier-based on completed orders: $1–30: $0.25 • $30–50: $0.50 • $50–60: $0.75 • $60–80: $1.00 • &gt;$80: $2.00
               </p>
             </div>
@@ -1866,12 +1867,12 @@ onMounted(async () => {
             <!-- Reserve Balance Banner -->
             <div class="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/8 px-3.5 py-2.5 gap-3">
               <div>
-                <span class="text-[10px] text-muted-foreground uppercase font-semibold block">Accumulated Reserve Available</span>
+                <span class="text-xs text-muted-foreground uppercase font-semibold block">Accumulated Reserve Available</span>
                 <span class="font-bold text-base text-emerald-600 font-mono">
                   {{ formatMoney(store.thirteenthMonthSummaries[editingPayroll.user_id]?.available_balance || 0) }}
                 </span>
               </div>
-              <span class="text-[10px] text-emerald-600 font-semibold bg-emerald-500/15 border border-emerald-500/30 rounded-full px-2.5 py-1 shrink-0">
+              <span class="text-xs text-emerald-600 font-semibold bg-emerald-500/15 border border-emerald-500/30 rounded-full px-2.5 py-1 shrink-0">
                 +{{ formatMoney(liveCalculations.thirteenthAccrual) }}/mo accrued
               </span>
             </div>
@@ -1880,7 +1881,7 @@ onMounted(async () => {
             <div class="flex items-center justify-between gap-3 py-1">
               <div>
                 <div class="text-xs font-semibold text-foreground">Include Payout in this Payroll</div>
-                <div class="text-[10px] text-muted-foreground mt-0.5">E.g. Bi-annual Khmer New Year or Year-end disbursement</div>
+                <div class="text-xs text-muted-foreground mt-0.5">E.g. Bi-annual Khmer New Year or Year-end disbursement</div>
               </div>
               <button
                 type="button"
@@ -1909,7 +1910,7 @@ onMounted(async () => {
                 <button
                   v-if="(store.thirteenthMonthSummaries[editingPayroll.user_id]?.available_balance || 0) > 0 && editingPayroll.status === 'DRAFT'"
                   type="button"
-                  class="text-[10px] font-bold text-primary hover:underline"
+                  class="text-xs font-bold text-primary hover:underline"
                   @click="thirteenthPayoutAmount = store.thirteenthMonthSummaries[editingPayroll.user_id]?.available_balance || 0"
                 >
                   Pay Full ({{ formatMoney(store.thirteenthMonthSummaries[editingPayroll.user_id]?.available_balance || 0) }})
@@ -1924,7 +1925,7 @@ onMounted(async () => {
                 :disabled="!canManagePayroll || editingPayroll.status !== 'DRAFT'"
                 placeholder="0.00"
               />
-              <p class="text-[10px] text-muted-foreground">
+              <p class="text-xs text-muted-foreground">
                 Remaining reserve for next cycle:
                 <strong class="text-foreground">
                   {{ formatMoney(Math.max(0, (store.thirteenthMonthSummaries[editingPayroll.user_id]?.available_balance || 0) - (thirteenthPayoutAmount || 0))) }}
@@ -1940,7 +1941,7 @@ onMounted(async () => {
                 <Receipt :size="14" class="text-primary" />
                 <span>Live Payslip Breakdown</span>
               </div>
-              <span class="text-[9px] font-bold bg-primary/15 text-primary px-2 py-0.5 rounded-full uppercase tracking-wider">Live Math</span>
+              <span class="text-xs font-bold bg-primary/15 text-primary px-2 py-0.5 rounded-full uppercase tracking-wider">Live Math</span>
             </div>
 
             <div class="flex items-center justify-between py-1 border-b border-primary/10">
@@ -1984,7 +1985,10 @@ onMounted(async () => {
               v-if="includeThirteenthPayout && (thirteenthPayoutAmount || 0) > 0"
               class="flex items-center justify-between py-1 px-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25"
             >
-              <span class="text-xs text-emerald-700 dark:text-emerald-400 font-semibold">🎁 13th Month / Seniority Payout</span>
+              <span class="text-xs text-emerald-700 dark:text-emerald-400 font-semibold inline-flex items-center gap-1.5">
+                <Gift :size="13" />
+                <span>13th Month / Seniority Payout</span>
+              </span>
               <span class="font-mono font-bold text-emerald-600">+{{ formatMoney(thirteenthPayoutAmount) }}</span>
             </div>
 
@@ -1999,15 +2003,15 @@ onMounted(async () => {
             </div>
 
             <div class="flex items-center justify-between py-1 border-t border-primary/15">
-              <span class="text-[10px] text-muted-foreground italic">Monthly Accrual into Reserve Fund</span>
-              <span class="font-mono text-[10px] text-muted-foreground">+{{ formatMoney(liveCalculations.thirteenthAccrual) }}/mo</span>
+              <span class="text-xs text-muted-foreground italic">Monthly Accrual into Reserve Fund</span>
+              <span class="font-mono text-xs text-muted-foreground">+{{ formatMoney(liveCalculations.thirteenthAccrual) }}/mo</span>
             </div>
 
             <!-- Grand Total Net Pay -->
             <div class="flex items-center justify-between py-3 px-4 rounded-xl bg-primary text-primary-foreground">
               <div>
-                <span class="text-[11px] font-bold uppercase tracking-wider block">Total Net Pay</span>
-                <span class="text-[9px] opacity-75">
+                <span class="text-xs font-bold uppercase tracking-wider block">Total Net Pay</span>
+                <span class="text-xs opacity-75">
                   Base + Benefits + OT{{ includeThirteenthPayout && (thirteenthPayoutAmount || 0) > 0 ? ' + 13th Payout' : '' }} &minus; Leave Deductions
                 </span>
               </div>

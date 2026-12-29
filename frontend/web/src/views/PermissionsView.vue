@@ -64,7 +64,7 @@ function getModuleTitle(moduleId: string): string {
 }
 
 function getModuleColor(moduleId: string): string {
-  return PERMISSION_MODULES[moduleId]?.color || '#924C00'
+  return PERMISSION_MODULES[moduleId]?.color || '#C2410C'
 }
 
 function formatPermissionTitle(p: { name?: string; slug: string; module?: string; display_name?: string }): string {

@@ -22,6 +22,8 @@ import {
   Camera,
   CameraOff,
   PauseCircle,
+  AlertTriangle,
+  Check,
 } from 'lucide-vue-next'
 import { useToast } from '@/composables/useToast'
 import { useAuthStore } from '@/stores/authStore'
@@ -1478,7 +1480,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="pos-screen w-full h-[calc(100vh-64px)] flex bg-background text-foreground overflow-hidden select-none font-sans">
+  <div class="pos-screen w-full h-[calc(100vh-56px)] flex bg-background text-foreground overflow-hidden select-none font-sans">
     <!-- ======================================================================
          LEFT ZONE: Product Catalog & Fast Filter Matrix
          ====================================================================== -->
@@ -1548,7 +1550,7 @@ defineExpose({
             </span>
             <span
               v-if="isSellingOnBehalf"
-              class="text-3xs uppercase font-bold px-1.5 py-0.5 rounded-md bg-cta text-cta-foreground shadow-2xs"
+              class="text-xs uppercase font-bold px-1.5 py-0.5 rounded-md bg-cta text-cta-foreground shadow-2xs"
             >
               Assisted
             </span>
@@ -1584,9 +1586,9 @@ defineExpose({
           <span>{{ chip.name }}</span>
           <span
             :class="[
-              'px-1.5 py-0.2 rounded-md text-3xs font-mono',
+              'px-1.5 py-0.5 rounded-md text-xs font-mono tabular-nums',
               (selectedCategory === chip.name || (chip.name === 'All Products' && !selectedCategory))
-                ? 'bg-black/20 text-white dark:bg-black/40'
+                ? 'bg-black/15 text-cta-foreground'
                 : 'bg-surface-subtle text-muted-foreground'
             ]"
           >
@@ -1698,17 +1700,17 @@ defineExpose({
                 <div class="flex items-center justify-between gap-1.5 min-h-[18px]">
                   <span
                     v-if="product.variants && product.variants.length > 1"
-                    class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-secondary text-secondary-foreground border border-border shrink-0"
+                    class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-xs font-semibold bg-secondary text-secondary-foreground border border-border shrink-0"
                   >
                     <Layers class="w-3 h-3 text-primary stroke-[2.2]" />
-                    <span class="font-mono font-bold text-primary">{{ product.variants.length }}</span>
-                    <span class="text-muted-foreground text-[9px]">options</span>
+                    <span class="font-mono font-bold text-primary tabular-nums">{{ product.variants.length }}</span>
+                    <span class="text-muted-foreground text-xs">opts</span>
                   </span>
                   <div v-else />
 
                   <span
                     :class="[
-                      'text-[11px] font-mono font-bold shrink-0',
+                      'text-xs font-mono font-bold shrink-0 tabular-nums',
                       getProductStock(product) <= 0
                         ? 'text-destructive dark:text-red-400'
                         : getProductStock(product) <= 5
@@ -1729,7 +1731,7 @@ defineExpose({
                 </h4>
 
                 <!-- SKU Code (High-Contrast, Clear Monospace) -->
-                <div class="text-[11px] font-mono text-muted-foreground truncate font-medium">
+                <div class="text-xs font-mono text-muted-foreground truncate font-medium">
                   SKU: <span class="font-semibold text-foreground/80">{{ product.sku || product.variants?.[0]?.sku || '—' }}</span>
                 </div>
               </div>
@@ -1737,8 +1739,8 @@ defineExpose({
               <!-- Price & Contextual Action Footer (Uniform Bottom Pinned Alignment) -->
               <div class="pt-2 flex items-center justify-between border-t border-border mt-2">
                 <div>
-                  <div class="text-[9px] uppercase font-bold text-muted-foreground tracking-wider leading-none mb-0.5">Price</div>
-                  <span class="text-sm font-bold font-display text-foreground tracking-tight">
+                  <div class="text-xs font-medium text-muted-foreground leading-none mb-0.5">Price</div>
+                  <span class="text-sm font-bold font-display text-foreground tracking-tight tabular-nums">
                     {{ formatMoney(product.variants?.[0]?.selling_price ?? product.selling_price) }}
                   </span>
                 </div>
@@ -1748,15 +1750,15 @@ defineExpose({
                   v-if="getProductStock(product) <= 0"
                   type="button"
                   disabled
-                  class="h-7 px-2.5 rounded-lg bg-muted text-muted-foreground font-medium text-[11px] border border-border cursor-not-allowed opacity-80 flex items-center gap-1"
+                  class="h-7 px-2.5 rounded-lg bg-muted text-muted-foreground font-medium text-xs border border-border cursor-not-allowed opacity-80 flex items-center gap-1"
                 >
                   <Ban class="w-3 h-3 text-rose-500" />
-                  <span>Out of stock</span>
+                  <span>Out</span>
                 </button>
                 <button
                   v-else-if="product.variants && product.variants.length > 1"
                   type="button"
-                  class="h-7 px-2.5 rounded-lg bg-surface-subtle group-hover:bg-accent group-hover:border-primary/50 text-primary border border-border font-semibold text-[11px] flex items-center gap-1 transition-all shadow-xs"
+                  class="h-7 px-2.5 rounded-lg bg-surface-subtle group-hover:bg-accent group-hover:border-primary/50 text-primary border border-border font-semibold text-xs flex items-center gap-1 transition-all shadow-xs"
                 >
                   <Layers class="w-3 h-3 text-primary stroke-[2]" />
                   <span>Options</span>
@@ -1764,7 +1766,7 @@ defineExpose({
                 <button
                   v-else
                   type="button"
-                  class="h-7 px-2.5 rounded-lg bg-surface-subtle border border-border group-hover:bg-cta group-hover:border-cta group-hover:text-cta-foreground text-foreground font-semibold text-[11px] flex items-center gap-1 transition-all shadow-xs"
+                  class="h-7 px-2.5 rounded-lg bg-surface-subtle border border-border group-hover:bg-cta group-hover:border-cta group-hover:text-cta-foreground text-foreground font-semibold text-xs flex items-center gap-1 transition-all shadow-xs"
                 >
                   <Plus class="w-3 h-3 stroke-[2.5]" />
                   <span>Add</span>
@@ -1789,8 +1791,8 @@ defineExpose({
           {{ posStore.itemCount }}
         </div>
         <div>
-          <span class="text-3xs text-muted-foreground block uppercase font-bold tracking-wider">Active Cart</span>
-          <span class="text-sm font-black font-mono text-foreground">{{ formatMoney(posStore.total) }}</span>
+          <span class="text-xs text-muted-foreground block uppercase font-bold tracking-wider">Active Cart</span>
+          <span class="text-sm font-black font-mono text-foreground tabular-nums">{{ formatMoney(posStore.total) }}</span>
         </div>
       </div>
       <div class="flex items-center gap-2">
@@ -1824,7 +1826,7 @@ defineExpose({
         class="flex flex-col items-center gap-1 py-1 px-2.5 rounded-xl hover:bg-surface-subtle text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
       >
         <Search class="w-4 h-4 text-foreground/90" />
-        <span class="text-[10px] font-bold">Catalog</span>
+        <span class="text-xs font-bold">Catalog</span>
       </button>
 
       <button
@@ -1833,7 +1835,7 @@ defineExpose({
         class="flex flex-col items-center gap-1 py-1 px-2.5 rounded-xl bg-cta-muted text-primary border border-border-strong hover:bg-accent transition-colors cursor-pointer"
       >
         <ScanBarcode class="w-4 h-4" />
-        <span class="text-[10px] font-bold">Scan Barcode</span>
+        <span class="text-xs font-bold">Scan</span>
       </button>
 
       <button
@@ -1842,10 +1844,10 @@ defineExpose({
         class="relative flex flex-col items-center gap-1 py-1 px-2.5 rounded-xl hover:bg-surface-subtle text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
       >
         <PauseCircle class="w-4 h-4 text-foreground/90" />
-        <span class="text-[10px] font-bold">Held</span>
+        <span class="text-xs font-bold">Held</span>
         <span
           v-if="posStore.heldOrders.length > 0"
-          class="absolute -top-1 right-1 w-4 h-4 rounded-full bg-cta text-cta-foreground text-[10px] font-mono font-bold flex items-center justify-center shadow-xs"
+          class="absolute -top-1 right-1 min-w-4.5 h-4.5 px-1 rounded-full bg-cta text-cta-foreground text-xs font-mono font-bold flex items-center justify-center shadow-xs tabular-nums"
         >
           {{ posStore.heldOrders.length }}
         </span>
@@ -1857,7 +1859,7 @@ defineExpose({
         class="flex flex-col items-center gap-1 py-1 px-2.5 rounded-xl hover:bg-surface-subtle text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
       >
         <FileCheck2 class="w-4 h-4 text-foreground/90" />
-        <span class="text-[10px] font-bold">My Shift</span>
+        <span class="text-xs font-bold">Shift</span>
       </button>
 
       <button
@@ -1866,7 +1868,7 @@ defineExpose({
         class="flex flex-col items-center gap-1 py-1 px-2.5 rounded-xl hover:bg-surface-subtle text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
       >
         <ShoppingBag class="w-4 h-4 text-foreground/90" />
-        <span class="text-[10px] font-bold">Cart (0)</span>
+        <span class="text-xs font-bold">Cart (0)</span>
       </button>
     </div>
 
@@ -1923,7 +1925,7 @@ defineExpose({
               <span>{{ tab.name }}</span>
               <span
                 v-if="tab.items.length > 0"
-                class="w-4 h-4 rounded-full bg-cta text-cta-foreground text-3xs font-mono flex items-center justify-center font-bold"
+                class="min-w-4.5 h-4.5 px-1 rounded-full bg-cta text-cta-foreground text-xs font-mono flex items-center justify-center font-bold tabular-nums"
               >
                 {{ tab.items.reduce((s, i) => s + i.quantity, 0) }}
               </span>
@@ -1993,7 +1995,7 @@ defineExpose({
                   {{ calculateLoyalty(posStore.customer).tier }}
                 </Badge>
               </div>
-              <span class="text-3xs text-muted-foreground font-mono">{{ posStore.customer.phone || 'Loyalty Member' }}</span>
+              <span class="text-xs text-muted-foreground font-mono">{{ posStore.customer.phone || 'Loyalty Member' }}</span>
             </div>
           </div>
 
@@ -2043,12 +2045,12 @@ defineExpose({
                 </h5>
                 <span
                   v-if="item.max_stock !== undefined && item.max_stock !== null && item.quantity >= item.max_stock"
-                  class="px-1.5 py-0.5 text-[9px] font-mono font-bold rounded-md bg-warning-bg text-warning-text border border-warning-border"
+                  class="px-1.5 py-0.5 text-xs font-mono font-bold rounded-md bg-warning-bg text-warning-text border border-warning-border tabular-nums"
                 >
                   Max ({{ item.max_stock }})
                 </span>
               </div>
-              <div class="flex items-center gap-2 text-3xs text-muted-foreground font-mono mt-0.5">
+              <div class="flex items-center gap-2 text-xs text-muted-foreground font-mono mt-0.5 tabular-nums">
                 <span>{{ formatMoney(item.price) }} each</span>
                 <span v-if="item.variant_name" class="italic text-primary">· {{ item.variant_name }}</span>
               </div>
@@ -2093,14 +2095,14 @@ defineExpose({
                 type="button"
                 @click="handleOpenItemNote(item)"
                 :class="[
-                  'px-2 py-1 rounded-lg text-3xs font-bold border transition-colors flex items-center gap-1 cursor-pointer',
+                  'px-2 py-1 rounded-lg text-xs font-bold border transition-colors flex items-center gap-1 cursor-pointer',
                   item.discount > 0
                     ? 'bg-cta-muted text-primary border-cta/30 dark:border-cta/50'
                     : 'bg-card text-muted-foreground border-border hover:bg-surface-subtle'
                 ]"
                 title="Edit item discount / note"
               >
-                <Tag class="w-2.5 h-2.5" />
+                <Tag class="w-3 h-3" />
                 <span v-if="item.discount > 0">-{{ item.discount }}{{ item.discount_type === 'flat' ? '$' : '%' }}</span>
                 <span v-else>Disc</span>
               </button>
@@ -2109,7 +2111,7 @@ defineExpose({
                 v-if="item.notes"
                 type="button"
                 @click="handleOpenItemNote(item)"
-                class="p-1 rounded-lg bg-cta-muted text-primary border border-cta/30 dark:border-cta/50 text-3xs font-bold"
+                class="p-1 rounded-lg bg-cta-muted text-primary border border-cta/30 dark:border-cta/50 text-xs font-bold"
                 :title="item.notes"
               >
                 <FileText class="w-3 h-3" />
@@ -2397,7 +2399,7 @@ defineExpose({
               </DialogDescription>
             </div>
           </div>
-          <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-3xs font-mono font-bold tracking-wide shrink-0">
+          <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-mono font-bold tracking-wide shrink-0">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
             <span>AUTO-ADD</span>
           </div>
@@ -2425,7 +2427,7 @@ defineExpose({
             <button
               type="button"
               @click="stopCameraScanner"
-              class="absolute top-2 right-2 px-2.5 py-1 rounded-lg bg-black/70 hover:bg-black text-white text-3xs font-bold flex items-center gap-1 backdrop-blur-xs transition-colors cursor-pointer"
+              class="absolute top-2 right-2 px-2.5 py-1 rounded-lg bg-black/70 hover:bg-black text-white text-xs font-bold flex items-center gap-1 backdrop-blur-xs transition-colors cursor-pointer"
             >
               <CameraOff class="w-3.5 h-3.5 text-rose-400" />
               <span>Turn Off Camera</span>
@@ -2464,8 +2466,9 @@ defineExpose({
                 <ScanBarcode class="w-4 h-4 text-cta" />
               </div>
             </div>
-            <p v-if="scannerErrorMsg" class="text-xs text-destructive font-medium flex items-center gap-1">
-              ⚠ {{ scannerErrorMsg }}
+            <p v-if="scannerErrorMsg" class="text-xs text-destructive font-medium flex items-center gap-1.5">
+              <AlertTriangle class="w-3.5 h-3.5 shrink-0" />
+              <span>{{ scannerErrorMsg }}</span>
             </p>
           </div>
 
@@ -2480,7 +2483,7 @@ defineExpose({
                 <p class="text-xs font-bold text-foreground">
                   Matching Products ({{ scanSuggestions.length }})
                 </p>
-                <p class="text-3xs text-muted-foreground truncate">
+                <p class="text-xs text-muted-foreground truncate">
                   Matches for "<span class="font-mono font-semibold text-foreground">{{ scanSuggestionsQuery }}</span>" — click to select
                 </p>
               </div>
@@ -2517,7 +2520,7 @@ defineExpose({
                     <p class="text-xs font-bold text-foreground truncate group-hover:text-primary transition-colors">
                       {{ getSuggestionTitle(item) }}
                     </p>
-                    <p class="text-3xs text-muted-foreground font-mono truncate">
+                    <p class="text-xs text-muted-foreground font-mono truncate">
                       {{ getSuggestionCode(item) }} · {{ getSuggestionMeta(item) }}
                     </p>
                   </div>
@@ -2536,7 +2539,7 @@ defineExpose({
           <div class="flex flex-col gap-2">
             <div class="flex items-center justify-between text-xs font-bold text-muted-foreground">
               <span>Session Scanned Feed ({{ sessionScans.filter(s => s.success).length }})</span>
-              <span v-if="sessionScans.length" class="text-3xs text-muted-foreground">Latest on top</span>
+              <span v-if="sessionScans.length" class="text-xs text-muted-foreground">Latest on top</span>
             </div>
 
             <div class="h-40 overflow-y-auto border border-border rounded-lg bg-surface-subtle/50 p-2 divide-y divide-border/60">
@@ -2546,7 +2549,7 @@ defineExpose({
               >
                 <ScanBarcode class="w-7 h-7 text-muted-foreground/50 mb-1" />
                 <p class="font-bold text-foreground">Ready for scans</p>
-                <p class="text-3xs text-muted-foreground mt-0.5">Scan or type items continuously.</p>
+                <p class="text-xs text-muted-foreground mt-0.5">Scan or type items continuously.</p>
               </div>
 
               <div
@@ -2557,20 +2560,21 @@ defineExpose({
               >
                 <div class="flex items-center gap-2 min-w-0">
                   <div
-                    class="w-4.5 h-4.5 rounded-full flex items-center justify-center shrink-0 text-3xs font-bold font-mono"
+                    class="w-5 h-5 rounded-full flex items-center justify-center shrink-0"
                     :class="item.success ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400' : 'bg-destructive/20 text-destructive'"
                   >
-                    {{ item.success ? '✓' : '✕' }}
+                    <Check v-if="item.success" class="w-3 h-3" />
+                    <X v-else class="w-3 h-3" />
                   </div>
                   <div class="min-w-0">
                     <p class="font-bold text-foreground truncate">{{ item.name }}</p>
-                    <p class="text-3xs text-muted-foreground font-mono">{{ item.sku }} · {{ item.time }}</p>
+                    <p class="text-xs text-muted-foreground font-mono">{{ item.sku }} · {{ item.time }}</p>
                   </div>
                 </div>
 
                 <div class="text-right shrink-0">
-                  <span v-if="item.success" class="font-mono font-bold text-primary">{{ formatMoney(item.price) }}</span>
-                  <span v-else class="text-3xs text-destructive font-semibold">{{ item.error }}</span>
+                  <span v-if="item.success" class="font-mono font-bold text-primary tabular-nums">{{ formatMoney(item.price) }}</span>
+                  <span v-else class="text-xs text-destructive font-semibold">{{ item.error }}</span>
                 </div>
               </div>
             </div>
@@ -2634,7 +2638,7 @@ defineExpose({
                 <p class="text-xs font-bold text-foreground truncate group-hover:text-primary transition-colors">
                   {{ getSuggestionTitle(item) }}
                 </p>
-                <p class="text-3xs text-muted-foreground font-mono truncate mt-0.5">
+                <p class="text-xs text-muted-foreground font-mono truncate mt-0.5">
                   {{ getSuggestionCode(item) }} · {{ getSuggestionMeta(item) }}
                 </p>
               </div>

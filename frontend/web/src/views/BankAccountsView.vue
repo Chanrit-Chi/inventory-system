@@ -373,7 +373,7 @@ onMounted(load)
                 {{ a.currency }}
               </TableCell>
               <TableCell>
-                <Badge v-if="a.is_default" variant="success" class="text-[10px] px-2 py-0.5 gap-1">
+                <Badge v-if="a.is_default" variant="success" class="text-xs px-2 py-0.5 gap-1">
                   <CheckCircle2 :size="11" />
                   <span>Default</span>
                 </Badge>
@@ -470,7 +470,7 @@ onMounted(load)
                 </Button>
               </div>
             </div>
-            <p class="text-[10px] text-muted-foreground">
+            <p class="text-xs text-muted-foreground">
               Upload PNG/SVG/JPG, or leave empty to auto-detect ABA, ACLEDA, Wing, Canadia, Bakong, Sathapana, Prince, Chip Mong.
             </p>
           </div>
@@ -526,7 +526,7 @@ onMounted(load)
                 type="button"
                 @click="editing.color = preset.hex"
                 :class="[
-                  'px-2 py-1 rounded-md text-[11px] font-semibold border flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs',
+                  'px-2 py-1 rounded-md text-xs font-semibold border flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs',
                   editing.color === preset.hex
                     ? 'border-primary ring-2 ring-primary/25 text-foreground bg-surface'
                     : 'border-border text-muted-foreground bg-surface-subtle hover:text-foreground'
@@ -545,7 +545,7 @@ onMounted(load)
                 <QrCode :size="13" class="text-primary" />
                 <span>Customer Payment QR Code (Optional)</span>
               </label>
-              <span class="text-[10px] text-muted-foreground">For KHQR scan slips</span>
+              <span class="text-xs text-muted-foreground">For KHQR scan slips</span>
             </div>
 
             <div class="flex items-center gap-2">
@@ -587,7 +587,7 @@ onMounted(load)
             <div class="flex items-center justify-between p-2 rounded-lg border border-border bg-surface">
               <div>
                 <span class="text-xs font-semibold text-foreground block">Default Account</span>
-                <span class="text-[10px] text-muted-foreground">Primary account for POS & Invoices</span>
+                <span class="text-xs text-muted-foreground">Primary account for POS & Invoices</span>
               </div>
               <Switch
                 :checked="editing.is_default"
@@ -598,7 +598,7 @@ onMounted(load)
             <div class="flex items-center justify-between p-2 rounded-lg border border-border bg-surface">
               <div>
                 <span class="text-xs font-semibold text-foreground block">Active Status</span>
-                <span class="text-[10px] text-muted-foreground">Visible at POS checkout</span>
+                <span class="text-xs text-muted-foreground">Visible at POS checkout</span>
               </div>
               <Switch
                 :checked="editing.is_active"
@@ -629,7 +629,7 @@ onMounted(load)
             Cancel
           </Button>
           <Button variant="destructive" :disabled="isDeleting" @click="executeDelete">
-            <span v-if="isDeleting" class="animate-spin mr-1.5">⏳</span>
+            <span v-if="isDeleting" class="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin mr-1.5" />
             <span>{{ isDeleting ? 'Deleting…' : 'Delete Account' }}</span>
           </Button>
         </DialogFooter>

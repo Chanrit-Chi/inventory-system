@@ -331,7 +331,7 @@ onActivated(() => {
                 {{ inv.customer_name }}
               </TableCell>
               <TableCell>
-                <Badge :variant="statusBadge(inv.status).variant" class="text-[11px] px-2 py-0.5">
+                <Badge :variant="statusBadge(inv.status).variant" class="text-xs px-2 py-0.5">
                   {{ statusBadge(inv.status).label }}
                 </Badge>
               </TableCell>
@@ -506,7 +506,7 @@ onActivated(() => {
             Cancel
           </Button>
           <Button variant="destructive" :disabled="isDeleting" @click="executeDelete">
-            <span v-if="isDeleting" class="animate-spin mr-1.5">⏳</span>
+            <span v-if="isDeleting" class="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin mr-1.5" />
             <span>{{ isDeleting ? 'Deleting…' : 'Delete Invoice' }}</span>
           </Button>
         </DialogFooter>

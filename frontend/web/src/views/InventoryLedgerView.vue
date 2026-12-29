@@ -704,11 +704,11 @@ onBeforeRouteLeave(() => {
                     <Badge
                       v-if="product.category"
                       variant="primary"
-                      class="text-[11px] px-1.5 py-0.5 rounded-md shrink-0"
+                      class="text-xs px-1.5 py-0.5 rounded-md shrink-0"
                     >
                       {{ product.category.name }}
                     </Badge>
-                    <span class="text-[11px] text-muted-foreground font-medium shrink-0">
+                    <span class="text-xs text-muted-foreground font-medium shrink-0">
                       ({{ product.variants.length }} var{{ product.variants.length === 1 ? '' : 's' }} · {{ isExpanded(product.id) ? 'Hide' : 'Show' }})
                     </span>
                   </div>
@@ -716,7 +716,7 @@ onBeforeRouteLeave(() => {
 
                 <!-- SKU Col (Summary indicator) -->
                 <td class="px-2.5 py-2.5 text-xs text-muted-foreground font-mono whitespace-nowrap">
-                  <span class="px-1.5 py-0.5 rounded-md bg-card border border-border text-[11px]">
+                  <span class="px-1.5 py-0.5 rounded-md bg-card border border-border text-xs">
                     {{ product.variants.length }} SKUs
                   </span>
                 </td>
@@ -735,23 +735,23 @@ onBeforeRouteLeave(() => {
 
                 <!-- Group Reorder Alert -->
                 <td class="px-2.5 py-2.5 text-right font-mono text-xs text-muted-foreground whitespace-nowrap hidden sm:table-cell">
-                  <span v-if="productStats(product).low + productStats(product).out > 0" class="text-amber-600 dark:text-amber-400 font-bold text-[11px]">
+                  <span v-if="productStats(product).low + productStats(product).out > 0" class="text-amber-600 dark:text-amber-400 font-bold text-xs">
                     {{ productStats(product).low + productStats(product).out }} need restock
                   </span>
-                  <span v-else class="text-muted-foreground text-[11px]">
+                  <span v-else class="text-muted-foreground text-xs">
                     Healthy
                   </span>
                 </td>
 
                 <!-- Worst Status Badge -->
                 <td class="px-2.5 py-2.5 text-center whitespace-nowrap">
-                  <Badge v-if="productStats(product).worstStatus === 'out'" variant="destructive" class="text-[11px] px-2 py-0.5 font-semibold">
+                  <Badge v-if="productStats(product).worstStatus === 'out'" variant="destructive" class="text-xs px-2 py-0.5 font-semibold">
                     Out of Stock
                   </Badge>
-                  <Badge v-else-if="productStats(product).worstStatus === 'low'" variant="warning" class="text-[11px] px-2 py-0.5 font-semibold">
+                  <Badge v-else-if="productStats(product).worstStatus === 'low'" variant="warning" class="text-xs px-2 py-0.5 font-semibold">
                     Low Stock
                   </Badge>
-                  <Badge v-else variant="success" class="text-[11px] px-2 py-0.5 font-semibold">
+                  <Badge v-else variant="success" class="text-xs px-2 py-0.5 font-semibold">
                     In Stock
                   </Badge>
                 </td>
@@ -804,14 +804,14 @@ onBeforeRouteLeave(() => {
 
                   <!-- Variant SKU -->
                   <td class="px-2.5 py-2 font-mono text-xs whitespace-nowrap">
-                    <span class="px-1.5 py-0.5 rounded-md bg-card border border-border text-foreground text-[11px]">
+                    <span class="px-1.5 py-0.5 rounded-md bg-card border border-border text-foreground text-xs">
                       {{ variant.sku }}
                     </span>
                   </td>
 
                   <!-- Barcode -->
                   <td class="px-2.5 py-2 font-mono text-xs whitespace-nowrap hidden md:table-cell">
-                    <span v-if="variant.barcode" class="px-1.5 py-0.5 rounded-md bg-card border border-border text-foreground text-[11px]">
+                    <span v-if="variant.barcode" class="px-1.5 py-0.5 rounded-md bg-card border border-border text-foreground text-xs">
                       {{ variant.barcode }}
                     </span>
                     <span v-else class="text-muted-foreground">—</span>
@@ -829,7 +829,7 @@ onBeforeRouteLeave(() => {
 
                   <!-- Variant Stock Status Badge -->
                   <td class="px-2.5 py-2 text-center whitespace-nowrap">
-                    <Badge :variant="stockBadge(variant)" class="text-[11px] px-2 py-0.5 font-semibold">
+                    <Badge :variant="stockBadge(variant)" class="text-xs px-2 py-0.5 font-semibold">
                       {{ stockLabel(variant) }}
                     </Badge>
                   </td>
@@ -889,7 +889,7 @@ onBeforeRouteLeave(() => {
             <Badge variant="success" class="text-xs">ACID Ledger</Badge>
           </div>
           <DialogDescription>
-            All stock mutations in OmniPOS are atomic and strictly recorded in the stock movements ledger with quantity snapshots.
+            All stock mutations in KC Shop are atomic and strictly recorded in the stock movements ledger with quantity snapshots.
           </DialogDescription>
         </DialogHeader>
 

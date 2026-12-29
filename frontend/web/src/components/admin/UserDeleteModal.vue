@@ -53,7 +53,7 @@ const emit = defineEmits<{
           :disabled="loading || user?.role === 'SUPER_ADMIN'"
           @click="emit('confirm')"
         >
-          <span v-if="loading" class="animate-spin mr-1">⏳</span>
+          <span v-if="loading" class="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin mr-1" />
           <span>{{ loading ? 'Deleting…' : 'Delete Staff Account' }}</span>
         </Button>
       </DialogFooter>

@@ -41,15 +41,15 @@ const emit = defineEmits<{
         <!-- Summary Badge Box -->
         <div class="grid grid-cols-3 gap-2 bg-muted/40 p-3 rounded-lg border border-border text-center">
           <div>
-            <span class="text-3xs text-muted-foreground block">Total Accrued</span>
+            <span class="text-xs text-muted-foreground block">Total Accrued</span>
             <span class="text-xs font-bold text-emerald-600 font-mono">+{{ formatMoney(historyStaff.total_accrued) }}</span>
           </div>
           <div>
-            <span class="text-3xs text-muted-foreground block">Disbursed</span>
+            <span class="text-xs text-muted-foreground block">Disbursed</span>
             <span class="text-xs font-bold text-amber-600 font-mono">-{{ formatMoney(historyStaff.total_disbursed) }}</span>
           </div>
           <div>
-            <span class="text-3xs text-muted-foreground block">Available</span>
+            <span class="text-xs text-muted-foreground block">Available</span>
             <span class="text-xs font-bold text-primary font-mono">{{ formatMoney(historyStaff.available_balance) }}</span>
           </div>
         </div>
@@ -64,9 +64,9 @@ const emit = defineEmits<{
             <div>
               <div class="font-semibold text-foreground flex items-center gap-2">
                 <span>{{ payout.payout_date ? new Date(payout.payout_date).toLocaleDateString() : 'N/A' }}</span>
-                <Badge variant="outline" class="text-[10px] px-1.5 py-0">{{ payout.payment_method || 'Cash' }}</Badge>
+                <Badge variant="outline" class="text-xs px-1.5 py-0">{{ payout.payment_method || 'Cash' }}</Badge>
               </div>
-              <div class="text-muted-foreground text-3xs mt-0.5">{{ payout.notes || '13th Month / Seniority Payout' }}</div>
+              <div class="text-muted-foreground text-xs mt-0.5">{{ payout.notes || '13th Month / Seniority Payout' }}</div>
             </div>
             <div class="font-mono font-bold text-amber-600 text-sm text-right">
               -{{ formatMoney(payout.amount) }}

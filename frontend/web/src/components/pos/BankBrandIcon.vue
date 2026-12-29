@@ -187,7 +187,7 @@ const bankType = computed<'custom' | 'cash' | 'aba' | 'acleda' | 'wing' | 'canad
   <!-- 11. Generic Bank / Payment -->
   <div
     v-else
-    class="rounded-lg bg-[#FAF7F2] border border-[#E8E2D9] text-[#924C00] flex items-center justify-center shrink-0 shadow-2xs font-bold"
+    class="rounded-lg bg-surface-subtle border border-border text-primary flex items-center justify-center shrink-0 shadow-2xs font-bold"
     :style="{ width: `${size + 10}px`, height: `${size + 10}px` }"
   >
     <Landmark :size="size" class="stroke-[2]" />

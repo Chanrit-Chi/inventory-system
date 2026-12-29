@@ -468,7 +468,7 @@ onActivated(() => {
                 {{ fmtMoney(q.total_amount) }}
               </TableCell>
               <TableCell>
-                <Badge :variant="statusBadgeVariant(q.status)" class="text-[11px] px-2 py-0.5 uppercase">
+                <Badge :variant="statusBadgeVariant(q.status)" class="text-xs px-2 py-0.5 uppercase">
                   {{ q.status }}
                 </Badge>
               </TableCell>

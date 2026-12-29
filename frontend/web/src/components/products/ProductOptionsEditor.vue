@@ -156,7 +156,7 @@ function isSelected(opt: ProductOptionItem, val: string): boolean {
             Product Options
           </h3>
         </div>
-        <p class="text-[11px] text-muted-foreground">
+        <p class="text-xs text-muted-foreground">
           Non-stock choices picked at POS (e.g. Color, Material, Fit) without creating extra SKU rows.
         </p>
       </div>
@@ -228,7 +228,7 @@ function isSelected(opt: ProductOptionItem, val: string): boolean {
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <span class="text-xs font-bold text-foreground">{{ opt.name }}</span>
-            <span class="text-[11px] font-mono text-muted-foreground">
+            <span class="text-xs font-mono text-muted-foreground">
               {{ opt.values.length }} selected
             </span>
           </div>
@@ -236,7 +236,7 @@ function isSelected(opt: ProductOptionItem, val: string): boolean {
             <button
               v-if="getAttributeSuggestions(opt.name).length > 0"
               type="button"
-              class="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+              class="text-xs font-semibold text-primary hover:underline cursor-pointer"
               @click="selectAllValues(opt.name)"
             >
               All
@@ -244,7 +244,7 @@ function isSelected(opt: ProductOptionItem, val: string): boolean {
             <button
               v-if="opt.values.length > 0"
               type="button"
-              class="text-[11px] font-semibold text-muted-foreground hover:text-foreground hover:underline cursor-pointer"
+              class="text-xs font-semibold text-muted-foreground hover:text-foreground hover:underline cursor-pointer"
               @click="clearValues(opt.name)"
             >
               Clear

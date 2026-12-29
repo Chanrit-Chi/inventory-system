@@ -147,7 +147,7 @@ function close() {
               </div>
               <div>
                 <h3 class="text-sm font-bold text-foreground">Select Delivery Zone</h3>
-                <p class="text-3xs text-muted-foreground">Choose shipping zone and customize negotiated rate</p>
+                <p class="text-xs text-muted-foreground">Choose shipping zone and customize negotiated rate</p>
               </div>
             </div>
             <button
@@ -195,7 +195,7 @@ function close() {
                 </div>
                 <div>
                   <span class="text-xs font-bold block">{{ zone.name || zone.zone_name || 'Standard Zone' }}</span>
-                  <div class="flex items-center gap-2 text-3xs text-muted-foreground mt-0.5">
+                  <div class="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
                     <span v-if="zone.id === 'custom'" class="flex items-center gap-0.5 text-primary font-medium">
                       <SlidersHorizontal class="w-3 h-3 text-primary" />
                       Manual negotiated price
@@ -215,7 +215,7 @@ function close() {
                 <span v-else class="text-xs font-mono font-bold block text-foreground">
                   ${{ (parseFloat(String(zone.cost ?? zone.fee ?? 0)) || 0).toFixed(2) }}
                 </span>
-                <span class="text-[9px] text-muted-foreground uppercase font-bold">
+                <span class="text-xs text-muted-foreground uppercase font-bold">
                   {{ zone.id === 'custom' ? 'Custom Rate' : 'Standard Rate' }}
                 </span>
               </div>
@@ -229,10 +229,10 @@ function close() {
           <!-- Bottom Panel: Negotiated / Custom Delivery Cost Adjustment -->
           <div v-if="currentSelectedZone" class="p-4 bg-surface-subtle border-t border-border space-y-3">
             <div class="flex items-center justify-between">
-              <label class="block text-3xs font-bold text-foreground uppercase tracking-wider">
+              <label class="block text-xs font-bold text-foreground uppercase tracking-wider">
                 Negotiated Shipping Rate ($)
               </label>
-              <span class="text-3xs text-muted-foreground">
+              <span class="text-xs text-muted-foreground">
                 Zone: <strong class="text-foreground">{{ currentSelectedZone.name || currentSelectedZone.zone_name }}</strong>
               </span>
             </div>
@@ -256,7 +256,7 @@ function close() {
                 <button
                   type="button"
                   @click="setPresetFee(0)"
-                  class="px-2.5 py-2 rounded-xl text-3xs font-bold bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30 transition-colors cursor-pointer"
+                  class="px-2.5 py-2 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30 transition-colors cursor-pointer"
                   title="Waive shipping (Free)"
                 >
                   Free ($0)
@@ -265,7 +265,7 @@ function close() {
                   v-if="currentSelectedZone.id !== 'custom'"
                   type="button"
                   @click="setPresetFee(parseFloat(String(currentSelectedZone?.cost ?? currentSelectedZone?.fee ?? 0)) || 0)"
-                  class="px-2.5 py-2 rounded-xl text-3xs font-bold bg-card text-muted-foreground border border-border hover:bg-surface-subtle transition-colors cursor-pointer"
+                  class="px-2.5 py-2 rounded-xl text-xs font-bold bg-card text-muted-foreground border border-border hover:bg-surface-subtle transition-colors cursor-pointer"
                   title="Reset to standard rate"
                 >
                   Standard

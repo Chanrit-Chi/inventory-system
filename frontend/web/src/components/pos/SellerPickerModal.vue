@@ -117,7 +117,7 @@ function close() {
           </div>
           <div>
             <h3 class="text-sm font-bold text-foreground font-display">Assign Sales Representative</h3>
-            <p class="text-3xs text-muted-foreground">Select staff member who receives incentive & commission credit</p>
+            <p class="text-xs text-muted-foreground">Select staff member who receives incentive & commission credit</p>
           </div>
         </div>
 
@@ -159,12 +159,12 @@ function close() {
           class="w-full px-3 py-2 rounded-xl bg-cta-muted border border-border-strong hover:bg-accent text-primary text-xs font-bold flex items-center justify-between transition-colors shadow-2xs cursor-pointer group"
         >
           <div class="flex items-center gap-2">
-            <div class="w-5 h-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-3xs font-bold">
+            <div class="w-5 h-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold">
               <RotateCcw class="w-3 h-3" />
             </div>
             <span>Reset to Me ({{ meUser?.name || authStore.user?.name || 'Logged-in User' }})</span>
           </div>
-          <span class="text-3xs font-mono bg-card px-2 py-0.5 rounded text-primary border border-border-strong">
+          <span class="text-xs font-mono bg-card px-2 py-0.5 rounded text-primary border border-border-strong">
             Default (Self)
           </span>
         </button>
@@ -178,7 +178,7 @@ function close() {
         >
           <User class="w-8 h-8 mx-auto text-muted-foreground/40" />
           <p class="font-bold text-foreground">No staff members found</p>
-          <p class="text-3xs text-muted-foreground">Try adjusting your search query.</p>
+          <p class="text-xs text-muted-foreground">Try adjusting your search query.</p>
         </div>
 
         <button
@@ -212,12 +212,12 @@ function close() {
                 <span class="text-xs font-bold text-foreground truncate">{{ member.name }}</span>
                 <span
                   v-if="String(member.id) === String(effectiveUserId)"
-                  class="px-1.5 py-0.2 rounded-full bg-primary text-primary-foreground text-3xs font-bold uppercase tracking-wider"
+                  class="px-1.5 py-0.2 rounded-full bg-primary text-primary-foreground text-xs font-bold uppercase tracking-wider"
                 >
                   Me
                 </span>
               </div>
-              <div class="flex items-center gap-1.5 text-3xs text-muted-foreground font-mono mt-0.5 truncate">
+              <div class="flex items-center gap-1.5 text-xs text-muted-foreground font-mono mt-0.5 truncate">
                 <span>{{ member.role || 'Staff' }}</span>
                 <span v-if="member.department">· {{ member.department }}</span>
                 <span v-if="member.email" class="hidden sm:inline">· {{ member.email }}</span>
@@ -243,7 +243,7 @@ function close() {
 
       <!-- Footer -->
       <div class="px-5 py-3 bg-surface-subtle border-t border-border flex items-center justify-between">
-        <span class="text-3xs text-muted-foreground">
+        <span class="text-xs text-muted-foreground">
           <Sparkles class="w-3 h-3 inline text-primary mr-1" />
           Attributed seller receives commission and daily settlement credits
         </span>

@@ -108,7 +108,7 @@ function close() {
   <Modal :model-value="modelValue" title="Customer Lookup" description="Find a customer by phone number" size="md" @update:model-value="close">
     <div class="space-y-3.5">
       <div class="flex flex-col gap-1">
-        <label class="text-3xs font-bold uppercase tracking-wider text-muted-foreground">Phone number</label>
+        <label class="text-xs font-bold uppercase tracking-wider text-muted-foreground">Phone number</label>
         <input
           v-model="localPhone"
           type="tel"
@@ -120,7 +120,7 @@ function close() {
       </div>
 
       <div class="flex flex-col gap-1">
-        <label class="text-3xs font-bold uppercase tracking-wider text-muted-foreground">Customer Name</label>
+        <label class="text-xs font-bold uppercase tracking-wider text-muted-foreground">Customer Name</label>
         <input
           v-model="localName"
           type="text"
@@ -142,8 +142,8 @@ function close() {
         <div class="flex items-start justify-between">
           <div>
             <p class="font-bold text-xs text-foreground">{{ matchedCustomer.name }}</p>
-            <p class="text-3xs font-mono text-muted-foreground">{{ matchedCustomer.phone }}</p>
-            <p v-if="matchedCustomer.email" class="text-3xs text-muted-foreground">{{ matchedCustomer.email }}</p>
+            <p class="text-xs font-mono text-muted-foreground">{{ matchedCustomer.phone }}</p>
+            <p v-if="matchedCustomer.email" class="text-xs text-muted-foreground">{{ matchedCustomer.email }}</p>
           </div>
           <Badge
             v-if="loyaltyStyle"
@@ -154,7 +154,7 @@ function close() {
             <span>{{ loyaltyStyle.label }}</span>
           </Badge>
         </div>
-        <p v-if="matchedCustomer.address" class="text-3xs text-muted-foreground">📍 {{ matchedCustomer.address }}</p>
+        <p v-if="matchedCustomer.address" class="text-xs text-muted-foreground">📍 {{ matchedCustomer.address }}</p>
         <button
           class="text-xs text-primary hover:underline font-semibold cursor-pointer"
           @click="handleReset"
@@ -166,7 +166,7 @@ function close() {
       </div>
 
       <div v-if="suggestions.length > 0 && !matchedCustomer" class="space-y-1.5">
-        <p class="text-3xs font-bold text-muted-foreground uppercase tracking-wider">Matching Customers</p>
+        <p class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Matching Customers</p>
         <button
           v-for="cust in suggestions"
           :key="cust.id"
@@ -175,7 +175,7 @@ function close() {
         >
           <div>
             <p class="font-bold text-xs text-foreground">{{ cust.name }}</p>
-            <p class="text-3xs font-mono text-muted-foreground">{{ cust.phone }}</p>
+            <p class="text-xs font-mono text-muted-foreground">{{ cust.phone }}</p>
           </div>
           <svg class="h-3.5 w-3.5 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M9 5l7 7-7 7"/>

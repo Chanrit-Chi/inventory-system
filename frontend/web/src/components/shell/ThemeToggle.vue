@@ -11,13 +11,13 @@ const themeOptions: Array<{ mode: ThemeMode; label: string; icon: any; desc: str
     mode: 'light',
     label: 'Light Mode',
     icon: Sun,
-    desc: 'Warm Cream & Amber retail canvas',
+    desc: 'Crisp Slate Ops light canvas',
   },
   {
     mode: 'dark',
     label: 'Dark Mode',
     icon: Moon,
-    desc: 'Warm Obsidian & Radiant Amber',
+    desc: 'High-contrast Slate dark workspace',
   },
   {
     mode: 'system',
@@ -112,7 +112,7 @@ onUnmounted(() => {
   height: 36px;
   border-radius: var(--radius-md, 8px);
   border: 1px solid var(--color-border, #E8E2D9);
-  background: var(--color-surface-subtle, #FAF7F2);
+  background: var(--color-surface-subtle, #F8FAFC);
   color: var(--color-secondary-foreground, #574335);
   display: flex;
   align-items: center;
@@ -126,7 +126,7 @@ onUnmounted(() => {
 .theme-toggle-btn--active {
   background: var(--color-card, #FFFFFF);
   border-color: var(--color-border-strong, #FFDCC4);
-  color: var(--color-cta, #FF8800);
+  color: var(--color-cta, #C2410C);
 }
 
 .theme-icon-sun {
@@ -163,7 +163,7 @@ onUnmounted(() => {
   letter-spacing: 0.06em;
   color: var(--color-muted-foreground, #6B6358);
   border-bottom: 1px solid var(--color-border, #E8E2D9);
-  background: var(--color-surface-subtle, #FAF7F2);
+  background: var(--color-surface-subtle, #F8FAFC);
 }
 
 .theme-dropdown-list {
@@ -188,7 +188,7 @@ onUnmounted(() => {
 }
 
 .theme-dropdown-item:hover {
-  background-color: var(--color-muted, #FAF7F2);
+  background-color: var(--color-muted, #F8FAFC);
 }
 
 .theme-dropdown-item--active {
@@ -260,7 +260,7 @@ onUnmounted(() => {
 
 .theme-check-icon {
   flex-shrink: 0;
-  color: var(--color-cta, #FF8800);
+  color: var(--color-cta, #C2410C);
 }
 
 /* Transitions */
