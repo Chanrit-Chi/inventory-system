@@ -50,33 +50,45 @@ export const StaffManagementTab: React.FC<StaffManagementTabProps> = ({
   onDeleteUser,
   onResetPassword,
 }) => {
+  const [statusFilter, setStatusFilter] = React.useState<'ACTIVE' | 'INACTIVE' | 'ALL'>('ACTIVE')
   const [staffFilter, setStaffFilter] = React.useState<'ALL' | 'OPERATIONAL' | 'TEST'>('ALL')
 
+  const isUserActive = (u: UserAccount) => u.isActive !== false && (u as any).is_active !== false
+
+  const activeCount = React.useMemo(() => users.filter(isUserActive).length, [users])
+  const inactiveCount = React.useMemo(() => users.filter((u) => !isUserActive(u)).length, [users])
+
+  const statusScopedUsers = React.useMemo(() => {
+    if (statusFilter === 'ACTIVE') return users.filter(isUserActive)
+    if (statusFilter === 'INACTIVE') return users.filter((u) => !isUserActive(u))
+    return users
+  }, [users, statusFilter])
+
   const operationalCount = React.useMemo(() => {
-    return users.filter((u) => {
+    return statusScopedUsers.filter((u) => {
       const isSuper = u.role === 'SUPER_ADMIN' || (u.role as string) === 'SUPERADMIN'
       const isTest = u.is_test_account === true || u.isTestAccount === true
       return !isSuper && !isTest
     }).length
-  }, [users])
+  }, [statusScopedUsers])
 
   const testCount = React.useMemo(() => {
-    return users.filter((u) => u.is_test_account === true || u.isTestAccount === true).length
-  }, [users])
+    return statusScopedUsers.filter((u) => u.is_test_account === true || u.isTestAccount === true).length
+  }, [statusScopedUsers])
 
   const displayedUsers = React.useMemo(() => {
     if (staffFilter === 'OPERATIONAL') {
-      return users.filter((u) => {
+      return statusScopedUsers.filter((u) => {
         const isSuper = u.role === 'SUPER_ADMIN' || (u.role as string) === 'SUPERADMIN'
         const isTest = u.is_test_account === true || u.isTestAccount === true
         return !isSuper && !isTest
       })
     }
     if (staffFilter === 'TEST') {
-      return users.filter((u) => u.is_test_account === true || u.isTestAccount === true)
+      return statusScopedUsers.filter((u) => u.is_test_account === true || u.isTestAccount === true)
     }
-    return users
-  }, [users, staffFilter])
+    return statusScopedUsers
+  }, [statusScopedUsers, staffFilter])
 
   if (usersLoading && users.length === 0) {
     return (
@@ -89,6 +101,34 @@ export const StaffManagementTab: React.FC<StaffManagementTabProps> = ({
 
   return (
     <View>
+      {/* Status Filter Chips (Default: Active only) */}
+      <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}>
+        <TouchableOpacity
+          style={[styles.rolePickBtn, { flex: 1.1, paddingVertical: 6 }, statusFilter === 'ACTIVE' && styles.rolePickBtnActive]}
+          onPress={() => setStatusFilter('ACTIVE')}
+        >
+          <Text style={[styles.rolePickText, statusFilter === 'ACTIVE' && styles.rolePickTextActive]}>
+            Active ({activeCount})
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.rolePickBtn, { flex: 1.1, paddingVertical: 6 }, statusFilter === 'INACTIVE' && styles.rolePickBtnActive]}
+          onPress={() => setStatusFilter('INACTIVE')}
+        >
+          <Text style={[styles.rolePickText, statusFilter === 'INACTIVE' && styles.rolePickTextActive]}>
+            Inactive ({inactiveCount})
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.rolePickBtn, { flex: 0.9, paddingVertical: 6 }, statusFilter === 'ALL' && styles.rolePickBtnActive]}
+          onPress={() => setStatusFilter('ALL')}
+        >
+          <Text style={[styles.rolePickText, statusFilter === 'ALL' && styles.rolePickTextActive]}>
+            All ({users.length})
+          </Text>
+        </TouchableOpacity>
+      </View>
+
       {/* Account Type Filter Chips */}
       <View style={{ flexDirection: 'row', gap: 6, marginBottom: 12 }}>
         <TouchableOpacity
@@ -96,11 +136,11 @@ export const StaffManagementTab: React.FC<StaffManagementTabProps> = ({
           onPress={() => setStaffFilter('ALL')}
         >
           <Text style={[styles.rolePickText, staffFilter === 'ALL' && styles.rolePickTextActive]}>
-            All ({users.length})
+            All Types ({statusScopedUsers.length})
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.rolePickBtn, { flex: 1.2, paddingVertical: 6 }, staffFilter === 'OPERATIONAL' && styles.rolePickBtnActive]}
+          style={[styles.rolePickBtn, { flex: 1.1, paddingVertical: 6 }, staffFilter === 'OPERATIONAL' && styles.rolePickBtnActive]}
           onPress={() => setStaffFilter('OPERATIONAL')}
         >
           <Text style={[styles.rolePickText, staffFilter === 'OPERATIONAL' && styles.rolePickTextActive]}>
@@ -108,7 +148,7 @@ export const StaffManagementTab: React.FC<StaffManagementTabProps> = ({
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.rolePickBtn, { flex: 1.2, paddingVertical: 6 }, staffFilter === 'TEST' && styles.rolePickBtnActive]}
+          style={[styles.rolePickBtn, { flex: 0.9, paddingVertical: 6 }, staffFilter === 'TEST' && styles.rolePickBtnActive]}
           onPress={() => setStaffFilter('TEST')}
         >
           <Text style={[styles.rolePickText, staffFilter === 'TEST' && styles.rolePickTextActive]}>
