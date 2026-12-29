@@ -3,14 +3,12 @@
 namespace App\Providers;
 
 use App\Events\InvoicePaymentRecorded;
-use App\Events\LowStockDetected;
 use App\Events\OrderCancelled;
 use App\Events\OrderPlaced;
 use App\Events\OrderStatusChanged;
 use App\Events\StockAdjusted;
 use App\Listeners\CheckLowStockThresholdListener;
 use App\Listeners\LogAuditTrailListener;
-use App\Listeners\SendLowStockNotificationsListener;
 use App\Listeners\SendOrderNotificationsListener;
 use App\Models\Invoice;
 use App\Models\Order;
@@ -56,7 +54,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(StockAdjusted::class, [LogAuditTrailListener::class, 'handle']);
         Event::listen(StockAdjusted::class, [CheckLowStockThresholdListener::class, 'handle']);
         Event::listen(InvoicePaymentRecorded::class, [LogAuditTrailListener::class, 'handle']);
-        Event::listen(LowStockDetected::class, [SendLowStockNotificationsListener::class, 'handle']);
+        // LowStockDetected -> SendLowStockNotificationsListener is auto-discovered by Laravel 12
 
         // Register observers for automatic audit log syncing
         StockMovement::observe(StockMovementObserver::class);
