@@ -27,6 +27,8 @@ import {
   Card,
   ImageUploader,
 } from '@/components/ui'
+import ProductOptionsEditor, { type ProductOptionItem } from '@/components/products/ProductOptionsEditor.vue'
+import { sortAttributeValues, sortVariants } from '@/utils/variantSort'
 
 const route = useRoute()
 const toast = useToast()
@@ -49,6 +51,22 @@ const form = ref({
   description: '',
   is_active: true,
 })
+
+const customOptions = ref<ProductOptionItem[]>([])
+const batchStockValue = ref<number>(0)
+
+function getSortedAttrValues(attr: Attribute) {
+  return sortAttributeValues(attr.values as any[], attr.name)
+}
+
+function applyBatchStockToAll() {
+  const qty = Math.max(0, parseInt(String(batchStockValue.value)) || 0)
+  variantRows.value = variantRows.value.map(v => ({
+    ...v,
+    quantity_on_hand: qty,
+  }))
+  toast.success(`Applied stock (${qty}) to all ${variantRows.value.length} variation(s).`)
+}
 
 const grossProfit = computed(() => {
   const p = parseFloat(form.value.purchase_price) || 0
@@ -340,7 +358,7 @@ function generateVariantsFromAttributes() {
     }
   })
 
-  variantRows.value = newRows
+  variantRows.value = sortVariants(newRows)
   toast.success(`Generated ${newRows.length} variant combination(s).`)
 }
 
@@ -438,7 +456,21 @@ async function loadProduct() {
         is_active: prod.is_active ?? true,
       }
 
-      variantRows.value = variantsToUse.map(v => ({
+      // Hydrate custom_options (supports array or object map)
+      const rawOpts = (prod as any).custom_options
+      if (Array.isArray(rawOpts)) {
+        customOptions.value = rawOpts
+          .filter((o: any) => o && o.name && Array.isArray(o.values))
+          .map((o: any) => ({ name: String(o.name), values: o.values.map((v: any) => String(v)) }))
+      } else if (rawOpts && typeof rawOpts === 'object') {
+        customOptions.value = Object.entries(rawOpts)
+          .filter(([, vals]) => Array.isArray(vals))
+          .map(([name, vals]) => ({ name, values: (vals as any[]).map(v => String(v)) }))
+      } else {
+        customOptions.value = []
+      }
+
+      variantRows.value = sortVariants(variantsToUse.map(v => ({
         id: v.id,
         sku: v.sku || '',
         name: (v as any).name || 'Standard',
@@ -449,7 +481,7 @@ async function loadProduct() {
         reorder_level: v.reorder_level,
         is_active: v.is_active ?? true,
         attributeValues: v.attributeValues || v.attribute_values || [],
-      }))
+      })))
 
       if (isVar) {
         rehydrateExistingAttributes(variantsToUse)
@@ -492,6 +524,9 @@ async function save() {
     description: form.value.description.trim() || null,
     is_active: form.value.is_active,
     product_type: form.value.product_type,
+    custom_options: customOptions.value
+      .filter(o => o.name.trim() && o.values.length > 0)
+      .map(o => ({ name: o.name.trim(), values: o.values })),
   }
 
   if (form.value.product_type === 'SIMPLE') {
@@ -997,7 +1032,7 @@ defineExpose({
                 <div v-if="isAttrActive(attr.id)" class="flex flex-wrap gap-1.5 mt-2.5 pt-2 border-t border-dashed border-border">
                   <button
                     type="button"
-                    v-for="val in attr.values"
+                    v-for="val in getSortedAttrValues(attr)"
                     :key="getValName(val)"
                     :id="`val-toggle-${getValName(val)}`"
                     class="px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer"
@@ -1061,6 +1096,14 @@ defineExpose({
         </Card>
       </div>
 
+      <!-- Dynamic Non-Stock Product Options (Color, Material, Fit, etc.) -->
+      <Card class="p-5 bg-card border-border shadow-2xs rounded-xl">
+        <ProductOptionsEditor
+          v-model="customOptions"
+          :attributes="attrStore.attributes"
+        />
+      </Card>
+
       <!-- Variable Product Variant Inventory Matrix -->
       <div v-if="form.product_type === 'VARIABLE'" class="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
         <div class="p-4 border-b border-border bg-surface-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1076,7 +1119,25 @@ defineExpose({
             </p>
           </div>
 
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <div v-if="variantRows.length > 0" class="flex items-center gap-1.5 pr-2 border-r border-border">
+              <span class="text-3xs text-muted-foreground whitespace-nowrap">Batch Stock:</span>
+              <Input
+                v-model.number="batchStockValue"
+                type="number"
+                min="0"
+                class="h-7.5 w-16 text-xs text-center font-mono"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                class="h-7.5 px-2 text-xs"
+                @click="applyBatchStockToAll"
+              >
+                Apply All
+              </Button>
+            </div>
             <Button
               type="button"
               variant="outline"

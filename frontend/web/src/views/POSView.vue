@@ -574,9 +574,28 @@ function handleProductClick(product: Product) {
   }
 }
 
-function handleVariantSelect(product: Product, variant: ProductVariant, qty: number) {
+function handleVariantSelect(
+  product: Product,
+  variant: ProductVariant,
+  qty: number,
+  selectedOptions?: Record<string, string>
+) {
   posStore.addToCart(product, variant, qty)
-  toast.success(`Added ${product.name} (${variant.sku}) to cart`)
+  const optsSummary =
+    selectedOptions && Object.keys(selectedOptions).length > 0
+      ? ` — ${Object.entries(selectedOptions).map(([k, v]) => `${k}: ${v}`).join(', ')}`
+      : ''
+  if (optsSummary) {
+    const addedItem = posStore.items.find(
+      (it) => it.product_id === product.id && (it.variant_id === variant.id || it.sku === variant.sku)
+    )
+    if (addedItem) {
+      addedItem.notes = addedItem.notes
+        ? `${addedItem.notes} | ${Object.entries(selectedOptions!).map(([k, v]) => `${k}: ${v}`).join(', ')}`
+        : Object.entries(selectedOptions!).map(([k, v]) => `${k}: ${v}`).join(', ')
+    }
+  }
+  toast.success(`Added ${product.name} (${variant.sku})${optsSummary} to cart`)
 }
 
 function handleIncrementCartItem(item: CartItem) {
@@ -1159,7 +1178,7 @@ async function processBarcode(code: string): Promise<boolean> {
         return false
       }
 
-      const resolvedProduct: Product = {
+      const resolvedProduct = {
         id: result.product.id,
         name: result.product.name,
         selling_price: sortedVariants[0].selling_price,
@@ -1168,7 +1187,8 @@ async function processBarcode(code: string): Promise<boolean> {
         prompt_variant_on_scan: result.product.prompt_variant_on_scan,
         category: result.product.category,
         image_url: result.product.image_url,
-      }
+        custom_options: (result.product as any).custom_options ?? null,
+      } as Product
       targetProduct = resolvedProduct
 
       if (sortedVariants.length > 1 || result.product?.prompt_variant_on_scan) {

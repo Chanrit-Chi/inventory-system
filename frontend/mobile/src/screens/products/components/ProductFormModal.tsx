@@ -8,6 +8,8 @@ import {
   ActivityIndicator,
   Switch,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
   useWindowDimensions,
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
@@ -126,7 +128,10 @@ export function ProductFormModal({
 
   return (
     <Modal visible={productModalOpen} transparent animationType="slide" onRequestClose={() => setProductModalOpen(false)}>
-      <View style={styles.modalOverlay}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.modalOverlay}
+      >
         <View
           style={[
             styles.modalSheet,
@@ -170,10 +175,11 @@ export function ProductFormModal({
 
           <ScrollView
             style={{ flex: 1 }}
-            contentContainerStyle={styles.formScrollContent}
+            contentContainerStyle={[styles.formScrollContent, { paddingBottom: 140 }]}
             showsVerticalScrollIndicator={true}
             nestedScrollEnabled={true}
             keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
           >
             {/* Product Photo Upload Section */}
             <View style={styles.formPhotoCard}>
@@ -1130,7 +1136,7 @@ export function ProductFormModal({
             handleConfirmAddCustomValue={handleConfirmAddCustomValue}
           />
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   )
 }

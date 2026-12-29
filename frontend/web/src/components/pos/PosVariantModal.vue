@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { X, Check, Package, AlertCircle, Search } from 'lucide-vue-next'
 import Badge from '@/components/ui/Badge.vue'
 import { sortVariants } from '@/utils/variantSort'
@@ -39,6 +39,7 @@ export interface Product {
   sku?: string | null
   category?: { id: string; name: string } | null
   variants?: ProductVariant[]
+  custom_options?: Array<{ name: string; values: string[] }> | Record<string, string[]> | string | null
   description?: string | null
 }
 
@@ -54,10 +55,51 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{
   'update:open': [value: boolean]
-  'select': [product: Product, variant: ProductVariant, quantity: number]
+  'select': [product: Product, variant: ProductVariant, quantity: number, selectedOptions?: Record<string, string>]
 }>()
 
 const quantities = ref<Record<string, number>>({})
+const selectedOptions = ref<Record<string, string>>({})
+
+const productCustomOptions = computed<Array<{ name: string; values: string[] }>>(() => {
+  const rawVal = props.product?.custom_options
+  if (!rawVal) return []
+  let raw: any = rawVal
+  if (typeof raw === 'string') {
+    try {
+      raw = JSON.parse(raw)
+    } catch {
+      return []
+    }
+  }
+  if (Array.isArray(raw)) {
+    return raw
+      .filter((o: any) => o && o.name && Array.isArray(o.values) && o.values.length > 0)
+      .map((o: any) => ({ name: String(o.name), values: o.values.map((v: any) => String(v)) }))
+  }
+  if (typeof raw === 'object' && raw !== null) {
+    return Object.entries(raw)
+      .filter(([, vals]) => Array.isArray(vals) && vals.length > 0)
+      .map(([name, vals]) => ({ name, values: (vals as any[]).map((v) => String(v)) }))
+  }
+  return []
+})
+
+watch(
+  () => [props.open, props.product?.id],
+  ([isOpen]) => {
+    if (isOpen) {
+      const defaults: Record<string, string> = {}
+      for (const opt of productCustomOptions.value) {
+        if (opt.values.length > 0) {
+          defaults[opt.name] = opt.values[0]
+        }
+      }
+      selectedOptions.value = defaults
+    }
+  },
+  { immediate: true }
+)
 const variantSearch = ref('')
 
 function getCartQuantity(v: ProductVariant): number {
@@ -162,7 +204,8 @@ function handleAddVariant(variant: ProductVariant) {
   if (!props.product) return
   const qty = getVariantQty(variant)
   if (qty <= 0) return
-  emit('select', props.product, variant, qty)
+  const hasOpts = Object.keys(selectedOptions.value).length > 0
+  emit('select', props.product, variant, qty, hasOpts ? { ...selectedOptions.value } : undefined)
   emit('update:open', false)
 }
 
@@ -221,6 +264,37 @@ function close() {
         >
           <X class="w-4 h-4" />
         </button>
+      </div>
+
+      <!-- Dynamic Non-Stock Product Options (e.g. Color, Fit, Material) -->
+      <div
+        v-if="productCustomOptions.length > 0"
+        class="px-5 py-3 border-b border-border/70 bg-surface-subtle/50 space-y-2.5"
+      >
+        <div v-for="opt in productCustomOptions" :key="opt.name" class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-3xs font-bold uppercase tracking-wider text-muted-foreground">
+              {{ opt.name }}
+            </span>
+            <span v-if="selectedOptions[opt.name]" class="text-3xs font-semibold text-primary">
+              {{ selectedOptions[opt.name] }}
+            </span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              v-for="val in opt.values"
+              :key="val"
+              type="button"
+              class="px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer"
+              :class="selectedOptions[opt.name] === val
+                ? 'bg-cta text-cta-foreground shadow-2xs'
+                : 'bg-card border border-border text-muted-foreground hover:border-cta hover:text-foreground'"
+              @click="selectedOptions[opt.name] = val"
+            >
+              {{ val }}
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- Quick Search Filter if more than 3 variants -->

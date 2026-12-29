@@ -22,6 +22,8 @@ import {
   Card,
   ImageUploader,
 } from '@/components/ui'
+import ProductOptionsEditor, { type ProductOptionItem } from '@/components/products/ProductOptionsEditor.vue'
+import { sortAttributeValues, sortVariants } from '@/utils/variantSort'
 
 const router = useRouter()
 const toast = useToast()
@@ -49,6 +51,12 @@ const form = ref({
   description: '',
   is_active: true,
 })
+
+const customOptions = ref<ProductOptionItem[]>([])
+
+function getSortedAttrValues(attr: Attribute) {
+  return sortAttributeValues(attr.values as any[], attr.name)
+}
 
 // Margin & Profit calculation
 const grossProfit = computed(() => {
@@ -271,17 +279,23 @@ const matrixPreview = computed<MatrixRow[]>(() => {
   const sPrice = parseFloat(form.value.selling_price) || 0
   const reorder = parseInt(form.value.default_reorder_level) || 5
 
-  return combinations.map(combo => {
-    const slug = combo.map(c => c.label.toUpperCase().replace(/\s+/g, '-')).join('-')
-    return {
-      sku: `${namePart}-${slug}`,
-      combination: combo.map(c => c.label),
-      purchasePrice: pPrice,
-      sellingPrice: sPrice,
-      reorderLevel: reorder,
-      rawCombo: combo,
-    }
-  })
+  return sortVariants(
+    combinations.map(combo => {
+      const slug = combo.map(c => c.label.toUpperCase().replace(/\s+/g, '-')).join('-')
+      return {
+        sku: `${namePart}-${slug}`,
+        combination: combo.map(c => c.label),
+        purchasePrice: pPrice,
+        sellingPrice: sPrice,
+        reorderLevel: reorder,
+        rawCombo: combo,
+        attribute_values: combo.map(c => ({
+          value_name: c.label,
+          attribute: { name: c.attributeName },
+        })),
+      }
+    })
+  )
 })
 
 // --- Submit ---
@@ -353,6 +367,11 @@ async function submit() {
       formData.append('attributes', JSON.stringify(attributes))
     }
 
+    const cleanedOptions = customOptions.value
+      .filter(o => o.name.trim() && o.values.length > 0)
+      .map(o => ({ name: o.name.trim(), values: o.values }))
+    formData.append('custom_options', JSON.stringify(cleanedOptions))
+
     try {
       await productStore.createProduct(formData)
       toast.success('Product created successfully! Redirecting…')
@@ -384,6 +403,10 @@ async function submit() {
     } else if (attributes.length > 0) {
       payload.attributes = attributes
     }
+
+    payload.custom_options = customOptions.value
+      .filter(o => o.name.trim() && o.values.length > 0)
+      .map(o => ({ name: o.name.trim(), values: o.values }))
 
     try {
       await productStore.createProduct(payload)
@@ -740,7 +763,7 @@ defineExpose({
             <div v-if="isAttrActive(attr.id)" class="flex flex-wrap gap-1.5 mt-3 pt-2.5 border-t border-dashed border-border">
               <button
                 type="button"
-                v-for="val in attr.values"
+                v-for="val in getSortedAttrValues(attr)"
                 :key="getValName(val)"
                 :id="`val-toggle-${getValName(val)}`"
                 :disabled="form.product_type === 'SIMPLE'"
@@ -761,6 +784,14 @@ defineExpose({
         </div>
       </Card>
     </div>
+
+    <!-- Dynamic Non-Stock Product Options (Color, Material, Fit, etc.) -->
+    <Card class="p-5 bg-card border-border shadow-2xs rounded-xl">
+      <ProductOptionsEditor
+        v-model="customOptions"
+        :attributes="attrStore.attributes"
+      />
+    </Card>
 
     <!-- Step 3: Live Cartesian Matrix Preview Table -->
     <Card class="p-5 flex flex-col gap-4 bg-card border-border shadow-2xs rounded-xl">
@@ -800,6 +831,15 @@ defineExpose({
           >
             <span>Clear</span>
           </Button>
+          <div class="flex items-center gap-1.5 pl-2 border-l border-border">
+            <span class="text-3xs text-muted-foreground whitespace-nowrap">Default Stock:</span>
+            <Input
+              v-model.number="form.initial_stock"
+              type="number"
+              min="0"
+              class="h-7.5 w-16 text-xs text-center font-mono"
+            />
+          </div>
         </div>
       </div>
 

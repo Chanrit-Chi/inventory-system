@@ -250,3 +250,32 @@ export function sortVariants<T extends SortableVariant>(variants: readonly T[]):
   }
   return [...variants].sort(compareVariants)
 }
+
+export function sortAttributeValues<T extends SortableAttributeValue>(
+  values: readonly T[],
+  attributeName?: string
+): T[] {
+  if (!Array.isArray(values) || values.length <= 1) {
+    return Array.isArray(values) ? [...values] : []
+  }
+  const isSize = typeof attributeName === 'string' && /size/i.test(attributeName)
+  return [...values].sort((a, b) => {
+    const sortA = parseSortOrder(a.sort_order)
+    const sortB = parseSortOrder(b.sort_order)
+    if (sortA !== sortB) return sortA - sortB
+
+    if (isSize) {
+      const rankA = resolveAttributeValueSizeRank(a)
+      const rankB = resolveAttributeValueSizeRank(b)
+      if (rankA !== rankB) {
+        if (!Number.isFinite(rankA)) return 1
+        if (!Number.isFinite(rankB)) return -1
+        return rankA - rankB
+      }
+    }
+
+    const labelA = firstNonEmptyString(a.value_name, a.value, a.name)
+    const labelB = firstNonEmptyString(b.value_name, b.value, b.name)
+    return compareCaseInsensitive(labelA, labelB)
+  })
+}

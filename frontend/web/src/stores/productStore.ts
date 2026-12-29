@@ -28,11 +28,17 @@ export interface ProductVariant {
   }
 }
 
+export interface ProductCustomOption {
+  name: string
+  values: string[]
+}
+
 export interface Product {
   id: string
   name: string
   barcode: string | null
   prompt_variant_on_scan?: boolean
+  custom_options?: ProductCustomOption[] | null
   purchase_price: number | string
   selling_price: number | string
   default_reorder_level: number
@@ -75,6 +81,8 @@ export interface CreateVariantInput {
 export interface CreateProductPayload {
   name: string
   barcode?: string
+  prompt_variant_on_scan?: boolean
+  custom_options?: ProductCustomOption[] | null
   purchase_price: number
   selling_price: number
   default_reorder_level?: number
@@ -110,6 +118,8 @@ export interface UpdateVariantInput {
 export interface UpdateProductPayload {
   name?: string
   barcode?: string | null
+  prompt_variant_on_scan?: boolean
+  custom_options?: ProductCustomOption[] | null
   purchase_price?: number
   selling_price?: number
   default_reorder_level?: number

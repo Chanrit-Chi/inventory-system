@@ -10,6 +10,35 @@ use Illuminate\Http\Request;
 
 class AttributeController extends BaseApiController
 {
+    private function sizeRank(string $value): ?int
+    {
+        $normalized = strtoupper(trim($value));
+        $map = [
+            '3XS' => 1, 'XXXS' => 1,
+            '2XS' => 2, 'XXS' => 2,
+            'XS' => 3,
+            'S' => 4, 'SMALL' => 4,
+            'M' => 5, 'MED' => 5, 'MEDIUM' => 5,
+            'L' => 6, 'LARGE' => 6,
+            'XL' => 7,
+            '2XL' => 8, 'XXL' => 8,
+            '3XL' => 9, 'XXXL' => 9,
+            '4XL' => 10, 'XXXXL' => 10,
+            '5XL' => 11, 'XXXXXL' => 11,
+            '6XL' => 12,
+        ];
+
+        if (isset($map[$normalized])) {
+            return $map[$normalized];
+        }
+
+        if (preg_match('/^\d+(\.\d+)?$/', $normalized)) {
+            return 1000 + (int) round(((float) $normalized) * 10);
+        }
+
+        return null;
+    }
+
     /**
      * GET /api/v1/attributes
      */
@@ -22,6 +51,31 @@ class AttributeController extends BaseApiController
             }])
             ->orderBy('name')
             ->get();
+
+        $attributes->each(function (Attribute $attr) {
+            if (stripos((string) $attr->name, 'size') !== false && $attr->relationLoaded('values')) {
+                $sorted = $attr->values->sort(function (AttributeValue $a, AttributeValue $b) {
+                    $sortA = (int) ($a->sort_order ?? 0);
+                    $sortB = (int) ($b->sort_order ?? 0);
+                    if ($sortA !== $sortB) {
+                        return $sortA <=> $sortB;
+                    }
+                    $rankA = $this->sizeRank((string) $a->value_name);
+                    $rankB = $this->sizeRank((string) $b->value_name);
+                    if ($rankA !== null && $rankB !== null && $rankA !== $rankB) {
+                        return $rankA <=> $rankB;
+                    }
+                    if ($rankA !== null && $rankB === null) {
+                        return -1;
+                    }
+                    if ($rankA === null && $rankB !== null) {
+                        return 1;
+                    }
+                    return strcmp((string) $a->value_name, (string) $b->value_name);
+                })->values();
+                $attr->setRelation('values', $sorted);
+            }
+        });
 
         return $this->successResponse($attributes);
     }
