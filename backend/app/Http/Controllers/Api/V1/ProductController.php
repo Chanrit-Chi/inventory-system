@@ -51,15 +51,16 @@ class ProductController extends BaseApiController
         $query = Product::forListing();
 
         if ($request->filled('search')) {
-            $search = '%' . $request->string('search') . '%';
+            $term = mb_strtolower(trim($request->string('search')->toString()), 'UTF-8');
+            $search = '%' . $term . '%';
             $query->where(fn ($q) =>
-                $q->where('name', 'like', $search)
-                  ->orWhere('barcode', 'like', $search)
-                  ->orWhere('sku', 'like', $search)
+                $q->whereRaw('LOWER(name) LIKE ?', [$search])
+                  ->orWhereRaw('LOWER(COALESCE(barcode, \'\')) LIKE ?', [$search])
+                  ->orWhereRaw('LOWER(COALESCE(sku, \'\')) LIKE ?', [$search])
                   ->orWhereHas('variants', fn ($vq) =>
-                      $vq->where('name', 'like', $search)
-                        ->orWhere('barcode', 'like', $search)
-                        ->orWhere('sku', 'like', $search)
+                      $vq->whereRaw('LOWER(COALESCE(name, \'\')) LIKE ?', [$search])
+                        ->orWhereRaw('LOWER(COALESCE(barcode, \'\')) LIKE ?', [$search])
+                        ->orWhereRaw('LOWER(COALESCE(sku, \'\')) LIKE ?', [$search])
                   )
             );
         }

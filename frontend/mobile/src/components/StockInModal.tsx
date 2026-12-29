@@ -212,7 +212,7 @@ export const StockInModal: React.FC<StockInModalProps> = ({
   const loadCatalogProducts = useCallback(async () => {
     setCatalogLoading(true)
     try {
-      const res = await getProducts({ page: 1 })
+      const res = await getProducts({ page: 1, per_page: 100 })
       const list: Product[] = Array.isArray(res) ? res : res?.data || []
       if (list.length > 0) {
         setCatalogProducts(list)

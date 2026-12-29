@@ -104,7 +104,7 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
   const loadCatalog = useCallback(async () => {
     setCatalogLoading(true)
     try {
-      const res = await getProducts({ page: 1 })
+      const res = await getProducts({ page: 1, per_page: 100 })
       const list: Product[] = Array.isArray(res) ? res : res?.data || []
       setCatalogProducts(list)
     } catch {

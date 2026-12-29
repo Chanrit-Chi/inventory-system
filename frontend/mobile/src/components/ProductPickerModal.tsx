@@ -67,11 +67,13 @@ export const ProductPickerModal: React.FC<ProductPickerModalProps> = ({
   const [products, setProducts] = useState<Product[]>(initialProducts || [])
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(false)
+  const [searchingRemote, setSearchingRemote] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set())
   const [selectedMap, setSelectedMap] = useState<Map<string, SelectedProductItem>>(new Map())
   const openedRef = useRef(false)
   const selectionSeededRef = useRef(false)
+  const latestSearchRef = useRef('')
 
   // Deactivated products/variants must not be selectable anywhere
   const sanitizeCatalog = (list: Product[]): Product[] =>
@@ -90,7 +92,7 @@ export const ProductPickerModal: React.FC<ProductPickerModalProps> = ({
       if (onRefreshCatalog) {
         await onRefreshCatalog()
       }
-      const res = await getProducts({ page: 1 })
+      const res = await getProducts({ page: 1, per_page: 50 })
       const list: Product[] = Array.isArray(res) ? res : res?.data || []
       const activeList = sanitizeCatalog(list)
       if (activeList.length > 0) {
@@ -107,6 +109,43 @@ export const ProductPickerModal: React.FC<ProductPickerModalProps> = ({
       setRefreshing(false)
     }
   }, [initialProducts, onRefreshCatalog, products.length])
+
+  // Live debounced server-side search so products outside page 1 (e.g. C203) are always found
+  useEffect(() => {
+    if (!visible) return
+    const q = search.trim()
+    latestSearchRef.current = q
+    if (q.length < 2) {
+      setSearchingRemote(false)
+      return
+    }
+
+    const timer = setTimeout(async () => {
+      setSearchingRemote(true)
+      try {
+        const res = await getProducts({ search: q, per_page: 50 })
+        if (latestSearchRef.current !== q) return
+        const list: Product[] = Array.isArray(res) ? res : res?.data || []
+        const activeList = sanitizeCatalog(list)
+        if (activeList.length > 0) {
+          setProducts((prev) => {
+            const byId = new Map<string, Product>()
+            for (const p of prev) byId.set(p.id, p)
+            for (const p of activeList) byId.set(p.id, p)
+            return Array.from(byId.values())
+          })
+        }
+      } catch {
+        // Fallback silently to local filter results when offline
+      } finally {
+        if (latestSearchRef.current === q) {
+          setSearchingRemote(false)
+        }
+      }
+    }, 250)
+
+    return () => clearTimeout(timer)
+  }, [visible, search])
 
   // When initialProducts from parent changes, sync it
   useEffect(() => {
@@ -813,6 +852,14 @@ export const ProductPickerModal: React.FC<ProductPickerModalProps> = ({
               onChangeText={setSearch}
               placeholder="Search product name, SKU, variant..."
             />
+            {searchingRemote ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 4 }}>
+                <ActivityIndicator size="small" color={tokens.colors.primaryContainer} />
+                <Text style={{ fontSize: 11, color: tokens.colors.secondary }}>
+                  Searching full catalog...
+                </Text>
+              </View>
+            ) : null}
 
             {/* Toolbar Buttons Row */}
             <View style={styles.toolbarActionRow}>
