@@ -7,6 +7,7 @@ use App\Http\Requests\Api\V1\StoreProductRequest;
 use App\Http\Requests\Api\V1\UpdateProductRequest;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Services\BarcodeScannerService;
 use App\Services\VariantGeneratorService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,8 +17,16 @@ use Illuminate\Support\Facades\DB;
 class ProductController extends BaseApiController
 {
     public function __construct(
-        private readonly VariantGeneratorService $variantGenerator
+        private readonly VariantGeneratorService $variantGenerator,
+        private readonly BarcodeScannerService $scanner
     ) {}
+
+    private function sortProductVariants(Product $product): void
+    {
+        if ($product->relationLoaded('variants') && $product->variants->count() > 1) {
+            $product->setRelation('variants', $this->scanner->sortVariants($product->variants));
+        }
+    }
 
     private function canViewCosts(?\App\Models\User $user): bool
     {
@@ -117,9 +126,12 @@ class ProductController extends BaseApiController
         $perPage = min((int) $request->input('per_page', 15), 2000);
         $products = $query->paginate($perPage > 0 ? $perPage : 15);
 
-        if (!$this->canViewCosts($request->user())) {
-            $products->getCollection()->each(fn (Product $p) => $this->redactProductCosts($p));
-        }
+        $products->getCollection()->each(function (Product $p) use ($request) {
+            $this->sortProductVariants($p);
+            if (!$this->canViewCosts($request->user())) {
+                $this->redactProductCosts($p);
+            }
+        });
 
         $stats = [
             'total_active'   => (int) Product::where('is_active', true)->count(),
@@ -179,6 +191,7 @@ class ProductController extends BaseApiController
     public function show(Request $request, string $id): JsonResponse
     {
         $product = Product::forDetail()->findOrFail($id);
+        $this->sortProductVariants($product);
 
         if (!$this->canViewCosts($request->user())) {
             $this->redactProductCosts($product);

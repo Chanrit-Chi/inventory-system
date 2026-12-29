@@ -20,6 +20,7 @@ import { getProducts } from '../api/endpoints'
 import { SearchBar } from './SearchBar'
 import { CopyableBadge } from './CopyableBadge'
 import { matchSearch } from '../utils/searchHelper'
+import { sortVariants } from '../utils/variantSort'
 import type { Product, ProductVariant, ScannedVariant, ScannedAttributeValue } from '../types'
 
 export interface SelectedProductItem {
@@ -79,7 +80,10 @@ export const ProductPickerModal: React.FC<ProductPickerModalProps> = ({
   const sanitizeCatalog = (list: Product[]): Product[] =>
     list
       .filter((p) => p.is_active !== false)
-      .map((p) => ({ ...p, variants: p.variants?.filter((v) => v.is_active !== false) }))
+      .map((p) => ({
+        ...p,
+        variants: p.variants ? sortVariants(p.variants.filter((v) => v.is_active !== false)) : p.variants,
+      }))
 
   const loadProducts = useCallback(async (isRefresh = false) => {
     if (isRefresh) {

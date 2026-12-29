@@ -6,6 +6,7 @@ import { tokens } from '../../../theme/tokens'
 import { styles } from '../ProductsScreen.styles'
 import { usePermissions } from '../../../hooks/usePermissions'
 import { CopyableBadge } from '../../../components/CopyableBadge'
+import { sortVariants } from '../../../utils/variantSort'
 import type { Product, ProductVariant, ScannedVariant, ScannedAttributeValue } from '../../../types'
 
 interface ProductDetailModalProps {
@@ -250,7 +251,7 @@ export function ProductDetailModal({
                     </View>
 
                     <View style={{ gap: 8 }}>
-                      {detailProduct.variants?.map((v) => {
+                      {sortVariants(detailProduct.variants || []).map((v) => {
                         const attrSummary = v.attribute_values?.map((av: ScannedAttributeValue) => av.value_name || av.attribute?.name).filter(Boolean).join(' • ') || ''
                         const displayName = v.name || attrSummary || v.sku
                         const vPrice = v.selling_price_override ? Number(v.selling_price_override) : Number(detailProduct.selling_price)
