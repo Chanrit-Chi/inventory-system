@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { tokens } from '../theme/tokens'
 import { CopyableBadge } from './CopyableBadge'
 import type { ScannedVariant, ScannedProduct } from '../types'
+import { sortVariants } from '../utils/variantSort'
 
 export interface SelectedVariantItem {
   variant: ScannedVariant
@@ -101,7 +102,10 @@ export const VariantPickerModal: React.FC<VariantPickerModalProps> = ({
     }
   }, [visible, productCustomOptions])
 
-  const allOutOfStock = variants.length > 0 && variants.every(v => (v.quantity_on_hand ?? 0) <= 0)
+  const sortedVariants = useMemo(() => sortVariants(variants), [variants])
+
+  const allOutOfStock =
+    sortedVariants.length > 0 && sortedVariants.every((v) => (v.quantity_on_hand ?? 0) <= 0)
 
   const handleIncrement = useCallback((variant: ScannedVariant) => {
     const stock = variant.quantity_on_hand ?? 0
@@ -508,7 +512,7 @@ export const VariantPickerModal: React.FC<VariantPickerModalProps> = ({
             </View>
           ) : (
             <FlatList
-              data={variants}
+              data={sortedVariants}
               keyExtractor={item => item.id}
               renderItem={renderVariantItem}
               initialNumToRender={10}

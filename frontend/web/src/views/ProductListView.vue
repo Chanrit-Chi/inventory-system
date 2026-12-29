@@ -54,7 +54,7 @@ const canViewCosts = computed(() =>
 )
 
 const search = ref('')
-const activeFilter = ref<string>('all')
+const activeFilter = ref<string>('active')
 const categoryFilter = ref<string>('all')
 const currentSort = ref(productStore.listSort || 'created_at:desc')
 const page = ref(1)
@@ -168,6 +168,8 @@ async function loadProducts(append = false) {
     params.is_active = true
   } else if (activeFilter.value === 'inactive') {
     params.is_active = false
+  } else {
+    params.is_active = 'all'
   }
 
   const [sortBy, sortDir] = currentSort.value.split(':')

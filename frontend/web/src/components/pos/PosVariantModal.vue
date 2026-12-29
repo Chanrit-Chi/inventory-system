@@ -2,10 +2,12 @@
 import { ref, computed } from 'vue'
 import { X, Check, Package, AlertCircle, Search } from 'lucide-vue-next'
 import Badge from '@/components/ui/Badge.vue'
+import { sortVariants } from '@/utils/variantSort'
 
 export interface ProductVariant {
   id: string
   sku: string
+  name?: string | null
   barcode?: string | null
   selling_price: number | string | null
   cost_price?: number | string | null
@@ -14,13 +16,17 @@ export interface ProductVariant {
   attribute_values?: Array<{
     id?: string
     value_name?: string
+    value?: string
     name?: string
+    sort_order?: number | string | null
     attribute?: { id?: string; name: string }
   }>
   attributeValues?: Array<{
     id?: string
     value_name?: string
+    value?: string
     name?: string
+    sort_order?: number | string | null
     attribute?: { id?: string; name: string }
   }>
 }
@@ -95,13 +101,13 @@ function getVariantDisplayName(variant: ProductVariant): string {
     return attrs
       .map((a) => {
         const attrName = a.attribute?.name
-        const valName = a.value_name || a.name || ''
+        const valName = a.value_name || a.value || a.name || ''
         return attrName ? `${attrName}: ${valName}` : valName
       })
       .filter(Boolean)
       .join(' · ')
   }
-  return variant.sku || 'Default Variant'
+  return variant.name || variant.sku || 'Default Variant'
 }
 
 function getVariantAttributes(variant: ProductVariant): Array<{ name: string; value: string }> {
@@ -110,7 +116,7 @@ function getVariantAttributes(variant: ProductVariant): Array<{ name: string; va
     return attrs
       .map((a) => ({
         name: a.attribute?.name || 'Option',
-        value: a.value_name || a.name || ''
+        value: a.value_name || a.value || a.name || ''
       }))
       .filter((a) => Boolean(a.value))
   }
@@ -135,15 +141,18 @@ function getStockStatus(variant: ProductVariant) {
   return { label: `${variant.quantity_on_hand} in stock`, variant: 'success' as const }
 }
 
+const sortedVariants = computed(() => sortVariants(props.product?.variants || []))
+
 const filteredVariants = computed(() => {
-  const list = props.product?.variants || []
+  const list = sortedVariants.value
   const q = variantSearch.value.trim().toLowerCase()
   if (!q) return list
   return list.filter((v) => {
     const sku = (v.sku || '').toLowerCase()
     const barcode = (v.barcode || '').toLowerCase()
+    const name = (v.name || '').toLowerCase()
     const attrs = getVariantAttributes(v).map(a => `${a.name} ${a.value}`.toLowerCase()).join(' ')
-    return sku.includes(q) || barcode.includes(q) || attrs.includes(q)
+    return sku.includes(q) || barcode.includes(q) || name.includes(q) || attrs.includes(q)
   })
 })
 

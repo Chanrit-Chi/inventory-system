@@ -605,29 +605,38 @@ class TelegramBotController extends Controller
                 ]);
             }
 
-            // Master product with multiple variants
-            $product  = $result['product'];
-            $variants = $result['variants'];
+            if ($result['type'] === 'product') {
+                // Master product with multiple variants
+                $product  = $result['product'];
+                $variants = $result['variants'];
+
+                return response()->json([
+                    'success' => true,
+                    'type'    => 'product',
+                    'data'    => [
+                        'product_id' => (string) $product->id,
+                        'name'       => $product->name,
+                        'barcode'    => $product->barcode,
+                        'variants'   => $variants->map(fn (ProductVariant $v) => [
+                            'id'               => (string) $v->id,
+                            'sku'              => $v->sku,
+                            'barcode'          => $v->barcode,
+                            'quantity_on_hand' => (int) $v->quantity_on_hand,
+                            'reorder_level'    => (int) $v->reorder_level,
+                            'retail_price'     => (float) ($v->selling_price_override ?? $v->selling_price ?? $product->selling_price ?? 0),
+                            'cost_price'       => $canSeeCost ? (float) ($v->cost_price_override ?? $v->cost_price ?? $product->cost_price ?? 0) : null,
+                            'can_adjust_stock' => $canAdjustStock,
+                        ]),
+                    ],
+                ]);
+            }
+
+            $code = trim((string) $request->input('code'));
 
             return response()->json([
-                'success' => true,
-                'type'    => 'product',
-                'data'    => [
-                    'product_id' => (string) $product->id,
-                    'name'       => $product->name,
-                    'barcode'    => $product->barcode,
-                    'variants'   => $variants->map(fn (ProductVariant $v) => [
-                        'id'               => (string) $v->id,
-                        'sku'              => $v->sku,
-                        'barcode'          => $v->barcode,
-                        'quantity_on_hand' => (int) $v->quantity_on_hand,
-                        'reorder_level'    => (int) $v->reorder_level,
-                        'retail_price'     => (float) ($v->selling_price_override ?? $v->selling_price ?? $product->selling_price ?? 0),
-                        'cost_price'       => $canSeeCost ? (float) ($v->cost_price_override ?? $v->cost_price ?? $product->cost_price ?? 0) : null,
-                        'can_adjust_stock' => $canAdjustStock,
-                    ]),
-                ],
-            ]);
+                'success' => false,
+                'message' => "No exact product match found for code: '{$code}'.",
+            ], 404);
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
             return response()->json([
                 'success' => false,

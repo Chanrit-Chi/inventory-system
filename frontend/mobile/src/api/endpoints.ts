@@ -3,6 +3,9 @@ import type {
   ApiResponse,
   PaginatedData,
   ScanResult,
+  ScannedProduct,
+  ScannedVariant,
+  ScanSuggestionItem,
   Customer,
   SalesChannel,
   CheckoutPayload,
@@ -41,6 +44,7 @@ import type {
   RegisterPushTokenPayload,
 } from '../types'
 import { getDeviceIdentifier } from '../utils/device'
+import { sortVariants } from '../utils/variantSort'
 
 export async function loginUser(
   email: string,
@@ -221,7 +225,7 @@ export async function fetchAuditLogs(params?: FetchAuditLogsParams): Promise<Api
 }
 
 /**
- * Scan barcode or SKU (2-tier resolution: direct variant or master product)
+ * Scan barcode or SKU (2-tier resolution + case-insensitive prefix & suggestions fallback)
  * GET /api/v1/inventory/scan?code={code}
  */
 export async function scanBarcode(code: string): Promise<ScanResult> {
@@ -243,100 +247,294 @@ export async function scanBarcode(code: string): Promise<ScanResult> {
     const baseCode = delimMatch ? delimMatch[1] : null
     const searchQuery = baseCode || trimmed
 
+    const extractProductList = (res: any): Product[] => {
+      const rawData = res?.data?.data
+      if (Array.isArray(rawData)) return rawData
+      if (Array.isArray(res?.data)) return res.data as unknown as Product[]
+      return (rawData as { data?: Product[] })?.data || []
+    }
+
     const prodRes = await apiClient.get<ApiResponse<Product[] | { data: Product[] }>>('/products', {
-      params: { search: searchQuery, limit: 15 },
+      params: { search: searchQuery, limit: 25 },
     })
-    const rawData = prodRes.data?.data
-    const list: Product[] = Array.isArray(rawData)
-      ? rawData
-      : Array.isArray(prodRes.data)
-      ? (prodRes.data as unknown as Product[])
-      : (rawData as { data?: Product[] })?.data || []
+    let list = extractProductList(prodRes).filter((p) => p.is_active !== false)
+
+    if (list.length === 0 && trimmed.length >= 5) {
+      const prefixRes = await apiClient.get<ApiResponse<Product[] | { data: Product[] }>>('/products', {
+        params: { search: trimmed.slice(0, 5), limit: 25 },
+      })
+      list = extractProductList(prefixRes).filter((p) => p.is_active !== false)
+    }
 
     const q = trimmed.toLowerCase()
     const baseQ = baseCode ? baseCode.toLowerCase() : null
 
-    const isCodeMatch = (codeVal?: string | null): boolean => {
-      if (!codeVal) return false
-      const c = codeVal.trim().toLowerCase()
-      if (c === q) return true
-      if (baseQ && c === baseQ) return true
-      if (c.length >= 4 && q.startsWith(c)) return true
-      return false
-    }
+    const toScannedProduct = (p: Product): ScannedProduct => ({
+      id: p.id,
+      name: p.name,
+      sku: p.sku ?? null,
+      barcode: p.barcode ?? null,
+      prompt_variant_on_scan: p.prompt_variant_on_scan,
+      selling_price: String(p.selling_price),
+      purchase_price:
+        p.purchase_price !== undefined && p.purchase_price !== null
+          ? String(p.purchase_price)
+          : null,
+      cost_price:
+        p.cost_price !== undefined && p.cost_price !== null
+          ? String(p.cost_price)
+          : null,
+      image_url: p.image_url ?? null,
+      is_active: p.is_active,
+      custom_options: p.custom_options ?? null,
+    })
 
-    // 1. Look for variant match by barcode or sku
-    for (const p of list) {
-      if (p.variants && p.variants.length > 0) {
-        for (const v of p.variants) {
-          if (isCodeMatch(v.barcode) || isCodeMatch(v.sku)) {
-            return {
-              type: 'variant',
-              variant: {
-                id: v.id,
-                sku: v.sku,
-                barcode: v.barcode ?? null,
-                quantity_on_hand: v.quantity_on_hand ?? 0,
-                selling_price: v.selling_price_override || v.selling_price || String(p.selling_price),
-                selling_price_override: v.selling_price_override || null,
-                attribute_values: v.attribute_values,
-              },
-              product: {
-                id: p.id,
-                name: p.name,
-                selling_price: String(p.selling_price),
-                barcode: p.barcode,
-                image_url: p.image_url,
-              },
-            }
+    const toScannedVariant = (v: ProductVariant, p: Product): ScannedVariant => ({
+      id: v.id,
+      product_id: v.product_id ?? p.id,
+      name: v.name ?? null,
+      sku: v.sku,
+      barcode: v.barcode ?? null,
+      quantity_on_hand: v.quantity_on_hand ?? 0,
+      selling_price: v.selling_price_override || v.selling_price || String(p.selling_price),
+      selling_price_override: v.selling_price_override || null,
+      cost_price: v.cost_price ?? null,
+      cost_price_override: v.cost_price_override ?? null,
+      is_active: v.is_active,
+      attribute_values: v.attribute_values,
+    })
+
+    const activeEntries = list.map((p) => ({
+      product: p,
+      activeVariants: (p.variants || []).filter((v) => v.is_active !== false),
+    }))
+
+    // Step 1: Direct Variant Match (Barcode or SKU, case-insensitive)
+    for (const { product, activeVariants } of activeEntries) {
+      for (const v of activeVariants) {
+        const vb = v.barcode?.trim().toLowerCase()
+        const vs = v.sku?.trim().toLowerCase()
+        if ((vb && vb === q) || (vs && vs === q)) {
+          return {
+            type: 'variant',
+            variant: toScannedVariant(v, product),
+            product: toScannedProduct(product),
           }
         }
       }
     }
 
-    // 2. Look for product match by barcode or sku
-    for (const p of list) {
-      if (isCodeMatch(p.barcode) || isCodeMatch(p.sku)) {
-        if (p.variants && p.variants.length === 1) {
-          const v = p.variants[0]
-          return {
-            type: 'variant',
-            variant: {
-              id: v.id,
-              sku: v.sku,
-              barcode: v.barcode ?? null,
-              quantity_on_hand: v.quantity_on_hand ?? 0,
-              selling_price: v.selling_price_override || v.selling_price || String(p.selling_price),
-              selling_price_override: v.selling_price_override || null,
-              attribute_values: v.attribute_values,
-            },
-            product: {
-              id: p.id,
-              name: p.name,
-              selling_price: String(p.selling_price),
-              barcode: p.barcode,
-              image_url: p.image_url,
-            },
-          }
-        }
+    // Step 2: Master Product Barcode Match (case-insensitive)
+    for (const { product, activeVariants } of activeEntries) {
+      const pb = product.barcode?.trim().toLowerCase()
+      if (pb && pb === q) {
         return {
           type: 'product',
-          product: {
-            id: p.id,
-            name: p.name,
-            selling_price: String(p.selling_price),
-            barcode: p.barcode,
-            image_url: p.image_url,
-          },
-          variants: (p.variants || []).map((v) => ({
-            id: v.id,
-            sku: v.sku,
-            barcode: v.barcode ?? null,
-            quantity_on_hand: v.quantity_on_hand ?? 0,
-            selling_price: v.selling_price_override || v.selling_price || String(p.selling_price),
-            selling_price_override: v.selling_price_override || null,
-            attribute_values: v.attribute_values,
-          })),
+          product: toScannedProduct(product),
+          variants: sortVariants(activeVariants.map((v) => toScannedVariant(v, product))),
+        }
+      }
+    }
+
+    // Step 3: Delimiter Prefix Match (case-insensitive)
+    if (baseQ) {
+      for (const { product, activeVariants } of activeEntries) {
+        for (const v of activeVariants) {
+          const vb = v.barcode?.trim().toLowerCase()
+          const vs = v.sku?.trim().toLowerCase()
+          if ((vb && vb === baseQ) || (vs && vs === baseQ)) {
+            return {
+              type: 'variant',
+              variant: toScannedVariant(v, product),
+              product: toScannedProduct(product),
+            }
+          }
+        }
+      }
+
+      for (const { product, activeVariants } of activeEntries) {
+        const pb = product.barcode?.trim().toLowerCase()
+        if (pb && pb === baseQ) {
+          return {
+            type: 'product',
+            product: toScannedProduct(product),
+            variants: sortVariants(activeVariants.map((v) => toScannedVariant(v, product))),
+          }
+        }
+      }
+    }
+
+    // Step 4: Longest Prefix Match (code length >= 4, case-insensitive)
+    if (q.length >= 4) {
+      let bestProd: { product: Product; activeVariants: ProductVariant[]; len: number } | null = null
+      for (const { product, activeVariants } of activeEntries) {
+        const pb = product.barcode?.trim().toLowerCase()
+        if (pb && pb.length >= 4 && q.startsWith(pb)) {
+          if (!bestProd || pb.length > bestProd.len) {
+            bestProd = { product, activeVariants, len: pb.length }
+          }
+        }
+      }
+      if (bestProd) {
+        return {
+          type: 'product',
+          product: toScannedProduct(bestProd.product),
+          variants: sortVariants(
+            bestProd.activeVariants.map((v) => toScannedVariant(v, bestProd!.product))
+          ),
+        }
+      }
+
+      let bestVar: {
+        product: Product
+        variant: ProductVariant
+        len: number
+        fromBarcode: boolean
+      } | null = null
+      for (const { product, activeVariants } of activeEntries) {
+        for (const v of activeVariants) {
+          const vb = v.barcode?.trim().toLowerCase()
+          const vs = v.sku?.trim().toLowerCase()
+          if (vb && vb.length >= 4 && q.startsWith(vb)) {
+            if (
+              !bestVar ||
+              vb.length > bestVar.len ||
+              (vb.length === bestVar.len && !bestVar.fromBarcode)
+            ) {
+              bestVar = { product, variant: v, len: vb.length, fromBarcode: true }
+            }
+          }
+          if (vs && vs.length >= 4 && q.startsWith(vs)) {
+            if (!bestVar || vs.length > bestVar.len) {
+              bestVar = { product, variant: v, len: vs.length, fromBarcode: false }
+            }
+          }
+        }
+      }
+      if (bestVar) {
+        return {
+          type: 'variant',
+          variant: toScannedVariant(bestVar.variant, bestVar.product),
+          product: toScannedProduct(bestVar.product),
+        }
+      }
+    }
+
+    // Step 5: Suggestions (code length >= 3)
+    if (trimmed.length >= 3) {
+      interface CandidateScore {
+        tier: number
+        codeMatchBeforeName: number
+        bestLcp: number
+        lengthDiff: number
+      }
+
+      const lcpLen = (a: string, b: string): number => {
+        const limit = Math.min(a.length, b.length)
+        let i = 0
+        while (i < limit && a[i] === b[i]) i++
+        return i
+      }
+
+      const compareScores = (a: CandidateScore, b: CandidateScore): number => {
+        if (a.tier !== b.tier) return a.tier - b.tier
+        if (a.codeMatchBeforeName !== b.codeMatchBeforeName) {
+          return a.codeMatchBeforeName - b.codeMatchBeforeName
+        }
+        if (a.bestLcp !== b.bestLcp) return b.bestLcp - a.bestLcp
+        return a.lengthDiff - b.lengthDiff
+      }
+
+      const evalField = (raw: string | null | undefined, isCodeField: boolean): CandidateScore | null => {
+        const c = raw?.trim().toLowerCase()
+        if (!c) return null
+        const lcp = lcpLen(q, c)
+        const lengthDiff = Math.abs(c.length - q.length)
+        const codeMatchBeforeName = isCodeField ? 0 : 1
+        if (c.startsWith(q)) {
+          return { tier: 1, codeMatchBeforeName, bestLcp: lcp, lengthDiff }
+        }
+        if (c.includes(q)) {
+          return { tier: 2, codeMatchBeforeName, bestLcp: lcp, lengthDiff }
+        }
+        if (isCodeField && q.length >= 5 && lcp >= 5) {
+          return { tier: 3, codeMatchBeforeName: 0, bestLcp: lcp, lengthDiff }
+        }
+        return null
+      }
+
+      const pickBest = (scores: Array<CandidateScore | null>): CandidateScore | null => {
+        let best: CandidateScore | null = null
+        for (const s of scores) {
+          if (!s) continue
+          if (!best || compareScores(s, best) < 0) best = s
+        }
+        return best
+      }
+
+      const candidates: Array<{ item: ScanSuggestionItem; score: CandidateScore; name: string }> = []
+
+      for (const { product, activeVariants } of activeEntries) {
+        const prodScore = pickBest([
+          evalField(product.barcode, true),
+          evalField(product.sku, true),
+          evalField(product.name, false),
+        ])
+
+        const matchedVariants: Array<{ variant: ProductVariant; score: CandidateScore }> = []
+        for (const v of activeVariants) {
+          const vScore = pickBest([
+            evalField(v.barcode, true),
+            evalField(v.sku, true),
+            evalField(v.name, false),
+          ])
+          if (vScore) {
+            matchedVariants.push({ variant: v, score: vScore })
+          }
+        }
+
+        if (!prodScore && matchedVariants.length === 0) continue
+
+        if (prodScore || matchedVariants.length >= 2) {
+          if (activeVariants.length === 0) continue
+          const bestScore = pickBest([prodScore, ...matchedVariants.map((m) => m.score)])!
+          candidates.push({
+            item: {
+              type: 'product',
+              product: toScannedProduct(product),
+              variant: null,
+              variants: sortVariants(activeVariants.map((v) => toScannedVariant(v, product))),
+            },
+            score: bestScore,
+            name: product.name,
+          })
+        } else if (matchedVariants.length === 1) {
+          const v = matchedVariants[0].variant
+          candidates.push({
+            item: {
+              type: 'variant',
+              product: toScannedProduct(product),
+              variant: toScannedVariant(v, product),
+              variants: [],
+            },
+            score: matchedVariants[0].score,
+            name: (v.name || product.name || '').trim(),
+          })
+        }
+      }
+
+      if (candidates.length > 0) {
+        candidates.sort((a, b) => {
+          const s = compareScores(a.score, b.score)
+          if (s !== 0) return s
+          const aName = a.name.toLowerCase()
+          const bName = b.name.toLowerCase()
+          return aName < bName ? -1 : aName > bName ? 1 : 0
+        })
+        return {
+          type: 'suggestions',
+          query: trimmed,
+          suggestions: candidates.slice(0, 10).map((c) => c.item),
         }
       }
     }

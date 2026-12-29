@@ -12,7 +12,7 @@ export function useProductCatalog() {
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 250)
   const [categoryFilter, setCategoryFilter] = useState('ALL')
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'DEACTIVATED'>('ALL')
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'DEACTIVATED'>('ACTIVE')
   const [stockFilter, setStockFilter] = useState<'ALL' | 'LOW_STOCK' | 'OUT_OF_STOCK'>('ALL')
   const [sortBy, setSortBy] = useState<'DEFAULT' | 'NAME_ASC' | 'NAME_DESC' | 'STOCK_ASC' | 'STOCK_DESC'>('DEFAULT')
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
@@ -265,13 +265,18 @@ export function useProductCatalog() {
       return [...result].sort((a, b) => getProductTotalStock(b) - getProductTotalStock(a))
     }
 
-    return result
+    // Default: keep in-stock products above out-of-stock products (preserving server order within each group)
+    return [...result].sort((a, b) => {
+      const aHasStock = getProductTotalStock(a) > 0 ? 0 : 1
+      const bHasStock = getProductTotalStock(b) > 0 ? 0 : 1
+      return aHasStock - bHasStock
+    })
   }, [products, debouncedSearch, categoryFilter, statusFilter, stockFilter, sortBy, getProductTotalStock])
 
   const activeFiltersCount = useMemo(() => {
     let count = 0
     if (categoryFilter !== 'ALL') count++
-    if (statusFilter !== 'ALL') count++
+    if (statusFilter !== 'ACTIVE') count++
     if (stockFilter !== 'ALL') count++
     if (sortBy !== 'DEFAULT') count++
     return count
@@ -279,7 +284,7 @@ export function useProductCatalog() {
 
   const resetFilters = useCallback(() => {
     setCategoryFilter('ALL')
-    setStatusFilter('ALL')
+    setStatusFilter('ACTIVE')
     setStockFilter('ALL')
     setSortBy('DEFAULT')
   }, [])

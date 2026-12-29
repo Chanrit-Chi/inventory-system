@@ -42,7 +42,7 @@ import type {
   CartItem,
   UserAccount,
 } from '../../../types'
-import type { ScanResult } from '../../../types'
+import type { ScanResult, ScanSuggestionItem } from '../../../types'
 import type { CustomerLoyaltyInfo } from '../../../hooks/useCustomerLookup'
 import { useAppActions } from '../../../context/AppContext'
 import { usePosProductFilter } from './usePosProductFilter'
@@ -114,6 +114,10 @@ interface UsePosScreenReturn {
   setScannerOpen: (v: boolean) => void
   scanLoading: boolean
   scanFeedback?: any
+  scanSuggestions: ScanSuggestionItem[]
+  scanSuggestionsQuery: string
+  selectScanSuggestion: (item: ScanSuggestionItem) => Promise<'resolved' | 'picker' | 'empty'>
+  clearScanSuggestions: () => void
   pickerOpen: boolean
   setPickerOpen: (v: boolean) => void
   pickerProduct: ScannedProduct | null
@@ -351,6 +355,10 @@ export function usePosScreen({
     handleScanCode,
     setPickerProduct,
     setPickerVariants,
+    suggestions: scanSuggestions,
+    suggestionsQuery: scanSuggestionsQuery,
+    selectSuggestion: selectScanSuggestion,
+    clearSuggestions: clearScanSuggestions,
     lastFeedback: scanFeedback,
   } = useBarcodeScan({
     mode: 'cart',
@@ -985,6 +993,10 @@ export function usePosScreen({
     setScannerOpen,
     scanLoading,
     scanFeedback,
+    scanSuggestions,
+    scanSuggestionsQuery,
+    selectScanSuggestion,
+    clearScanSuggestions,
     pickerOpen,
     setPickerOpen,
     pickerProduct,

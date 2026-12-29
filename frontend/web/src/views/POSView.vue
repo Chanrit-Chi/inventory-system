@@ -31,6 +31,7 @@ import { useBrandingStore } from '@/stores/brandingStore'
 import { type SalesChannel } from '@/stores/salesChannelStore'
 import { useOfflineQueue } from '@/hooks/useOfflineQueue'
 import { calculateLoyalty, getTierDetails } from '@/utils/loyalty'
+import { sortVariants } from '@/utils/variantSort'
 import api from '@/api/axios'
 
 // POS Modals
@@ -62,6 +63,7 @@ import {
 interface ProductVariant {
   id: string
   product_id?: string
+  name?: string | null
   sku: string
   barcode?: string | null
   selling_price: number | string | null
@@ -71,13 +73,17 @@ interface ProductVariant {
   attribute_values?: Array<{
     id?: string
     value_name?: string
+    value?: string
     name?: string
+    sort_order?: number | string | null
     attribute?: { id?: string; name: string }
   }>
   attributeValues?: Array<{
     id?: string
     value_name?: string
+    value?: string
     name?: string
+    sort_order?: number | string | null
     attribute?: { id?: string; name: string }
   }>
 }
@@ -86,12 +92,22 @@ interface Product {
   id: string
   name: string
   selling_price?: number | string | null
+  purchase_price?: number | string | null
   image_url?: string | null
   sku?: string | null
   barcode?: string | null
+  prompt_variant_on_scan?: boolean
+  is_active?: boolean
   category?: { id: string; name: string } | null
   variants?: ProductVariant[]
   description?: string | null
+}
+
+export interface ScanSuggestionItem {
+  type: 'product' | 'variant'
+  product: Product | null
+  variant: (ProductVariant & { product?: Product | null }) | null
+  variants: ProductVariant[]
 }
 
 interface Category {
@@ -172,6 +188,9 @@ const selectedVariantProduct = ref<Product | null>(null)
 
 const showCheckoutModal = ref(false)
 const showScannerInput = ref(false)
+const showSuggestionsDialog = ref(false)
+const scanSuggestions = ref<ScanSuggestionItem[]>([])
+const scanSuggestionsQuery = ref('')
 const barcodeInput = ref('')
 const isMobileCartOpen = ref(false)
 const isCameraScannerActive = ref(false)
@@ -199,6 +218,18 @@ watch(
       nextTick(() => focusBarcodeInput())
     } else {
       stopCameraScanner()
+      scanSuggestions.value = []
+      scanSuggestionsQuery.value = ''
+    }
+  }
+)
+
+watch(
+  () => showSuggestionsDialog.value,
+  (open) => {
+    if (!open) {
+      scanSuggestions.value = []
+      scanSuggestionsQuery.value = ''
     }
   }
 )
@@ -420,6 +451,7 @@ function handleOpenScannerPrompt() {
   isMobileCartOpen.value = false
   sessionScans.value = []
   scannerErrorMsg.value = ''
+  clearScanSuggestions()
   barcodeInput.value = ''
   showScannerInput.value = true
   nextTick(() => {
@@ -854,6 +886,174 @@ function handleDeliveryZoneSelect(zoneId: string | null) {
 // Hardware Barcode Scanner & Global Hotkeys Listener
 // ============================================================================
 
+function clearScanSuggestions() {
+  scanSuggestions.value = []
+  scanSuggestionsQuery.value = ''
+  showSuggestionsDialog.value = false
+}
+
+function getSuggestionTitle(item: ScanSuggestionItem): string {
+  if (item.type === 'variant' && item.variant) {
+    const attrs = item.variant.attribute_values || item.variant.attributeValues || []
+    const attrText = attrs
+      .map((a) => a.value_name || a.value || a.name || '')
+      .filter(Boolean)
+      .join(' / ')
+    const suffix = attrText || item.variant.name || item.variant.sku
+    const baseName = item.product?.name || item.variant.name || 'Product'
+    return suffix && suffix !== baseName ? `${baseName} (${suffix})` : baseName
+  }
+  return item.product?.name || 'Product'
+}
+
+function getSuggestionCode(item: ScanSuggestionItem): string {
+  if (item.type === 'variant' && item.variant) {
+    return item.variant.barcode || item.variant.sku || item.product?.barcode || item.product?.sku || '—'
+  }
+  return item.product?.barcode || item.product?.sku || item.variants?.[0]?.barcode || item.variants?.[0]?.sku || '—'
+}
+
+function getSuggestionPrice(item: ScanSuggestionItem): number | string | null | undefined {
+  if (item.type === 'variant' && item.variant) {
+    return item.variant.selling_price ?? item.product?.selling_price
+  }
+  return item.variants?.[0]?.selling_price ?? item.product?.selling_price
+}
+
+function getSuggestionMeta(item: ScanSuggestionItem): string {
+  if (item.type === 'variant' && item.variant) {
+    const qty = item.variant.quantity_on_hand ?? 0
+    return qty > 0 ? `${qty} in stock` : 'Out of stock'
+  }
+  const variants = item.variants?.length ? item.variants : item.product?.variants || []
+  const count = variants.length
+  const totalStock = variants.reduce((sum, v) => sum + (v.quantity_on_hand || 0), 0)
+  return `${count} size${count === 1 ? '' : 's'} · ${totalStock} in stock`
+}
+
+function addScannedItemToCart(
+  targetProduct: Product,
+  targetVariant: ProductVariant | undefined,
+  cleanCode: string
+): boolean {
+  const stock = targetVariant?.quantity_on_hand ?? (targetProduct.variants?.[0]?.quantity_on_hand ?? null)
+  const existingInCart = posStore.items.find(
+    (i) => i.product_id === targetProduct.id && (targetVariant ? i.variant_id === targetVariant.id : i.sku === targetProduct.sku)
+  )
+
+  if (stock !== null && stock !== undefined) {
+    if (stock <= 0) {
+      playScanBeep(false)
+      toast.warning(`Cannot add ${targetProduct.name} — out of stock`)
+      return false
+    }
+    if (existingInCart && existingInCart.quantity >= stock) {
+      playScanBeep(false)
+      toast.warning(`Cannot add more — ${targetProduct.name} is at maximum stock limit (${stock} in stock)`)
+      return false
+    }
+  }
+
+  posStore.addToCart(targetProduct, targetVariant, 1)
+  playScanBeep(true)
+  const itemPrice = parseFloat(String(targetVariant?.selling_price || targetProduct.selling_price || 0))
+  const displayName = targetProduct.name + (targetVariant?.sku && targetVariant.sku !== targetProduct.sku ? ` (${targetVariant.sku})` : '')
+  sessionScans.value.unshift({
+    id: String(Date.now()),
+    code: cleanCode,
+    name: displayName,
+    sku: targetVariant?.sku || targetProduct.sku || cleanCode,
+    price: itemPrice,
+    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+    success: true,
+  })
+  toast.success(`Scanned: ${displayName}`)
+  return true
+}
+
+function handleSelectSuggestion(item: ScanSuggestionItem) {
+  const selectedQuery = scanSuggestionsQuery.value || getSuggestionCode(item)
+  scanSuggestions.value = []
+  scanSuggestionsQuery.value = ''
+  scannerErrorMsg.value = ''
+
+  if (item.type === 'variant' && item.variant) {
+    const v = item.variant
+    const p = item.product || v.product
+    const targetProduct: Product = {
+      id: p?.id || v.product_id || '',
+      name: p?.name || v.name || 'Product',
+      selling_price: v.selling_price ?? p?.selling_price,
+      sku: v.sku,
+      barcode: v.barcode ?? p?.barcode,
+      variants: [v],
+      category: p?.category,
+      image_url: p?.image_url,
+    }
+    showSuggestionsDialog.value = false
+    addScannedItemToCart(targetProduct, v, v.barcode || v.sku || selectedQuery)
+    if (showScannerInput.value) {
+      nextTick(() => focusBarcodeInput())
+    }
+    return
+  }
+
+  const p = item.product
+  const rawVariants = (item.variants && item.variants.length > 0 ? item.variants : p?.variants) || []
+  const activeVariants = sortVariants(rawVariants.filter((v) => v.is_active !== false))
+
+  if (activeVariants.length === 0) {
+    playScanBeep(false)
+    const errorMsg = `No active variants available for ${p?.name || 'this product'}`
+    scannerErrorMsg.value = errorMsg
+    toast.error(errorMsg)
+    showSuggestionsDialog.value = false
+    return
+  }
+
+  const targetProduct: Product = {
+    id: p?.id || '',
+    name: p?.name || 'Product',
+    selling_price: activeVariants[0]?.selling_price ?? p?.selling_price,
+    sku: activeVariants[0]?.sku ?? p?.sku,
+    barcode: p?.barcode,
+    prompt_variant_on_scan: p?.prompt_variant_on_scan,
+    variants: activeVariants,
+    category: p?.category,
+    image_url: p?.image_url,
+  }
+
+  if (activeVariants.length === 1 && !p?.prompt_variant_on_scan) {
+    showSuggestionsDialog.value = false
+    addScannedItemToCart(
+      targetProduct,
+      activeVariants[0],
+      activeVariants[0].barcode || p?.barcode || activeVariants[0].sku || selectedQuery
+    )
+    if (showScannerInput.value) {
+      nextTick(() => focusBarcodeInput())
+    }
+    return
+  }
+
+  // Portal/Focus-Trap Guard: close Dialog portals BEFORE opening PosVariantModal
+  showScannerInput.value = false
+  showSuggestionsDialog.value = false
+  selectedVariantProduct.value = targetProduct
+  showVariantModal.value = true
+  playScanBeep(true)
+  sessionScans.value.unshift({
+    id: String(Date.now()),
+    code: selectedQuery,
+    name: `${targetProduct.name} (Select Size/Variant)`,
+    sku: targetProduct.sku || selectedQuery,
+    price: parseFloat(String(activeVariants[0]?.selling_price || targetProduct.selling_price || 0)),
+    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+    success: true,
+  })
+  toast.info(`Please select size/variant for ${targetProduct.name}`)
+}
+
 async function processBarcode(code: string): Promise<boolean> {
   const cleanCode = code.trim()
   if (!cleanCode) return false
@@ -861,12 +1061,20 @@ async function processBarcode(code: string): Promise<boolean> {
   isScanningActive.value = true
   scannerErrorMsg.value = ''
   try {
-    const res = await api.get<{ data?: { type: string; product?: any; variant?: any; variants?: any[] } }>(
-      `/inventory/scan?code=${encodeURIComponent(cleanCode)}`
-    )
+    const res = await api.get<{
+      data?: {
+        type: string
+        query?: string
+        product?: any
+        variant?: any
+        variants?: any[]
+        suggestions?: ScanSuggestionItem[]
+      }
+    }>(`/inventory/scan?code=${encodeURIComponent(cleanCode)}`)
 
     const result = res.data?.data
     if (!result) {
+      clearScanSuggestions()
       playScanBeep(false)
       const errorMsg = `Barcode "${cleanCode}" not found in inventory`
       scannerErrorMsg.value = errorMsg
@@ -884,6 +1092,30 @@ async function processBarcode(code: string): Promise<boolean> {
       return false
     }
 
+    if (result.type === 'suggestions') {
+      const suggestions = Array.isArray(result.suggestions) ? result.suggestions : []
+      if (suggestions.length === 0) {
+        clearScanSuggestions()
+        playScanBeep(false)
+        const errorMsg = `Barcode "${cleanCode}" not found in inventory`
+        scannerErrorMsg.value = errorMsg
+        toast.error(errorMsg)
+        return false
+      }
+
+      scanSuggestions.value = suggestions
+      scanSuggestionsQuery.value = result.query || cleanCode
+      scannerErrorMsg.value = ''
+      if (!showScannerInput.value) {
+        showSuggestionsDialog.value = true
+      }
+      toast.info(`${suggestions.length} matching product${suggestions.length === 1 ? '' : 's'} found for "${scanSuggestionsQuery.value}"`)
+      return true
+    }
+
+    // Subsequent scan resolved directly — clear any active suggestions
+    clearScanSuggestions()
+
     let targetProduct: Product | null = null
     let targetVariant: ProductVariant | undefined
 
@@ -899,71 +1131,71 @@ async function processBarcode(code: string): Promise<boolean> {
         image_url: v.product?.image_url,
       }
       targetVariant = v
-    } else if (result.type === 'product' && result.variants?.length) {
-      targetProduct = {
+    } else if (result.type === 'product' && result.product) {
+      const rawProductVariants: ProductVariant[] = Array.isArray(result.variants)
+        ? result.variants
+        : Array.isArray(result.product?.variants)
+          ? result.product.variants
+          : []
+      const sortedVariants = sortVariants<ProductVariant>(
+        rawProductVariants.filter((v) => v.is_active !== false)
+      )
+
+      if (sortedVariants.length === 0) {
+        playScanBeep(false)
+        const errorMsg = `No active variants available for ${result.product.name || cleanCode}`
+        scannerErrorMsg.value = errorMsg
+        toast.error(errorMsg)
+        sessionScans.value.unshift({
+          id: String(Date.now()),
+          code: cleanCode,
+          name: result.product.name || cleanCode,
+          sku: result.product.sku || cleanCode,
+          price: 0,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+          success: false,
+          error: 'No active variants',
+        })
+        return false
+      }
+
+      const resolvedProduct: Product = {
         id: result.product.id,
         name: result.product.name,
-        selling_price: result.variants[0].selling_price,
-        sku: result.variants[0].sku,
-        variants: result.variants,
+        selling_price: sortedVariants[0].selling_price,
+        sku: sortedVariants[0].sku,
+        variants: sortedVariants,
+        prompt_variant_on_scan: result.product.prompt_variant_on_scan,
         category: result.product.category,
         image_url: result.product.image_url,
       }
+      targetProduct = resolvedProduct
 
-      if (result.variants.length > 1 || result.product?.prompt_variant_on_scan) {
-        selectedVariantProduct.value = targetProduct
+      if (sortedVariants.length > 1 || result.product?.prompt_variant_on_scan) {
+        // Portal/Focus-Trap Guard: close Dialog portals BEFORE opening PosVariantModal
+        showScannerInput.value = false
+        showSuggestionsDialog.value = false
+        selectedVariantProduct.value = resolvedProduct
         showVariantModal.value = true
         playScanBeep(true)
         sessionScans.value.unshift({
           id: String(Date.now()),
           code: cleanCode,
-          name: `${targetProduct.name} (Select Size/Variant)`,
+          name: `${resolvedProduct.name} (Select Size/Variant)`,
           sku: cleanCode,
-          price: parseFloat(String(result.variants[0]?.selling_price || 0)),
+          price: parseFloat(String(sortedVariants[0]?.selling_price || 0)),
           time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
           success: true,
         })
-        toast.info(`Please select size/variant for ${targetProduct.name}`)
+        toast.info(`Please select size/variant for ${resolvedProduct.name}`)
         return true
       }
 
-      targetVariant = result.variants[0]
+      targetVariant = sortedVariants[0]
     }
 
     if (targetProduct) {
-      const stock = targetVariant?.quantity_on_hand ?? (targetProduct.variants?.[0]?.quantity_on_hand ?? null)
-      const existingInCart = posStore.items.find(
-        (i) => i.product_id === targetProduct!.id && (targetVariant ? i.variant_id === targetVariant.id : i.sku === targetProduct!.sku)
-      )
-
-      if (stock !== null && stock !== undefined) {
-        if (stock <= 0) {
-          playScanBeep(false)
-          toast.warning(`Cannot add ${targetProduct.name} — out of stock`)
-          return false
-        }
-        if (existingInCart && existingInCart.quantity >= stock) {
-          playScanBeep(false)
-          toast.warning(`Cannot add more — ${targetProduct.name} is at maximum stock limit (${stock} in stock)`)
-          return false
-        }
-      }
-
-      posStore.addToCart(targetProduct, targetVariant, 1)
-      playScanBeep(true)
-      const itemPrice = parseFloat(String(targetVariant?.selling_price || targetProduct.selling_price || 0))
-      const displayName = targetProduct.name + (targetVariant?.sku && targetVariant.sku !== targetProduct.sku ? ` (${targetVariant.sku})` : '')
-      sessionScans.value.unshift({
-        id: String(Date.now()),
-        code: cleanCode,
-        name: displayName,
-        sku: targetVariant?.sku || targetProduct.sku || cleanCode,
-        price: itemPrice,
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-        success: true,
-      })
-      toast.success(`Scanned: ${displayName}`)
-      return true
+      return addScannedItemToCart(targetProduct, targetVariant, cleanCode)
     } else {
       playScanBeep(false)
       const errorMsg = 'Could not resolve product from barcode'
@@ -972,6 +1204,7 @@ async function processBarcode(code: string): Promise<boolean> {
       return false
     }
   } catch {
+    clearScanSuggestions()
     playScanBeep(false)
     const errorMsg = 'Barcode lookup failed'
     scannerErrorMsg.value = errorMsg
@@ -1216,6 +1449,11 @@ defineExpose({
   playScanBeep,
   handleContinuousScanSubmit,
   handleManualBarcodeSubmit: handleContinuousScanSubmit,
+  handleSelectSuggestion,
+  clearScanSuggestions,
+  scanSuggestions,
+  scanSuggestionsQuery,
+  showSuggestionsDialog,
 })
 </script>
 
@@ -2211,6 +2449,69 @@ defineExpose({
             </p>
           </div>
 
+          <!-- Matching Products Suggestion Picker (Inside Scanner Dialog) -->
+          <div
+            v-if="scanSuggestions.length > 0"
+            data-testid="scanner-suggestions-panel"
+            class="flex flex-col gap-2 rounded-xl border border-cta/40 bg-cta-muted/50 p-3"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-foreground">
+                  Matching Products ({{ scanSuggestions.length }})
+                </p>
+                <p class="text-3xs text-muted-foreground truncate">
+                  Matches for "<span class="font-mono font-semibold text-foreground">{{ scanSuggestionsQuery }}</span>" — click to select
+                </p>
+              </div>
+              <button
+                type="button"
+                @click="clearScanSuggestions"
+                class="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-card transition-colors cursor-pointer shrink-0"
+                title="Dismiss suggestions"
+              >
+                <X class="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div class="max-h-48 overflow-y-auto space-y-1.5 pr-0.5">
+              <button
+                v-for="(item, idx) in scanSuggestions"
+                :key="`${item.type}-${item.variant?.id || item.product?.id || idx}`"
+                type="button"
+                data-testid="scan-suggestion-item"
+                @click="handleSelectSuggestion(item)"
+                class="w-full text-left p-2.5 rounded-xl border border-border bg-card hover:border-cta hover:bg-accent/50 transition-all flex items-center justify-between gap-2.5 cursor-pointer group"
+              >
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-9 h-9 rounded-lg bg-surface-subtle border border-border overflow-hidden flex items-center justify-center shrink-0">
+                    <img
+                      v-if="item.product?.image_url"
+                      :src="item.product.image_url"
+                      :alt="getSuggestionTitle(item)"
+                      class="w-full h-full object-cover"
+                    />
+                    <Package v-else class="w-4 h-4 text-primary/60" />
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-xs font-bold text-foreground truncate group-hover:text-primary transition-colors">
+                      {{ getSuggestionTitle(item) }}
+                    </p>
+                    <p class="text-3xs text-muted-foreground font-mono truncate">
+                      {{ getSuggestionCode(item) }} · {{ getSuggestionMeta(item) }}
+                    </p>
+                  </div>
+                </div>
+                <div class="text-right shrink-0 flex items-center gap-2">
+                  <span class="text-xs font-bold font-mono text-primary">
+                    {{ formatMoney(getSuggestionPrice(item)) }}
+                  </span>
+                  <ArrowRight class="w-3.5 h-3.5 text-muted-foreground group-hover:text-cta transition-colors" />
+                </div>
+              </button>
+            </div>
+          </div>
+
           <!-- Live Scan Session Stream -->
           <div class="flex flex-col gap-2">
             <div class="flex items-center justify-between text-xs font-bold text-muted-foreground">
@@ -2268,6 +2569,73 @@ defineExpose({
             @click="showScannerInput = false"
           >
             <span>Done Scanning (Esc)</span>
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+
+    <!-- 9b. Standalone Matching Products Suggestions Dialog (Hardware Barcode Gun) -->
+    <Dialog v-model:open="showSuggestionsDialog">
+      <DialogContent class="sm:max-w-md p-0 overflow-hidden border border-border shadow-xl">
+        <div class="px-5 py-4 border-b border-border bg-surface-subtle flex items-center gap-3 pr-14">
+          <div class="w-9 h-9 rounded-xl bg-accent border border-border flex items-center justify-center text-primary shrink-0 shadow-2xs">
+            <ScanBarcode class="w-4.5 h-4.5" />
+          </div>
+          <div class="min-w-0">
+            <DialogTitle class="text-sm sm:text-base font-display font-bold text-foreground leading-snug">
+              Matching Products
+            </DialogTitle>
+            <DialogDescription class="text-xs text-muted-foreground mt-0.5 leading-tight truncate">
+              Matches for "<span class="font-mono font-semibold text-foreground">{{ scanSuggestionsQuery }}</span>" · Select a product
+            </DialogDescription>
+          </div>
+        </div>
+
+        <div data-testid="standalone-suggestions-panel" class="p-4 space-y-2 max-h-[60vh] overflow-y-auto bg-background">
+          <button
+            v-for="(item, idx) in scanSuggestions"
+            :key="`standalone-${item.type}-${item.variant?.id || item.product?.id || idx}`"
+            type="button"
+            data-testid="standalone-suggestion-item"
+            @click="handleSelectSuggestion(item)"
+            class="w-full text-left p-3 rounded-xl border border-border bg-card hover:border-cta hover:bg-accent/50 transition-all flex items-center justify-between gap-3 cursor-pointer group shadow-2xs"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-xl bg-surface-subtle border border-border overflow-hidden flex items-center justify-center shrink-0">
+                <img
+                  v-if="item.product?.image_url"
+                  :src="item.product.image_url"
+                  :alt="getSuggestionTitle(item)"
+                  class="w-full h-full object-cover"
+                />
+                <Package v-else class="w-5 h-5 text-primary/60" />
+              </div>
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-foreground truncate group-hover:text-primary transition-colors">
+                  {{ getSuggestionTitle(item) }}
+                </p>
+                <p class="text-3xs text-muted-foreground font-mono truncate mt-0.5">
+                  {{ getSuggestionCode(item) }} · {{ getSuggestionMeta(item) }}
+                </p>
+              </div>
+            </div>
+            <div class="text-right shrink-0 flex items-center gap-2">
+              <span class="text-xs font-bold font-mono text-primary">
+                {{ formatMoney(getSuggestionPrice(item)) }}
+              </span>
+              <ArrowRight class="w-4 h-4 text-muted-foreground group-hover:text-cta transition-colors" />
+            </div>
+          </button>
+        </div>
+
+        <div class="px-5 py-3 bg-surface-subtle border-t border-border flex items-center justify-end">
+          <Button
+            variant="outline"
+            size="sm"
+            class="h-8 px-4 text-xs font-semibold"
+            @click="clearScanSuggestions"
+          >
+            Cancel
           </Button>
         </div>
       </DialogContent>

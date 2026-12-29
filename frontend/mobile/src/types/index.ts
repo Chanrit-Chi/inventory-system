@@ -37,10 +37,16 @@ export interface PaginatedData<T> {
 
 export interface ScannedAttributeValue {
   id: string
+  attribute_id?: string
   value_name: string
+  value?: string
+  code?: string | null
+  sort_order?: number
+  is_active?: boolean
   attribute?: {
     id?: string
     name: string
+    code?: string
   }
 }
 
@@ -49,9 +55,11 @@ export interface ScannedProduct {
   name: string
   sku?: string | null
   barcode?: string | null
+  prompt_variant_on_scan?: boolean
   selling_price: string
   image_url?: string | null
   purchase_price?: string | null
+  cost_price?: string | null
   reorder_level?: number | null
   is_active?: boolean
   custom_options?: Array<{ name: string; values: string[] }> | Record<string, string[]> | null
@@ -60,23 +68,44 @@ export interface ScannedProduct {
 export interface ScannedVariant {
   id: string
   product_id?: string
-  name?: string
+  name?: string | null
   sku: string
   barcode: string | null
   quantity_on_hand: number
+  cost_price_override?: string | null
   selling_price_override: string | null
+  cost_price?: string | null
   selling_price: string | null
   is_active?: boolean
   product?: ScannedProduct
   attribute_values?: ScannedAttributeValue[]
 }
 
-export interface ScanResult {
-  type: 'variant' | 'product'
-  variant?: ScannedVariant
+export interface ScanSuggestionItem {
+  type: 'product' | 'variant'
   product: ScannedProduct
-  variants?: ScannedVariant[]
+  variant: ScannedVariant | null
+  variants: ScannedVariant[]
 }
+
+export type ScanResult =
+  | {
+      type: 'variant'
+      variant: ScannedVariant
+      product: ScannedProduct
+      variants?: ScannedVariant[]
+    }
+  | {
+      type: 'product'
+      product: ScannedProduct
+      variants: ScannedVariant[]
+      variant?: ScannedVariant | null
+    }
+  | {
+      type: 'suggestions'
+      query: string
+      suggestions: ScanSuggestionItem[]
+    }
 
 export interface ProductCategory {
   id: string

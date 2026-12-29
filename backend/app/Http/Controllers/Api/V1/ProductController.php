@@ -80,6 +80,16 @@ class ProductController extends BaseApiController
         $sortBy = (string) $request->input('sort_by', 'created_at');
         $sortDir = strtolower((string) $request->input('sort_direction', 'desc')) === 'asc' ? 'asc' : 'desc';
 
+        $inStockFirst = $request->has('in_stock_first')
+            ? filter_var($request->input('in_stock_first'), FILTER_VALIDATE_BOOLEAN)
+            : $sortBy === 'created_at';
+
+        if ($inStockFirst && !in_array($sortBy, ['stock', 'quantity_on_hand'], true)) {
+            $query->orderByRaw(
+                'CASE WHEN COALESCE((SELECT SUM(pv.quantity_on_hand) FROM product_variants pv WHERE pv.product_id = products.id AND pv.deleted_at IS NULL AND pv.is_active = true), 0) > 0 THEN 0 ELSE 1 END ASC'
+            );
+        }
+
         switch ($sortBy) {
             case 'name':
                 $query->orderBy('name', $sortDir);

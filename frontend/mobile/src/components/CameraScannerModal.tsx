@@ -19,6 +19,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { CameraView, useCameraPermissions, BarcodeScanningResult } from 'expo-camera'
 import { tokens } from '../theme/tokens'
 import { preloadScannerSounds } from '../utils/scannerSound'
+import type { ScanResult, ScanSuggestionItem } from '../types'
 
 export interface ScannedPreviewItem {
   id: string
@@ -41,7 +42,7 @@ export interface ScannerFeedbackState {
 export interface CameraScannerModalProps {
   visible: boolean
   onClose: () => void
-  onScanCode: (code: string) => Promise<void>
+  onScanCode: (code: string) => Promise<ScanResult | null | void>
   isLoading: boolean
   // Continuous scanning enhancements
   scannedItems?: ScannedPreviewItem[]
@@ -56,6 +57,13 @@ export interface CameraScannerModalProps {
   feedback?: ScannerFeedbackState | null
   title?: string
   subtitle?: string
+  // Suggestions enhancements
+  suggestions?: ScanSuggestionItem[]
+  suggestionsQuery?: string
+  onSelectSuggestion?: (
+    item: ScanSuggestionItem
+  ) => Promise<'resolved' | 'picker' | 'empty' | void> | 'resolved' | 'picker' | 'empty' | void
+  onDismissSuggestions?: () => void
 }
 
 const RETICLE_WIDTH = 280
@@ -78,6 +86,10 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
   feedback,
   title = 'Scan Barcode / SKU',
   subtitle,
+  suggestions = [],
+  suggestionsQuery,
+  onSelectSuggestion,
+  onDismissSuggestions,
 }) => {
   const [permission, requestPermission] = useCameraPermissions()
   const [isTorchOn, setIsTorchOn] = useState(false)
@@ -90,7 +102,10 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
     const trimmed = manualCode.trim()
     if (!trimmed || isLoading) return
     setManualCode('')
-    await onScanCode(trimmed)
+    const scanRes = await onScanCode(trimmed)
+    if (!isContinuousMode && scanRes && scanRes.type !== 'suggestions') {
+      onClose()
+    }
   }
 
   // Animated laser line translation
@@ -197,17 +212,20 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
     }
   }, [feedback, feedbackOpacity, feedbackTranslateY, reticleFlashAnim])
 
-  const handleBarcodeScanned = (result: BarcodeScanningResult) => {
-    if (isLoading || isScanLocked.current || isReviewOpen || !result.data) return
+  const hasSuggestions = Boolean(suggestions && suggestions.length > 0)
+
+  const handleBarcodeScanned = async (result: BarcodeScanningResult) => {
+    if (isLoading || isScanLocked.current || isReviewOpen || hasSuggestions || !result.data) return
     isScanLocked.current = true
-    setTimeout(() => {
-      isScanLocked.current = false
-    }, 600)
-
-    onScanCode(result.data)
-
-    if (!isContinuousMode) {
-      onClose()
+    try {
+      const scanRes = await onScanCode(result.data)
+      if (!isContinuousMode && scanRes?.type !== 'suggestions') {
+        onClose()
+      }
+    } finally {
+      setTimeout(() => {
+        isScanLocked.current = false
+      }, 600)
     }
   }
 
@@ -404,7 +422,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
                 style={StyleSheet.absoluteFill}
                 facing="back"
                 enableTorch={isTorchOn}
-                onBarcodeScanned={isReviewOpen ? undefined : handleBarcodeScanned}
+                onBarcodeScanned={isReviewOpen || hasSuggestions ? undefined : handleBarcodeScanned}
                 barcodeScannerSettings={{
                   barcodeTypes: ['qr', 'ean13', 'ean8', 'code128', 'code39', 'upc_a', 'upc_e'],
                 }}
@@ -501,6 +519,141 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
                 </View>
               </View>
             </>
+          )}
+
+          {/* Matching Products Suggestions Overlay */}
+          {Boolean(hasSuggestions) && (
+            <View testID="scanner-suggestions-panel" style={styles.suggestionsOverlay}>
+              <View style={styles.suggestionsCard}>
+                <View style={styles.suggestionsHeader}>
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Ionicons name="sparkles-outline" size={16} color={tokens.colors.primaryContainer} />
+                      <Text style={styles.suggestionsTitle}>Matching Products</Text>
+                      <View style={styles.suggestionsCountPill}>
+                        <Text style={styles.suggestionsCountText}>{suggestions.length}</Text>
+                      </View>
+                    </View>
+                    {Boolean(suggestionsQuery) && (
+                      <Text style={styles.suggestionsSubtitle} numberOfLines={1}>
+                        Closest matches for "{suggestionsQuery}"
+                      </Text>
+                    )}
+                  </View>
+
+                  {onDismissSuggestions ? (
+                    <TouchableOpacity
+                      testID="btn-dismiss-suggestions"
+                      style={styles.suggestionsCloseBtn}
+                      onPress={onDismissSuggestions}
+                      accessibilityRole="button"
+                      accessibilityLabel="Dismiss matching products"
+                    >
+                      <Ionicons name="close" size={16} color={tokens.colors.secondary} />
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+
+                <ScrollView
+                  style={styles.suggestionsList}
+                  contentContainerStyle={styles.suggestionsListContent}
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={true}
+                >
+                  {suggestions.map((item, idx) => {
+                    const isVariantItem = item.type === 'variant' && Boolean(item.variant)
+                    const activeVariant = isVariantItem ? item.variant : null
+                    const rawPrice = isVariantItem
+                      ? activeVariant?.selling_price_override ??
+                        activeVariant?.selling_price ??
+                        item.product.selling_price ??
+                        '0'
+                      : item.product.selling_price ?? '0'
+                    const priceNum = parseFloat(String(rawPrice)) || 0
+                    const displayCode = isVariantItem
+                      ? activeVariant?.barcode || activeVariant?.sku || item.product.barcode || item.product.sku
+                      : item.product.barcode || item.product.sku
+                    const variantCount = item.variants?.length ?? 0
+                    const totalStock = isVariantItem
+                      ? activeVariant?.quantity_on_hand ?? 0
+                      : (item.variants || []).reduce((sum, v) => sum + (v.quantity_on_hand ?? 0), 0)
+                    const variantSummary = isVariantItem
+                      ? (activeVariant?.attribute_values || [])
+                          .map((av) => av.value_name)
+                          .filter(Boolean)
+                          .join(' / ') || activeVariant?.name || ''
+                      : ''
+
+                    return (
+                      <TouchableOpacity
+                        key={`${item.type}-${item.product.id}-${activeVariant?.id || 'master'}-${idx}`}
+                        testID={`suggestion-item-${idx}`}
+                        style={styles.suggestionRow}
+                        activeOpacity={0.75}
+                        onPress={async () => {
+                          const res = await onSelectSuggestion?.(item)
+                          if (!isContinuousMode && res === 'resolved') {
+                            onClose()
+                          }
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Select ${item.product.name}`}
+                      >
+                        <View style={styles.suggestionThumbWrap}>
+                          {item.product.image_url ? (
+                            <Image
+                              source={{ uri: item.product.image_url }}
+                              style={styles.suggestionThumb}
+                              resizeMode="cover"
+                            />
+                          ) : (
+                            <View style={styles.suggestionThumbFallback}>
+                              <Ionicons name="cube-outline" size={20} color={tokens.colors.primaryContainer} />
+                            </View>
+                          )}
+                        </View>
+
+                        <View style={styles.suggestionInfo}>
+                          <Text style={styles.suggestionName} numberOfLines={2}>
+                            {item.product.name}
+                          </Text>
+                          {Boolean(variantSummary) && (
+                            <Text style={styles.suggestionVariantText} numberOfLines={1}>
+                              {variantSummary}
+                            </Text>
+                          )}
+                          <View style={styles.suggestionMetaRow}>
+                            {Boolean(displayCode) && (
+                              <View style={styles.suggestionCodeBadge}>
+                                <Ionicons name="barcode-outline" size={11} color={tokens.colors.secondary} />
+                                <Text style={styles.suggestionCodeText}>{displayCode}</Text>
+                              </View>
+                            )}
+                            <Text style={styles.suggestionStockText}>
+                              {isVariantItem
+                                ? `${totalStock} in stock`
+                                : `${variantCount} ${variantCount === 1 ? 'variant' : 'variants'} • ${totalStock} stock`}
+                            </Text>
+                          </View>
+                        </View>
+
+                        <View style={styles.suggestionRight}>
+                          <Text style={styles.suggestionPrice}>
+                            {currencySymbol}{priceNum.toFixed(2)}
+                          </Text>
+                          <View style={styles.suggestionActionPill}>
+                            <Text style={styles.suggestionActionText}>
+                              {isVariantItem || variantCount === 1 ? 'Select' : 'Sizes'}
+                            </Text>
+                            <Ionicons name="chevron-forward" size={12} color={tokens.colors.primaryContainer} />
+                          </View>
+                        </View>
+                      </TouchableOpacity>
+                    )
+                  })}
+                </ScrollView>
+              </View>
+            </View>
           )}
 
           {/* Loading Overlay */}
@@ -1484,6 +1637,164 @@ const styles = StyleSheet.create({
   sheetPrimaryBtnText: {
     color: tokens.colors.onPrimary,
     fontSize: tokens.typography.bodySemibold.fontSize,
+    fontWeight: '700',
+  },
+  suggestionsOverlay: {
+    position: 'absolute',
+    top: 66,
+    left: tokens.spacing.md,
+    right: tokens.spacing.md,
+    bottom: tokens.spacing.md,
+    zIndex: 45,
+    justifyContent: 'flex-start',
+  },
+  suggestionsCard: {
+    backgroundColor: tokens.colors.surfaceContainerLowest,
+    borderRadius: tokens.borderRadius.card,
+    borderWidth: 1,
+    borderColor: tokens.colors.borderSubtle,
+    maxHeight: '100%',
+    overflow: 'hidden',
+    ...tokens.shadows.modal,
+  },
+  suggestionsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: tokens.spacing.md,
+    paddingVertical: tokens.spacing.sm + 2,
+    borderBottomWidth: 1,
+    borderBottomColor: tokens.colors.borderSubtle,
+    backgroundColor: tokens.colors.surfaceBright,
+  },
+  suggestionsTitle: {
+    color: tokens.colors.onBackground,
+    fontSize: tokens.typography.section.fontSize,
+    fontWeight: '800',
+  },
+  suggestionsCountPill: {
+    backgroundColor: tokens.colors.actionPrimaryBg,
+    borderRadius: tokens.borderRadius.pill,
+    paddingHorizontal: 7,
+    paddingVertical: 1,
+    borderWidth: 1,
+    borderColor: tokens.colors.primaryFixedDim,
+  },
+  suggestionsCountText: {
+    color: tokens.colors.primaryContainer,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  suggestionsSubtitle: {
+    color: tokens.colors.secondary,
+    fontSize: 11.5,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  suggestionsCloseBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: tokens.colors.surfaceAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  suggestionsList: {
+    flexGrow: 0,
+  },
+  suggestionsListContent: {
+    padding: tokens.spacing.sm,
+    gap: tokens.spacing.xs + 2,
+  },
+  suggestionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: tokens.colors.surfaceBright,
+    borderRadius: tokens.borderRadius.md,
+    borderWidth: 1,
+    borderColor: tokens.colors.borderSubtle,
+    padding: tokens.spacing.sm,
+    gap: tokens.spacing.sm,
+  },
+  suggestionThumbWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: tokens.borderRadius.sm,
+    backgroundColor: tokens.colors.surfaceAlt,
+    overflow: 'hidden',
+  },
+  suggestionThumb: {
+    width: 44,
+    height: 44,
+  },
+  suggestionThumbFallback: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  suggestionInfo: {
+    flex: 1,
+  },
+  suggestionName: {
+    color: tokens.colors.onBackground,
+    fontSize: tokens.typography.bodySemibold.fontSize,
+    fontWeight: '700',
+  },
+  suggestionVariantText: {
+    color: tokens.colors.primaryContainer,
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 1,
+  },
+  suggestionMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 3,
+  },
+  suggestionCodeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: tokens.colors.surfaceMuted,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 4,
+    gap: 3,
+  },
+  suggestionCodeText: {
+    color: tokens.colors.secondary,
+    fontSize: 10.5,
+    fontWeight: '600',
+  },
+  suggestionStockText: {
+    color: tokens.colors.secondary,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  suggestionRight: {
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  suggestionPrice: {
+    color: tokens.colors.onBackground,
+    fontSize: tokens.typography.bodySemibold.fontSize,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  suggestionActionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: tokens.colors.actionPrimaryBg,
+    borderRadius: tokens.borderRadius.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    gap: 2,
+  },
+  suggestionActionText: {
+    color: tokens.colors.primaryContainer,
+    fontSize: 11,
     fontWeight: '700',
   },
 })

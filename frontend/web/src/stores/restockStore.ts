@@ -28,33 +28,53 @@ export interface RestockGroupedProduct {
   items: RestockLineItem[]
 }
 
-export interface RestockScanResult {
-  type: 'variant' | 'product'
-  variant?: {
-    id: string
-    product_id: string
-    sku: string
-    barcode: string | null
-    cost_price: number | string
-    selling_price: number | string
-    quantity_on_hand: number
-    product?: { id?: string; name: string; thumbnail?: string }
-  }
-  product?: {
-    id: string
-    name: string
-    barcode: string | null
-    purchase_price: number | string
-    thumbnail?: string
-  }
-  variants?: Array<{
-    id: string
-    sku: string
-    barcode: string | null
-    cost_price: number | string
-    selling_price: number | string
-    quantity_on_hand: number
+export interface RestockScanVariant {
+  id: string
+  product_id?: string
+  name?: string | null
+  sku: string
+  barcode: string | null
+  cost_price: number | string
+  selling_price: number | string
+  quantity_on_hand: number
+  is_active?: boolean
+  product?: { id?: string; name: string; thumbnail?: string; image_url?: string | null }
+  attribute_values?: Array<{
+    id?: string
+    value_name?: string
+    value?: string
+    name?: string
+    sort_order?: number | string | null
+    attribute?: { id?: string; name: string; code?: string | null }
   }>
+}
+
+export interface RestockScanProduct {
+  id: string
+  name: string
+  sku?: string | null
+  barcode: string | null
+  purchase_price: number | string
+  selling_price?: number | string
+  thumbnail?: string
+  image_url?: string | null
+  is_active?: boolean
+}
+
+export interface RestockScanSuggestionItem {
+  type: 'product' | 'variant'
+  product: RestockScanProduct | null
+  variant: (RestockScanVariant & { product_id: string }) | null
+  variants: RestockScanVariant[]
+}
+
+export interface RestockScanResult {
+  type: 'variant' | 'product' | 'suggestions'
+  query?: string
+  variant?: RestockScanVariant & { product_id: string }
+  product?: RestockScanProduct
+  variants?: RestockScanVariant[]
+  suggestions?: RestockScanSuggestionItem[]
 }
 
 const STORAGE_KEY = 'omnipos_restock_draft_v1'

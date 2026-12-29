@@ -74,6 +74,10 @@ export default function PosScreen({
     setScannerOpen,
     scanLoading,
     scanFeedback,
+    scanSuggestions,
+    scanSuggestionsQuery,
+    selectScanSuggestion,
+    clearScanSuggestions,
     pickerOpen,
     setPickerOpen,
     pickerProduct,
@@ -338,9 +342,12 @@ export default function PosScreen({
       {/* Camera Scanner Modal */}
       <CameraScannerModal
         visible={scannerOpen}
-        onClose={() => setScannerOpen(false)}
+        onClose={() => {
+          clearScanSuggestions()
+          setScannerOpen(false)
+        }}
         onScanCode={async (code) => {
-          await handleScanCode(code)
+          return await handleScanCode(code)
         }}
         isLoading={scanLoading}
         scannedItems={cart.map((item) => ({
@@ -357,10 +364,15 @@ export default function PosScreen({
         onRemoveItem={(id) => removeFromCart(id)}
         primaryActionLabel="Go to Register"
         onPrimaryAction={() => {
+          clearScanSuggestions()
           setScannerOpen(false)
           setCheckoutSheetOpen(true)
         }}
         feedback={scanFeedback}
+        suggestions={scanSuggestions}
+        suggestionsQuery={scanSuggestionsQuery}
+        onSelectSuggestion={selectScanSuggestion}
+        onDismissSuggestions={clearScanSuggestions}
       />
 
       {/* Variant Picker Modal */}

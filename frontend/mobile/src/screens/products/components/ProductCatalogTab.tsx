@@ -99,7 +99,7 @@ export function ProductCatalogTab({
   const isAllActive =
     stockFilter === 'ALL' &&
     categoryFilter === 'ALL' &&
-    statusFilter === 'ALL' &&
+    statusFilter === 'ACTIVE' &&
     sortBy === 'DEFAULT'
   const isLowActive = stockFilter === 'LOW_STOCK'
   const isOutActive = stockFilter === 'OUT_OF_STOCK'

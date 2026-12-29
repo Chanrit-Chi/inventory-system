@@ -1,8 +1,9 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { Alert, Vibration } from 'react-native'
 import { scanBarcode } from '../api/endpoints'
-import type { ScanResult, ScannedProduct, ScannedVariant } from '../types'
+import type { ScanResult, ScannedProduct, ScannedVariant, ScanSuggestionItem } from '../types'
 import { playScanBeep, playScanErrorSound, preloadScannerSounds } from '../utils/scannerSound'
+import { sortVariants } from '../utils/variantSort'
 
 export interface ScanFeedback {
   message: string
@@ -49,6 +50,8 @@ export function useBarcodeScan(options: UseBarcodeScanOptions = {}) {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [pickerProduct, setPickerProduct] = useState<ScannedProduct | null>(null)
   const [pickerVariants, setPickerVariants] = useState<ScannedVariant[]>([])
+  const [suggestions, setSuggestions] = useState<ScanSuggestionItem[]>([])
+  const [suggestionsQuery, setSuggestionsQuery] = useState<string>('')
   const [lastFeedback, setLastFeedback] = useState<ScanFeedback | null>(null)
   const lastScannedCode = useRef<string>('')
   const lastScannedTime = useRef<number>(0)
@@ -78,6 +81,11 @@ export function useBarcodeScan(options: UseBarcodeScanOptions = {}) {
     }
   }, [onFeedback, customToast])
 
+  const clearSuggestions = useCallback(() => {
+    setSuggestions([])
+    setSuggestionsQuery('')
+  }, [])
+
   const openScanner = useCallback(() => {
     preloadScannerSounds()
     setScannerOpen(true)
@@ -85,7 +93,8 @@ export function useBarcodeScan(options: UseBarcodeScanOptions = {}) {
 
   const closeScanner = useCallback(() => {
     setScannerOpen(false)
-  }, [])
+    clearSuggestions()
+  }, [clearSuggestions])
 
   const closePicker = useCallback(() => {
     setPickerOpen(false)
@@ -96,6 +105,171 @@ export function useBarcodeScan(options: UseBarcodeScanOptions = {}) {
   const clearFeedback = useCallback(() => {
     setLastFeedback(null)
   }, [])
+
+  const processResolvedVariant = useCallback(
+    (variant: ScannedVariant, product?: ScannedProduct, scannedLabel?: string): boolean => {
+      const prodName = product?.name || variant.name || 'Product'
+      const variantSku = variant.sku ? ` (${variant.sku})` : ''
+      const availableStock = variant.quantity_on_hand !== undefined ? variant.quantity_on_hand : 0
+
+      if (blockInactive && (variant.is_active === false || product?.is_active === false)) {
+        triggerFeedback({
+          message: `Product Deactivated: ${prodName}${variantSku}`,
+          submessage: 'Item is inactive and cannot be selected',
+          type: 'error',
+          timestamp: Date.now(),
+        })
+        if (autoAlertOnError) {
+          Alert.alert(
+            'Product Deactivated',
+            `"${variant.name || variant.sku}" is currently deactivated and cannot be selected.`
+          )
+        }
+        return false
+      }
+
+      if (mode === 'cart' && availableStock <= 0) {
+        triggerFeedback({
+          message: `Out of Stock: ${prodName}${variantSku}`,
+          submessage: '0 units available in inventory',
+          type: 'error',
+          timestamp: Date.now(),
+        })
+        if (onFoundVariant) {
+          onFoundVariant(variant, product)
+        }
+        return true
+      }
+
+      if (closeScannerOnFound) {
+        setScannerOpen(false)
+      }
+
+      let customResult: any
+      if (onFoundVariant) {
+        customResult = onFoundVariant(variant, product)
+      }
+
+      if (customResult && typeof customResult === 'object') {
+        if (!customResult.success) {
+          if (customResult.reason === 'out_of_stock') {
+            triggerFeedback({
+              message: `Out of Stock: ${prodName}${variantSku}`,
+              submessage: '0 units available in inventory',
+              type: 'error',
+              timestamp: Date.now(),
+            })
+          } else if (customResult.reason === 'max_stock_reached') {
+            triggerFeedback({
+              message: `Max Stock Reached: ${prodName}`,
+              submessage: `Cannot exceed ${customResult.availableStock} in stock`,
+              type: 'warning',
+              timestamp: Date.now(),
+            })
+          }
+          return true
+        } else if (customResult.currentQuantity !== undefined) {
+          triggerFeedback({
+            message: `Added: ${prodName}${variantSku}`,
+            submessage: `Qty in cart: ${customResult.currentQuantity} • ${availableStock} in stock`,
+            type: 'success',
+            timestamp: Date.now(),
+          })
+          return true
+        }
+      }
+
+      triggerFeedback({
+        message: `Scanned: ${prodName}${variantSku}`,
+        submessage: scannedLabel || variant.barcode || variant.sku,
+        type: 'success',
+        timestamp: Date.now(),
+      })
+      return true
+    },
+    [mode, blockInactive, autoAlertOnError, closeScannerOnFound, onFoundVariant, triggerFeedback]
+  )
+
+  const selectSuggestion = useCallback(
+    async (item: ScanSuggestionItem): Promise<'resolved' | 'picker' | 'empty'> => {
+      clearSuggestions()
+
+      if (blockInactive && item.product?.is_active === false) {
+        triggerFeedback({
+          message: `Product Deactivated: ${item.product.name}`,
+          submessage: 'Item is inactive and cannot be selected',
+          type: 'error',
+          timestamp: Date.now(),
+        })
+        if (autoAlertOnError) {
+          Alert.alert(
+            'Product Deactivated',
+            `"${item.product.name}" is currently deactivated and cannot be selected.`
+          )
+        }
+        return 'empty'
+      }
+
+      if (item.type === 'variant' && item.variant) {
+        const resolved = processResolvedVariant(
+          item.variant,
+          item.product,
+          item.variant.barcode || item.variant.sku
+        )
+        return resolved ? 'resolved' : 'empty'
+      }
+
+      const rawVariants = item.variants || []
+      const filteredVariants = blockInactive
+        ? rawVariants.filter((v) => v.is_active !== false)
+        : rawVariants
+      const sortedVariants = sortVariants(filteredVariants)
+
+      if (sortedVariants.length === 0) {
+        triggerFeedback({
+          message: `No active variants available: ${item.product.name}`,
+          submessage: 'No active variants available',
+          type: 'error',
+          timestamp: Date.now(),
+        })
+        return 'empty'
+      }
+
+      if (sortedVariants.length === 1) {
+        const resolved = processResolvedVariant(
+          sortedVariants[0],
+          item.product,
+          sortedVariants[0].barcode || sortedVariants[0].sku || item.product.barcode || undefined
+        )
+        return resolved ? 'resolved' : 'empty'
+      }
+
+      triggerFeedback({
+        message: `Found: ${item.product.name}`,
+        submessage: `${sortedVariants.length} variant(s) available`,
+        type: 'info',
+        timestamp: Date.now(),
+      })
+
+      setPickerProduct(item.product)
+      setPickerVariants(sortedVariants)
+      setScannerOpen(false)
+      setPickerOpen(true)
+
+      if (onFoundProduct) {
+        onFoundProduct(item.product, sortedVariants)
+      }
+      return 'picker'
+    },
+    [
+      clearSuggestions,
+      blockInactive,
+      autoAlertOnError,
+      processResolvedVariant,
+      triggerFeedback,
+      onFoundProduct,
+    ]
+  )
 
   const handleScanCode = useCallback(
     async (code: string): Promise<ScanResult | null> => {
@@ -124,87 +298,12 @@ export function useBarcodeScan(options: UseBarcodeScanOptions = {}) {
         const result = await scanBarcode(cleanCode)
 
         if (result?.type === 'variant' && result.variant) {
-          const prodName = result.product?.name || result.variant.name || 'Product'
-          const variantSku = result.variant.sku ? ` (${result.variant.sku})` : ''
-          const availableStock = result.variant.quantity_on_hand !== undefined ? result.variant.quantity_on_hand : 0
-
-          if (blockInactive && (result.variant.is_active === false || result.product?.is_active === false)) {
-            triggerFeedback({
-              message: `Product Deactivated: ${prodName}${variantSku}`,
-              submessage: 'Item is inactive and cannot be selected',
-              type: 'error',
-              timestamp: Date.now(),
-            })
-            if (autoAlertOnError) {
-              Alert.alert(
-                'Product Deactivated',
-                `"${result.variant.name || result.variant.sku}" is currently deactivated and cannot be selected.`
-              )
-            }
-            return result
-          }
-
-          // Check if out of stock in cart mode
-          if (mode === 'cart' && availableStock <= 0) {
-            triggerFeedback({
-              message: `Out of Stock: ${prodName}${variantSku}`,
-              submessage: '0 units available in inventory',
-              type: 'error',
-              timestamp: Date.now(),
-            })
-            if (onFoundVariant) {
-              onFoundVariant(result.variant, result.product)
-            }
-            return result
-          }
-
-          if (closeScannerOnFound) {
-            setScannerOpen(false)
-          }
-
-          let customResult: any
-          if (onFoundVariant) {
-            customResult = onFoundVariant(result.variant, result.product)
-          }
-
-          if (customResult && typeof customResult === 'object') {
-            if (!customResult.success) {
-              if (customResult.reason === 'out_of_stock') {
-                triggerFeedback({
-                  message: `Out of Stock: ${prodName}${variantSku}`,
-                  submessage: '0 units available in inventory',
-                  type: 'error',
-                  timestamp: Date.now(),
-                })
-              } else if (customResult.reason === 'max_stock_reached') {
-                triggerFeedback({
-                  message: `Max Stock Reached: ${prodName}`,
-                  submessage: `Cannot exceed ${customResult.availableStock} in stock`,
-                  type: 'warning',
-                  timestamp: Date.now(),
-                })
-              }
-              return result
-            } else if (customResult.currentQuantity !== undefined) {
-              triggerFeedback({
-                message: `Added: ${prodName}${variantSku}`,
-                submessage: `Qty in cart: ${customResult.currentQuantity} • ${availableStock} in stock`,
-                type: 'success',
-                timestamp: Date.now(),
-              })
-              return result
-            }
-          }
-
-          triggerFeedback({
-            message: `Scanned: ${prodName}${variantSku}`,
-            submessage: cleanCode,
-            type: 'success',
-            timestamp: Date.now(),
-          })
-
+          clearSuggestions()
+          processResolvedVariant(result.variant, result.product, cleanCode)
           return result
         } else if (result?.type === 'product' && result.product) {
+          clearSuggestions()
+
           if (blockInactive && result.product.is_active === false) {
             triggerFeedback({
               message: `Product Deactivated: ${result.product.name}`,
@@ -224,32 +323,49 @@ export function useBarcodeScan(options: UseBarcodeScanOptions = {}) {
             ? (result.variants || []).filter((v) => v.is_active !== false)
             : result.variants || []
 
-          if (blockInactive && result.variants && result.variants.length > 0 && activeVariants.length === 0) {
+          if (activeVariants.length === 0) {
             triggerFeedback({
-              message: `All variants deactivated: ${result.product.name}`,
+              message: `No active variants available: ${result.product.name}`,
+              submessage: 'No active variants available',
               type: 'error',
               timestamp: Date.now(),
             })
             return result
           }
 
+          const sortedVariants = sortVariants(activeVariants)
+
           triggerFeedback({
             message: `Found: ${result.product.name}`,
-            submessage: `${activeVariants.length} variant(s) available`,
+            submessage: `${sortedVariants.length} variant(s) available`,
             type: 'info',
             timestamp: Date.now(),
           })
 
           setPickerProduct(result.product)
-          setPickerVariants(activeVariants)
+          setPickerVariants(sortedVariants)
           setScannerOpen(false)
           setPickerOpen(true)
 
           if (onFoundProduct) {
-            onFoundProduct(result.product, activeVariants)
+            onFoundProduct(result.product, sortedVariants)
           }
           return result
+        } else if (result?.type === 'suggestions') {
+          const matchedSuggestions = result.suggestions || []
+          const queryText = result.query || cleanCode
+          setSuggestions(matchedSuggestions)
+          setSuggestionsQuery(queryText)
+
+          triggerFeedback({
+            message: `${matchedSuggestions.length} matching product${matchedSuggestions.length === 1 ? '' : 's'} for "${queryText}"`,
+            submessage: 'Tap a product below to select',
+            type: 'info',
+            timestamp: Date.now(),
+          })
+          return result
         } else {
+          clearSuggestions()
           triggerFeedback({
             message: `Barcode Not Found: ${cleanCode}`,
             submessage: 'No matching product or variant in catalog',
@@ -265,6 +381,7 @@ export function useBarcodeScan(options: UseBarcodeScanOptions = {}) {
           return null
         }
       } catch (err: unknown) {
+        clearSuggestions()
         triggerFeedback({
           message: `Scan Error for: ${cleanCode}`,
           submessage: err instanceof Error ? err.message : 'Lookup failed',
@@ -285,16 +402,16 @@ export function useBarcodeScan(options: UseBarcodeScanOptions = {}) {
     [
       loading,
       onBeforeProcess,
-      onFoundVariant,
+      processResolvedVariant,
       onFoundProduct,
       onNotFound,
       onError,
       autoAlertOnNotFound,
       autoAlertOnError,
       blockInactive,
-      closeScannerOnFound,
       debounceMs,
       triggerFeedback,
+      clearSuggestions,
     ]
   )
 
@@ -311,6 +428,10 @@ export function useBarcodeScan(options: UseBarcodeScanOptions = {}) {
     pickerVariants,
     setPickerVariants,
     closePicker,
+    suggestions,
+    suggestionsQuery,
+    selectSuggestion,
+    clearSuggestions,
     handleScanCode,
     lastFeedback,
     clearFeedback,
