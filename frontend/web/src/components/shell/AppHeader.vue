@@ -296,14 +296,16 @@ onUnmounted(() => {
       </RouterLink>
 
       <!-- Compact Mobile Search Trigger -->
-      <button
-        type="button"
-        class="header-icon-btn lg:hidden"
-        title="Quick Search (⌘K)"
-        @click="emit('open-search')"
-      >
-        <Search :size="15" />
-      </button>
+      <div class="flex lg:hidden">
+        <button
+          type="button"
+          class="header-icon-btn"
+          title="Quick Search (⌘K)"
+          @click="emit('open-search')"
+        >
+          <Search :size="15" />
+        </button>
+      </div>
 
       <!-- Theme Switcher Dropdown -->
       <ThemeToggle />

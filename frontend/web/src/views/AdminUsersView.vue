@@ -44,7 +44,6 @@ import {
   Badge,
   Input,
   Switch,
-  StatCard,
   Card,
   Alert,
   Table,
@@ -1135,37 +1134,28 @@ onMounted(() => {
       </div>
     </div>
 
-    <!-- Top KPI StatCards -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" :class="canViewSalaries ? 'lg:grid-cols-4' : 'lg:grid-cols-3'">
-      <StatCard
-        label="Total Staff"
-        :value="users.length"
-        sub="Registered accounts"
-        :icon="Users"
-        icon-variant="primary"
-      />
-      <StatCard
-        label="Active Accounts"
-        :value="activeUsersCount"
-        sub="Authorized to login"
-        :icon="UserCheck"
-        icon-variant="success"
-      />
-      <StatCard
-        v-if="canViewSalaries"
-        label="Monthly Payroll Base"
-        :value="fmtMoney(totalPayrollBase)"
-        sub="Base salary commitment"
-        :icon="DollarSign"
-        icon-variant="warning"
-      />
-      <StatCard
-        label="Management Tier"
-        :value="adminUsersCount"
-        sub="Super Admin, Admin, Manager"
-        :icon="ShieldCheck"
-        icon-variant="purple"
-      />
+    <!-- Unified Hairline KPI Strip -->
+    <div class="grid grid-cols-2 border border-border rounded-[10px] overflow-hidden bg-background/40" :class="canViewSalaries ? 'lg:grid-cols-4' : 'lg:grid-cols-3'">
+      <div class="px-4 py-3.5 border-b lg:border-b-0 border-r border-border">
+        <div class="text-xs font-medium text-muted-foreground">Total Staff</div>
+        <div class="text-xl font-bold tracking-[-0.02em] tabular-nums text-foreground mt-0.5">{{ users.length }}</div>
+        <div class="text-xs text-muted-foreground">Registered accounts</div>
+      </div>
+      <div class="px-4 py-3.5 border-b lg:border-b-0 lg:border-r border-border">
+        <div class="text-xs font-medium text-muted-foreground">Active Accounts</div>
+        <div class="text-xl font-bold tracking-[-0.02em] tabular-nums text-success-text mt-0.5">{{ activeUsersCount }}</div>
+        <div class="text-xs text-muted-foreground">Authorized to login</div>
+      </div>
+      <div v-if="canViewSalaries" class="px-4 py-3.5 border-r border-border">
+        <div class="text-xs font-medium text-muted-foreground">Monthly Payroll Base</div>
+        <div class="text-xl font-bold tracking-[-0.02em] tabular-nums text-foreground mt-0.5">{{ fmtMoney(totalPayrollBase) }}</div>
+        <div class="text-xs text-muted-foreground">Base salary commitment</div>
+      </div>
+      <div class="px-4 py-3.5">
+        <div class="text-xs font-medium text-muted-foreground">Management Tier</div>
+        <div class="text-xl font-bold tracking-[-0.02em] tabular-nums text-foreground mt-0.5">{{ adminUsersCount }}</div>
+        <div class="text-xs text-muted-foreground">Super Admin, Admin, Manager</div>
+      </div>
     </div>
 
     <!-- Navigation Tabs -->

@@ -535,7 +535,7 @@ function handleLogout() {
 <style scoped>
 .app-sidebar {
   width: 232px;
-  background-color: #ECEFED;
+  background-color: var(--color-rail, #ECF0EF);
   border-right: none;
   display: flex;
   flex-direction: column;
@@ -545,10 +545,6 @@ function handleLogout() {
   z-index: 40;
   transition: width 200ms cubic-bezier(0.4, 0, 0.2, 1);
   box-shadow: none;
-}
-
-:global(.dark) .app-sidebar {
-  background-color: #080B0A;
 }
 
 .app-sidebar--collapsed {
@@ -696,12 +692,8 @@ function handleLogout() {
 }
 
 .sidebar-nav-link:hover {
-  background-color: rgba(15, 23, 22, 0.045);
+  background-color: var(--color-muted, #F1F5F4);
   color: var(--color-foreground, #0F1716);
-}
-
-:global(.dark) .sidebar-nav-link:hover {
-  background-color: rgba(255, 255, 255, 0.055);
 }
 
 .sidebar-nav-link--highlight {
@@ -827,16 +819,12 @@ function handleLogout() {
 /* Footer & User Profile — Seamless Rail Strip */
 .sidebar-footer {
   padding: 10px 10px 12px;
-  border-top: 1px solid rgba(15, 23, 22, 0.06);
+  border-top: 1px solid var(--color-border, #E2E8E7);
   background: transparent;
   display: flex;
   flex-direction: column;
   gap: 6px;
   flex-shrink: 0;
-}
-
-:global(.dark) .sidebar-footer {
-  border-top-color: rgba(255, 255, 255, 0.07);
 }
 
 .sidebar-user-card {
@@ -851,11 +839,7 @@ function handleLogout() {
 }
 
 .sidebar-user-card:hover {
-  background: rgba(15, 23, 22, 0.045);
-}
-
-:global(.dark) .sidebar-user-card:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--color-muted, #F1F5F4);
 }
 
 .sidebar-user-card--collapsed {

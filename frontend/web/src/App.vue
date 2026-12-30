@@ -163,13 +163,9 @@ onUnmounted(() => {
 .app-layout {
   display: flex;
   min-height: 100vh;
-  background-color: #ECEFED;
+  background-color: var(--color-rail, #ECF0EF);
   color: var(--color-foreground, #0F1716);
   position: relative;
-}
-
-:global(.dark) .app-layout {
-  background-color: #080B0A;
 }
 
 .app-main-wrapper {

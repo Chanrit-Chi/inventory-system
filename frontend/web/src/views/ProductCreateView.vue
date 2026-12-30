@@ -108,6 +108,26 @@ function isValueActive(attrId: string, valueName: string) {
   return selectedAttrs.value[attrId]?.has(valueName) ?? false
 }
 
+function isSizeAttr(attr: Attribute): boolean {
+  return (attr.name || '').trim().toLowerCase().includes('size')
+}
+
+function applyAttrPreset(attr: Attribute, preset: 'sxl' | 's2xl' | 'all' | 'clear') {
+  const sorted = getSortedAttrValues(attr).map(v => getValName(v))
+  if (preset === 'clear') {
+    selectedAttrs.value[attr.id] = new Set()
+    return
+  }
+  if (preset === 'all') {
+    selectedAttrs.value[attr.id] = new Set(sorted)
+    return
+  }
+  const allow = preset === 'sxl'
+    ? new Set(['XS', 'S', 'M', 'L', 'XL'])
+    : new Set(['XS', 'S', 'M', 'L', 'XL', '2XL', 'XXL'])
+  selectedAttrs.value[attr.id] = new Set(sorted.filter(name => allow.has(name.trim().toUpperCase())))
+}
+
 // --- Cartesian Matrix Preview & Per-Variant Barcodes ---
 interface MatrixItem {
   id: string
@@ -744,53 +764,81 @@ defineExpose({
           <div
             v-for="attr in attrStore.attributes"
             :key="attr.id"
-            class="p-3.5 rounded-xl border transition-all"
-            :class="isAttrActive(attr.id) ? 'border-cta/50 bg-surface-subtle/80' : 'border-border bg-card hover:border-border-strong'"
+            class="rounded-[10px] border transition-colors overflow-hidden"
+            :class="isAttrActive(attr.id) ? 'border-primary/40 bg-card' : 'border-border bg-card hover:border-border-strong'"
           >
-            <!-- Attribute Header / Toggle -->
-            <div class="flex items-center justify-between">
-              <button
-                type="button"
-                :id="`attr-toggle-${attr.id}`"
-                :disabled="form.product_type === 'SIMPLE'"
-                class="flex items-center gap-1.5 text-xs font-semibold rounded-lg px-2.5 py-1 transition-all"
-                :class="[
-                  form.product_type === 'SIMPLE'
-                    ? 'bg-muted text-muted-foreground border border-border cursor-not-allowed'
-                    : isAttrActive(attr.id)
-                      ? 'bg-cta text-cta-foreground shadow-2xs cursor-pointer'
-                      : 'bg-surface-subtle border border-border text-muted-foreground hover:text-foreground hover:bg-card cursor-pointer'
-                ]"
-                @click="form.product_type === 'VARIABLE' && toggleAttr(attr)"
-              >
-                <span>{{ isAttrActive(attr.id) ? '✓' : '+' }}</span>
-                <span>{{ attr.name }}</span>
-              </button>
+            <!-- Attribute Header / Toggle + Quick Presets -->
+            <div class="px-3 py-2 flex items-center justify-between gap-2 flex-wrap bg-background/60">
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  :id="`attr-toggle-${attr.id}`"
+                  :disabled="form.product_type === 'SIMPLE'"
+                  class="inline-flex items-center gap-1.5 text-xs font-semibold rounded-md px-2.5 h-7 transition-colors"
+                  :class="[
+                    form.product_type === 'SIMPLE'
+                      ? 'bg-muted text-muted-foreground border border-border cursor-not-allowed'
+                      : isAttrActive(attr.id)
+                        ? 'bg-cta text-cta-foreground cursor-pointer'
+                        : 'bg-card border border-border text-muted-foreground hover:text-foreground cursor-pointer'
+                  ]"
+                  @click="form.product_type === 'VARIABLE' && toggleAttr(attr)"
+                >
+                  <span>{{ isAttrActive(attr.id) ? '✓' : '+' }}</span>
+                  <span>{{ attr.name }}</span>
+                </button>
 
-              <span v-if="isAttrActive(attr.id)" class="text-xs font-mono font-semibold text-primary tabular-nums">
-                {{ selectedAttrs[attr.id]?.size || 0 }} of {{ attr.values.length }} selected
-              </span>
+                <span v-if="isAttrActive(attr.id)" class="text-xs font-mono font-medium text-muted-foreground tabular-nums">
+                  {{ selectedAttrs[attr.id]?.size || 0 }} / {{ attr.values.length }}
+                </span>
+              </div>
+
+              <div v-if="isAttrActive(attr.id) && form.product_type === 'VARIABLE'" class="flex items-center gap-1">
+                <template v-if="isSizeAttr(attr)">
+                  <button
+                    type="button"
+                    class="h-6 px-2 rounded-md border border-border bg-card hover:border-primary text-xs font-medium text-muted-foreground hover:text-primary cursor-pointer"
+                    @click="applyAttrPreset(attr, 'sxl')"
+                  >S–XL</button>
+                  <button
+                    type="button"
+                    class="h-6 px-2 rounded-md border border-border bg-card hover:border-primary text-xs font-medium text-muted-foreground hover:text-primary cursor-pointer"
+                    @click="applyAttrPreset(attr, 's2xl')"
+                  >S–2XL</button>
+                </template>
+                <button
+                  type="button"
+                  class="h-6 px-2 rounded-md border border-border bg-card hover:border-primary text-xs font-medium text-muted-foreground hover:text-primary cursor-pointer"
+                  @click="applyAttrPreset(attr, 'all')"
+                >All</button>
+                <button
+                  type="button"
+                  class="h-6 px-2 rounded-md border border-border bg-card hover:border-border-strong text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+                  @click="applyAttrPreset(attr, 'clear')"
+                >Clear</button>
+              </div>
             </div>
 
-            <!-- Value Chips -->
-            <div v-if="isAttrActive(attr.id)" class="flex flex-wrap gap-1.5 mt-3 pt-2.5 border-t border-dashed border-border">
+            <!-- Compact Inline Size / Value Toggle Buttons -->
+            <div v-if="isAttrActive(attr.id)" class="px-3 py-2.5 flex flex-wrap items-center gap-1.5 border-t border-border">
               <button
                 type="button"
                 v-for="val in getSortedAttrValues(attr)"
                 :key="getValName(val)"
                 :id="`val-toggle-${getValName(val)}`"
                 :disabled="form.product_type === 'SIMPLE'"
-                class="px-2.5 py-1 rounded-lg text-xs font-semibold transition-all"
+                class="h-[30px] min-w-[46px] px-2.5 rounded-md text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
                 :class="[
                   form.product_type === 'SIMPLE'
                     ? 'bg-muted text-muted-foreground border border-border cursor-not-allowed'
                     : isValueActive(attr.id, getValName(val))
-                      ? 'bg-cta text-cta-foreground font-bold shadow-2xs cursor-pointer'
-                      : 'bg-card border border-border text-muted-foreground hover:border-cta hover:text-foreground cursor-pointer'
+                      ? 'bg-cta-muted border border-primary text-primary font-bold cursor-pointer'
+                      : 'bg-background border border-dashed border-border-strong text-muted-foreground hover:border-primary hover:text-foreground cursor-pointer'
                 ]"
                 @click="form.product_type === 'VARIABLE' && toggleValue(attr.id, getValName(val))"
               >
-                {{ getValName(val) }}
+                <span v-if="isValueActive(attr.id, getValName(val))" class="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
+                <span>{{ getValName(val) }}</span>
               </button>
             </div>
           </div>
