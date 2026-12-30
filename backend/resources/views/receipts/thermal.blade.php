@@ -147,15 +147,9 @@
       <span class="text-xs">{{ $order->created_at ? $order->created_at->format('M d, Y h:i A') : now()->format('M d, Y h:i A') }}</span>
     </div>
     <div class="row">
-      <span class="text-xs">Cashier:</span>
-      <span class="text-xs">{{ $order->user?->name ?? 'Staff' }}</span>
+      <span class="text-xs">Seller:</span>
+      <span class="text-xs">{{ $order->seller?->name ?? $order->user?->name ?? 'Staff' }}</span>
     </div>
-    @if($order->seller)
-      <div class="row">
-        <span class="text-xs">Seller:</span>
-        <span class="text-xs">{{ $order->seller->name }}</span>
-      </div>
-    @endif
     @if($order->customer)
       <div class="row">
         <span class="text-xs">Customer:</span>
