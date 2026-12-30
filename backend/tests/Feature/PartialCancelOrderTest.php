@@ -247,4 +247,140 @@ class PartialCancelOrderTest extends TestCase
         $this->assertEquals(0.00, (float) $this->customer->fresh()->total_spent);
         $this->assertSame(1, OrderReturn::where('order_id', $order->id)->count());
     }
+
+    public function test_seller_can_update_and_remove_discount_directly_on_order(): void
+    {
+        $order = Order::create([
+            'order_number'       => 'ORD-2026-90003',
+            'client_mutation_id' => 'MUT-DISC-01',
+            'customer_id'        => $this->customer->id,
+            'seller_id'          => $this->seller->id,
+            'user_id'            => $this->seller->id,
+            'status'             => 'COMPLETED',
+            'payment_status'     => 'PAID',
+            'subtotal'           => 22.00,
+            'tax_rate'           => 0.00,
+            'tax_amount'         => 0.00,
+            'discount'           => 2.00,
+            'discount_amount'    => 2.00,
+            'delivery_cost'      => 1.50,
+            'total_amount'       => 21.50,
+        ]);
+        OrderItem::create([
+            'order_id'    => $order->id,
+            'product_id'  => $this->variantA->product_id,
+            'variant_id'  => $this->variantA->id,
+            'quantity'    => 2,
+            'unit_price'  => 11.00,
+            'total_price' => 22.00,
+        ]);
+        $payment = Payment::create([
+            'order_id'       => $order->id,
+            'payment_method' => 'ABA QR',
+            'amount'         => 21.50,
+            'status'         => 'completed',
+        ]);
+
+        // Update discount to $5.00 -> total becomes $22 - $5 + $1.50 = $18.50
+        $res = $this->actingAs($this->seller, 'sanctum')
+            ->patchJson("/api/v1/orders/{$order->id}", [
+                'discount' => 5.00,
+            ]);
+
+        $res->assertStatus(200);
+        $this->assertEquals(5.00, (float) $res->json('data.discount'));
+        $this->assertEquals(5.00, (float) $res->json('data.discount_amount'));
+        $this->assertEquals(18.50, (float) $res->json('data.total_amount'));
+        $this->assertEquals(18.50, (float) $payment->fresh()->amount);
+        $this->assertEquals(18.50, (float) $this->customer->fresh()->total_spent);
+
+        // Remove discount ($0) -> total becomes $23.50
+        $resRemove = $this->actingAs($this->seller, 'sanctum')
+            ->patchJson("/api/v1/orders/{$order->id}", [
+                'discount' => 0,
+            ]);
+
+        $resRemove->assertStatus(200);
+        $this->assertEquals(0.00, (float) $resRemove->json('data.discount'));
+        $this->assertEquals(0.00, (float) $resRemove->json('data.discount_amount'));
+        $this->assertEquals(23.50, (float) $resRemove->json('data.total_amount'));
+        $this->assertEquals(23.50, (float) $payment->fresh()->amount);
+        $this->assertEquals(23.50, (float) $this->customer->fresh()->total_spent);
+
+        // Reject discount exceeding subtotal
+        $resInvalid = $this->actingAs($this->seller, 'sanctum')
+            ->patchJson("/api/v1/orders/{$order->id}", [
+                'discount' => 99.00,
+            ]);
+        $resInvalid->assertStatus(422);
+    }
+
+    public function test_cannot_edit_discount_on_cancelled_order(): void
+    {
+        $order = Order::create([
+            'order_number'       => 'ORD-2026-90004',
+            'client_mutation_id' => 'MUT-DISC-02',
+            'seller_id'          => $this->seller->id,
+            'user_id'            => $this->seller->id,
+            'status'             => 'CANCELLED',
+            'payment_status'     => 'CANCELLED',
+            'subtotal'           => 22.00,
+            'discount'           => 0.00,
+            'total_amount'       => 22.00,
+        ]);
+
+        $res = $this->actingAs($this->seller, 'sanctum')
+            ->patchJson("/api/v1/orders/{$order->id}", [
+                'discount' => 2.00,
+            ]);
+
+        $res->assertStatus(422);
+    }
+
+    public function test_partial_cancel_uses_legacy_discount_amount_fallback(): void
+    {
+        $mockTelegram = Mockery::mock(TelegramNotificationService::class);
+        $mockTelegram->shouldReceive('notifyPartialOrderCancelled')
+            ->once()
+            ->withArgs(function (
+                $order, $items, $oldTotal, $newTotal, $refundTotal, $discBefore, $discAfter
+            ) {
+                return abs($discBefore - 4.00) < 0.01 && abs($discAfter - 2.00) < 0.01;
+            })
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+        $this->app->instance(TelegramNotificationService::class, $mockTelegram);
+
+        $order = Order::create([
+            'order_number'       => 'ORD-2026-90005',
+            'client_mutation_id' => 'MUT-DISC-03',
+            'seller_id'          => $this->seller->id,
+            'user_id'            => $this->seller->id,
+            'status'             => 'COMPLETED',
+            'payment_status'     => 'PAID',
+            'subtotal'           => 22.00,
+            'discount'           => 0.00,
+            'discount_amount'    => 4.00,
+            'total_amount'       => 18.00,
+        ]);
+        $itemA = OrderItem::create([
+            'order_id'    => $order->id,
+            'product_id'  => $this->variantA->product_id,
+            'variant_id'  => $this->variantA->id,
+            'quantity'    => 2,
+            'unit_price'  => 11.00,
+            'total_price' => 22.00,
+        ]);
+
+        $res = $this->actingAs($this->seller, 'sanctum')
+            ->postJson("/api/v1/orders/{$order->id}/partial-cancel", [
+                'items'         => [['order_item_id' => $itemA->id, 'quantity' => 1]],
+                'discount_mode' => 'prorate',
+                'reason'        => 'Customer changed mind',
+            ]);
+
+        $res->assertStatus(200);
+        $this->assertEquals(2.00, (float) $res->json('data.discount'));
+        $this->assertEquals(2.00, (float) $res->json('data.discount_amount'));
+        $this->assertEquals(9.00, (float) $res->json('data.total_amount'));
+    }
 }

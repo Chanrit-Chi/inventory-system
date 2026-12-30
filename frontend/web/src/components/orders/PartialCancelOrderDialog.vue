@@ -98,7 +98,9 @@ const preview = computed(() => {
         0
       ) * 100
     ) / 100
-  const oldDiscount = Math.round((parseFloat(String(props.order?.discount ?? 0)) || 0) * 100) / 100
+  const rawDiscount = parseFloat(String(props.order?.discount ?? 0)) || 0
+  const rawDiscountAmount = parseFloat(String(props.order?.discount_amount ?? 0)) || 0
+  const oldDiscount = Math.round((rawDiscount > 0 ? rawDiscount : rawDiscountAmount) * 100) / 100
   const oldDelivery = Math.round((parseFloat(String(props.order?.delivery_cost ?? 0)) || 0) * 100) / 100
   const oldTaxRate = parseFloat(String(props.order?.tax_rate ?? 0)) || 0
   const oldTaxAmount = Math.round((parseFloat(String(props.order?.tax_amount ?? 0)) || 0) * 100) / 100
@@ -329,24 +331,34 @@ async function handleSubmit() {
 
         <!-- Flexible remaining discount -->
         <div
-          v-if="preview.oldDiscount > 0 && !preview.allReturned && preview.totalReturnedUnits > 0"
+          v-if="!preview.allReturned && preview.totalReturnedUnits > 0"
           class="p-3 rounded-lg border border-border bg-card space-y-2"
         >
           <div class="font-bold text-foreground">
-            2. Remaining Order Discount <span class="text-muted-foreground font-normal">(was {{ fmtMoney(preview.oldDiscount) }})</span>
+            <template v-if="preview.oldDiscount > 0">
+              2. Remaining Order Discount <span class="text-muted-foreground font-normal">(was {{ fmtMoney(preview.oldDiscount) }})</span>
+            </template>
+            <template v-else>
+              2. Order Discount <span class="text-muted-foreground font-normal">(Optional)</span>
+            </template>
           </div>
           <div class="flex flex-wrap gap-1.5">
             <button
-              v-for="opt in [
-                { key: 'prorate', label: 'Pro-rate' },
-                { key: 'remove', label: 'Remove ($0)' },
-                { key: 'keep', label: 'Keep Original' },
-                { key: 'manual', label: 'Manual ($)' },
-              ] as const"
+              v-for="opt in (preview.oldDiscount > 0
+                ? ([
+                    { key: 'prorate', label: 'Pro-rate' },
+                    { key: 'remove', label: 'Remove ($0)' },
+                    { key: 'keep', label: 'Keep Original' },
+                    { key: 'manual', label: 'Manual ($)' },
+                  ] as const)
+                : ([
+                    { key: 'remove', label: 'None ($0)' },
+                    { key: 'manual', label: 'Manual ($)' },
+                  ] as const))"
               :key="opt.key"
               type="button"
               class="px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors cursor-pointer"
-              :class="discountMode === opt.key
+              :class="(preview.oldDiscount === 0 && discountMode === 'prorate' ? opt.key === 'remove' : discountMode === opt.key)
                 ? 'bg-primary text-primary-foreground border-primary'
                 : 'bg-surface-subtle text-muted-foreground border-border hover:text-foreground'"
               @click="selectDiscountMode(opt.key)"
@@ -366,7 +378,10 @@ async function handleSubmit() {
             />
           </div>
           <p v-else class="text-xs text-muted-foreground">
-            <template v-if="discountMode === 'remove'">
+            <template v-if="preview.oldDiscount === 0">
+              No discount applied to remaining items ($0.00).
+            </template>
+            <template v-else-if="discountMode === 'remove'">
               Lost bundle discount — kept items charged at full price ($0.00 discount).
             </template>
             <template v-else-if="discountMode === 'keep'">
@@ -429,7 +444,7 @@ async function handleSubmit() {
               <span>Remaining Items</span>
               <span class="font-mono text-foreground">{{ fmtMoney(preview.remainingSubtotal) }}</span>
             </div>
-            <div v-if="preview.oldDiscount > 0" class="flex justify-between text-muted-foreground">
+            <div v-if="preview.oldDiscount > 0 || preview.newDiscount > 0" class="flex justify-between text-muted-foreground">
               <span>Remaining Discount</span>
               <span class="font-mono text-foreground">- {{ fmtMoney(preview.newDiscount) }}</span>
             </div>

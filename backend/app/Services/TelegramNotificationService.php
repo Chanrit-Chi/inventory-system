@@ -1075,6 +1075,109 @@ class TelegramNotificationService
     }
 
     /**
+     * Notify when an order's payment method is changed.
+     * Targets: SUPER_ADMIN, ADMIN, MANAGER, and the order's assigned SELLER.
+     *
+     * @return array{sent: int, failed: int}
+     */
+    public function notifyPaymentMethodChanged(
+        Order $order,
+        string $oldMethod,
+        string $newMethod,
+        ?string $actorName
+    ): array {
+        $num = $order->order_number ?? substr((string) $order->id, 0, 8);
+        $sellerId = $order->seller_id ?? ($order->user_id ?? ($order->created_by ?? null));
+
+        $lines = [
+            '💳 <b>Payment Method Updated — Order #' . $this->esc($num) . '</b>',
+            '',
+            '🔄 <b>Changed:</b> ' . $this->esc($oldMethod) . ' → <b>' . $this->esc($newMethod) . '</b>',
+            '💰 <b>Order Total:</b> $' . number_format((float) ($order->total_amount ?? 0), 2),
+        ];
+        if ($actorName) {
+            $lines[] = '🧑‍💼 <b>Updated by:</b> ' . $this->esc($actorName);
+        }
+        $lines[] = '🕒 ' . $this->formatCambodiaTime();
+
+        $userFilter = function (User $user) use ($sellerId) {
+            $role = strtoupper(trim((string) $user->role));
+            if ($role === 'CASHIER') {
+                $role = 'SELLER';
+            }
+            if (in_array($role, ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], true)) {
+                return true;
+            }
+            return $role === 'SELLER' && $sellerId !== null && (string) $user->id === (string) $sellerId;
+        };
+
+        $payload = [
+            'title' => "Payment Updated — Order #{$num}",
+            'body'  => "{$oldMethod} → {$newMethod}" . ($actorName ? " by {$actorName}" : ''),
+            'html'  => implode("\n", $lines),
+            'data'  => ['type' => 'order_payment_updated', 'order_id' => $order->id, 'to' => '/orders'],
+        ];
+
+        return $this->sendToRoles(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'SELLER'], $payload, $userFilter);
+    }
+
+    /**
+     * Notify when an order line item's size/variant or option is swapped.
+     * Targets: SUPER_ADMIN, ADMIN, MANAGER, and the order's assigned SELLER.
+     *
+     * @return array{sent: int, failed: int}
+     */
+    public function notifyOrderItemSwapped(
+        Order $order,
+        string $productName,
+        string $oldLabel,
+        string $newLabel,
+        int $quantity,
+        float $oldTotal,
+        float $newTotal,
+        ?string $actorName,
+        string $reason
+    ): array {
+        $num = $order->order_number ?? substr((string) $order->id, 0, 8);
+        $sellerId = $order->seller_id ?? ($order->user_id ?? ($order->created_by ?? null));
+
+        $lines = [
+            '🔁 <b>Item Swapped — Order #' . $this->esc($num) . '</b>',
+            '',
+            '📦 <b>Product:</b> ' . $this->esc($productName) . " (×{$quantity})",
+            '🔄 <b>Changed:</b> ' . $this->esc($oldLabel) . ' → <b>' . $this->esc($newLabel) . '</b>',
+        ];
+        if (abs($newTotal - $oldTotal) > 0.001) {
+            $lines[] = '💰 <b>Order Total:</b> $' . number_format($oldTotal, 2) . ' → <b>$' . number_format($newTotal, 2) . '</b>';
+        }
+        if ($actorName) {
+            $lines[] = '🧑‍💼 <b>Swapped by:</b> ' . $this->esc($actorName);
+        }
+        $lines[] = '📝 <b>Reason:</b> ' . $this->esc($reason);
+        $lines[] = '🕒 ' . $this->formatCambodiaTime();
+
+        $userFilter = function (User $user) use ($sellerId) {
+            $role = strtoupper(trim((string) $user->role));
+            if ($role === 'CASHIER') {
+                $role = 'SELLER';
+            }
+            if (in_array($role, ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], true)) {
+                return true;
+            }
+            return $role === 'SELLER' && $sellerId !== null && (string) $user->id === (string) $sellerId;
+        };
+
+        $payload = [
+            'title' => "Item Swapped — Order #{$num}",
+            'body'  => "{$quantity}× {$productName}: {$oldLabel} → {$newLabel}",
+            'html'  => implode("\n", $lines),
+            'data'  => ['type' => 'order_item_swapped', 'order_id' => $order->id, 'to' => '/orders'],
+        ];
+
+        return $this->sendToRoles(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'SELLER'], $payload, $userFilter);
+    }
+
+    /**
      * Notify about an invoice payment being recorded.
      * Targets: SUPER_ADMIN, ADMIN, MANAGER
      *

@@ -646,6 +646,7 @@ export async function updateOrder(
     delivery_address?: string
     region?: string
     seller_id?: string | null
+    discount?: number
   }
 ): Promise<Order> {
   const response = await apiClient.patch<ApiResponse<Order>>(`/orders/${id}`, payload)
@@ -662,6 +663,31 @@ export async function partialCancelOrder(
 ): Promise<{ data: Order; message?: string }> {
   const response = await apiClient.post<ApiResponse<Order>>(`/orders/${id}/partial-cancel`, payload)
   return { data: response.data.data, message: response.data.message }
+}
+
+/**
+ * Swap an order line item's size/variant (and/or non-stock options) within the same product.
+ * POST /api/v1/orders/{id}/items/{itemId}/swap
+ */
+export async function swapOrderItem(
+  orderId: string,
+  itemId: string,
+  payload: import('../types').SwapOrderItemPayload
+): Promise<{ data: Order; message?: string }> {
+  const response = await apiClient.post<ApiResponse<Order>>(
+    `/orders/${orderId}/items/${itemId}/swap`,
+    payload
+  )
+  return { data: response.data.data, message: response.data.message }
+}
+
+/**
+ * Fetch a single product with variants & custom options.
+ * GET /api/v1/products/{id}
+ */
+export async function fetchProductById(id: string): Promise<Product> {
+  const response = await apiClient.get<ApiResponse<Product>>(`/products/${id}`)
+  return response.data.data
 }
 
 /**

@@ -71,7 +71,9 @@ class ReportController extends BaseApiController
         $ordersCount = (int) (clone $completedOrdersQuery)->count();
         $avgTicket = $ordersCount > 0 ? (float) round($totalRevenue / $ordersCount, 2) : 0.0;
         $totalTax = (float) (clone $completedOrdersQuery)->sum('tax_amount');
-        $totalDiscounts = (float) (clone $completedOrdersQuery)->sum('discount_amount');
+        $totalDiscounts = (float) ((clone $completedOrdersQuery)
+            ->selectRaw('COALESCE(SUM(COALESCE(NULLIF(discount_amount, 0), discount, 0)), 0) as total_discounts')
+            ->value('total_discounts') ?? 0);
 
         // 2. Cost of Goods Sold & Gross Profit Calculation
         $itemsSold = OrderItem::query()

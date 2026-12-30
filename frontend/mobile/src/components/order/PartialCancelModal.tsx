@@ -88,7 +88,9 @@ export const PartialCancelModal: React.FC<PartialCancelModalProps> = ({
     const oldSubtotal = Math.round(
       items.reduce((sum, it) => sum + (parseFloat(String(it.unit_price)) || 0) * (Number(it.quantity) || 0), 0) * 100
     ) / 100
-    const oldDiscount = Math.round((parseFloat(String(order?.discount ?? 0)) || 0) * 100) / 100
+    const rawDiscount = parseFloat(String(order?.discount ?? 0)) || 0
+    const rawDiscountAmount = parseFloat(String(order?.discount_amount ?? 0)) || 0
+    const oldDiscount = Math.round((rawDiscount > 0 ? rawDiscount : rawDiscountAmount) * 100) / 100
     const oldDelivery = Math.round((parseFloat(String(order?.delivery_cost ?? 0)) || 0) * 100) / 100
     const oldTaxRate = parseFloat(String(order?.tax_rate ?? 0)) || 0
     const oldTaxAmount = Math.round((parseFloat(String(order?.tax_amount ?? 0)) || 0) * 100) / 100
@@ -350,20 +352,31 @@ export const PartialCancelModal: React.FC<PartialCancelModalProps> = ({
               </View>
             )}
 
-            {/* Step 2: Flexible discount (only if order has discount and partial remains) */}
-            {preview.oldDiscount > 0 && !preview.allReturned && preview.totalReturnedUnits > 0 && (
+            {/* Step 2: Flexible discount (when partial remains) */}
+            {!preview.allReturned && preview.totalReturnedUnits > 0 && (
               <View style={styles.cardSection}>
-                <Text style={styles.sectionLabel}>2. Remaining Order Discount (Was ${preview.oldDiscount.toFixed(2)})</Text>
+                <Text style={styles.sectionLabel}>
+                  {preview.oldDiscount > 0
+                    ? `2. Remaining Order Discount (Was $${preview.oldDiscount.toFixed(2)})`
+                    : '2. Order Discount (Optional)'}
+                </Text>
                 <View style={styles.chipRow}>
-                  {(
-                    [
-                      { key: 'prorate', label: 'Pro-rate' },
-                      { key: 'remove', label: 'Remove ($0)' },
-                      { key: 'keep', label: 'Keep Original' },
-                      { key: 'manual', label: 'Manual ($)' },
-                    ] as const
+                  {(preview.oldDiscount > 0
+                    ? ([
+                        { key: 'prorate', label: 'Pro-rate' },
+                        { key: 'remove', label: 'Remove ($0)' },
+                        { key: 'keep', label: 'Keep Original' },
+                        { key: 'manual', label: 'Manual ($)' },
+                      ] as const)
+                    : ([
+                        { key: 'remove', label: 'None ($0)' },
+                        { key: 'manual', label: 'Manual ($)' },
+                      ] as const)
                   ).map((opt) => {
-                    const active = discountMode === opt.key
+                    const active =
+                      preview.oldDiscount === 0 && discountMode === 'prorate'
+                        ? opt.key === 'remove'
+                        : discountMode === opt.key
                     return (
                       <TouchableOpacity
                         key={opt.key}
@@ -392,7 +405,9 @@ export const PartialCancelModal: React.FC<PartialCancelModalProps> = ({
                   </View>
                 ) : (
                   <Text style={styles.helperText}>
-                    {discountMode === 'remove'
+                    {preview.oldDiscount === 0
+                      ? 'No discount applied to remaining items ($0.00).'
+                      : discountMode === 'remove'
                       ? 'Lost bundle promo — kept items billed at full price ($0.00 discount).'
                       : discountMode === 'keep'
                       ? `Original discount kept (capped at remaining subtotal: $${preview.newDiscount.toFixed(2)}).`
@@ -470,7 +485,7 @@ export const PartialCancelModal: React.FC<PartialCancelModalProps> = ({
                     <Text style={styles.previewLabel}>Remaining Items</Text>
                     <Text style={styles.previewVal}>${preview.remainingSubtotal.toFixed(2)}</Text>
                   </View>
-                  {preview.oldDiscount > 0 && (
+                  {(preview.oldDiscount > 0 || preview.newDiscount > 0) && (
                     <View style={styles.previewRow}>
                       <Text style={styles.previewLabel}>Remaining Discount</Text>
                       <Text style={styles.previewVal}>-${preview.newDiscount.toFixed(2)}</Text>

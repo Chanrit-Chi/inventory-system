@@ -5,12 +5,19 @@ import api, { ApiError } from '@/api/axios'
 export interface OrderItem {
   id: string
   order_id?: string
+  product_id?: string
   variant_id: string
   quantity: number
   unit_price: number | string
   total_price: number | string
+  options?: Record<string, string> | null
+  product?: {
+    id: string
+    name: string
+  }
   variant?: {
     id: string
+    product_id?: string
     sku: string
     barcode: string | null
     cost_price?: number | string
@@ -79,6 +86,13 @@ export interface PartialCancelPayload {
   reason: string
 }
 
+export interface SwapOrderItemPayload {
+  new_variant_id: string
+  quantity?: number
+  new_options?: Record<string, string>
+  reason: string
+}
+
 export interface Order {
   id: string
   order_number: string
@@ -87,6 +101,7 @@ export interface Order {
   status: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'CANCELLED' | string
   subtotal: number | string
   discount: number | string
+  discount_amount?: number | string
   tax_rate?: number | string
   tax_amount?: number | string
   delivery_cost: number | string
@@ -226,6 +241,68 @@ export const useOrderStore = defineStore('orders', () => {
     }
   }
 
+  async function updateOrder(
+    id: string,
+    payload: {
+      discount?: number
+      notes?: string
+      delivery_address?: string
+      region?: string
+      payment_method?: string
+      seller_id?: string | null
+    }
+  ) {
+    detailLoading.value = true
+    error.value = null
+    try {
+      const res = await api.patch(`/orders/${id}`, payload)
+      const updated = res.data.data
+      if (selectedOrder.value && selectedOrder.value.id === id) {
+        selectedOrder.value = updated
+      }
+      const idx = orders.value.findIndex(o => o.id === id)
+      if (idx !== -1) {
+        orders.value[idx] = updated
+      }
+      return updated as Order
+    } catch (e: unknown) {
+      if (e instanceof ApiError) {
+        error.value = e.message
+      } else {
+        error.value = e instanceof Error ? e.message : 'Failed to update order.'
+      }
+      throw e
+    } finally {
+      detailLoading.value = false
+    }
+  }
+
+  async function swapOrderItem(orderId: string, itemId: string, payload: SwapOrderItemPayload) {
+    detailLoading.value = true
+    error.value = null
+    try {
+      const res = await api.post(`/orders/${orderId}/items/${itemId}/swap`, payload)
+      const updated = res.data.data
+      if (selectedOrder.value && selectedOrder.value.id === orderId) {
+        selectedOrder.value = updated
+      }
+      const idx = orders.value.findIndex(o => o.id === orderId)
+      if (idx !== -1) {
+        orders.value[idx] = updated
+      }
+      return { data: updated as Order, message: String(res.data.message || '') }
+    } catch (e: unknown) {
+      if (e instanceof ApiError) {
+        error.value = e.message
+      } else {
+        error.value = e instanceof Error ? e.message : 'Failed to swap item.'
+      }
+      throw e
+    } finally {
+      detailLoading.value = false
+    }
+  }
+
   async function partialCancelOrder(id: string, payload: PartialCancelPayload) {
     detailLoading.value = true
     error.value = null
@@ -269,6 +346,8 @@ export const useOrderStore = defineStore('orders', () => {
     fetchOrders,
     fetchOrder,
     updateOrderStatus,
+    updateOrder,
+    swapOrderItem,
     partialCancelOrder,
     clearSelectedOrder,
   }

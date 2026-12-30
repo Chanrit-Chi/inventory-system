@@ -213,6 +213,7 @@ class CheckoutService
                         'tax_rate'           => $taxRate,
                         'tax_amount'         => $taxAmount,
                         'discount'           => $discount,
+                        'discount_amount'    => $discount,
                         'delivery_cost'      => $deliveryCost,
                         'total_amount'       => $totalAmount,
                         'delivery_address'   => $data['delivery_address'] ?? null,

@@ -215,7 +215,18 @@ interface UsePosScreenReturn {
 
   // Order actions
   handleUpdateOrderStatus: (orderId: string, status: string, paymentMethod?: string, notes?: string) => Promise<void>
-  handleUpdateOrder: (orderId: string, payload: { status?: string; payment_method?: string; notes?: string; delivery_address?: string; region?: string }) => Promise<void>
+  handleUpdateOrder: (
+    orderId: string,
+    payload: {
+      status?: string
+      payment_method?: string
+      notes?: string
+      delivery_address?: string
+      region?: string
+      seller_id?: string | null
+      discount?: number
+    }
+  ) => Promise<Order | void>
   handleOpenScannerUnified: () => void
 
   // Picker items
@@ -409,6 +420,7 @@ export function usePosScreen({
         delivery_address?: string
         region?: string
         seller_id?: string | null
+        discount?: number
       }
     ) => {
       const updated = await updateOrder(orderId, payload)
@@ -423,6 +435,9 @@ export function usePosScreen({
                   : prev.delivery_address,
               region: payload.region !== undefined ? payload.region : prev.region,
               seller_id: payload.seller_id !== undefined ? payload.seller_id : prev.seller_id,
+              ...(payload.discount !== undefined
+                ? { discount: payload.discount, discount_amount: payload.discount }
+                : {}),
             }
           : prev
       )
@@ -431,7 +446,9 @@ export function usePosScreen({
         queryClient.invalidateQueries({ queryKey: queryKeys.orders.all }),
         queryClient.invalidateQueries({ queryKey: queryKeys.inventory.all }),
         queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.customers.all }),
       ])
+      return updated
     },
     [queryClient]
   )

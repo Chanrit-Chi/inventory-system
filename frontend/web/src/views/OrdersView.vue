@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { ref, onMounted, onActivated, onDeactivated, computed, nextTick } from 'vue'
-import { useOrderStore } from '@/stores/orderStore'
+import { useOrderStore, type OrderItem } from '@/stores/orderStore'
+import { useAuthStore } from '@/stores/authStore'
 import { getOrderStatus } from '@/utils/orderStatus'
 import { usePrintStore } from '@/stores/printStore'
 import { useToast } from '@/composables/useToast'
 import { usePermissions } from '@/composables/usePermissions'
 import PartialCancelOrderDialog from '@/components/orders/PartialCancelOrderDialog.vue'
+import SwapOrderItemDialog from '@/components/orders/SwapOrderItemDialog.vue'
 import api from '@/api/axios'
 import {
   Receipt,
@@ -19,6 +21,8 @@ import {
   AlertCircle,
   Ban,
   RotateCcw,
+  ArrowLeftRight,
+  Pencil,
   Loader2,
   Phone,
   Mail,
@@ -50,11 +54,153 @@ import {
 
 defineOptions({ name: 'OrdersView' })
 const orderStore = useOrderStore()
+const authStore = useAuthStore()
 const printStore = usePrintStore()
 const toast = useToast()
 const { can } = usePermissions()
 const canCancelOrder = computed(() => can('orders:cancel'))
 const isPartialCancelModalOpen = ref(false)
+const isSwapModalOpen = ref(false)
+const swapTargetItem = ref<OrderItem | null>(null)
+const isPaymentMethodModalOpen = ref(false)
+const editPaymentMethodValue = ref('ABA QR')
+const isSavingPaymentMethod = ref(false)
+const paymentMethodError = ref('')
+const PAYMENT_METHOD_OPTIONS = ['ABA QR', 'Cash', 'ACLEDA', 'Wing', 'Card'] as const
+
+const isPrivilegedPaymentEditor = computed(() =>
+  ['SUPER_ADMIN', 'ADMIN', 'MANAGER'].includes(String(authStore.user?.role || '').toUpperCase())
+)
+
+function isSameDayCambodia(isoDate?: string | null): boolean {
+  if (!isoDate) return false
+  try {
+    const fmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Phnom_Penh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    })
+    return fmt.format(new Date(isoDate)) === fmt.format(new Date())
+  } catch {
+    return false
+  }
+}
+
+const canChangePaymentMethod = computed(() => {
+  const o = orderStore.selectedOrder
+  if (!o || o.status === 'CANCELLED' || !o.payments || o.payments.length === 0) return false
+  return isPrivilegedPaymentEditor.value || isSameDayCambodia(o.created_at)
+})
+
+function openSwapModal(item: OrderItem) {
+  swapTargetItem.value = item
+  isSwapModalOpen.value = true
+}
+
+function openPaymentMethodModal() {
+  const o = orderStore.selectedOrder
+  if (!o || !o.payments || o.payments.length === 0) return
+  editPaymentMethodValue.value = o.payments[0].payment_method || 'ABA QR'
+  paymentMethodError.value = ''
+  isPaymentMethodModalOpen.value = true
+}
+
+async function savePaymentMethod() {
+  if (!orderStore.selectedOrder) return
+  isSavingPaymentMethod.value = true
+  paymentMethodError.value = ''
+  try {
+    await orderStore.updateOrder(orderStore.selectedOrder.id, {
+      payment_method: editPaymentMethodValue.value,
+    })
+    toast.success(`Payment method updated for Order #${orderStore.selectedOrder.order_number}.`)
+    isPaymentMethodModalOpen.value = false
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Failed to update payment method.'
+    paymentMethodError.value = msg
+    toast.error(msg)
+  } finally {
+    isSavingPaymentMethod.value = false
+  }
+}
+const isDiscountModalOpen = ref(false)
+const editDiscountValue = ref('0.00')
+const editDiscountError = ref('')
+const isSavingDiscount = ref(false)
+
+function getEffectiveOrderDiscount(order: any): number {
+  if (!order) return 0
+  const d = parseFloat(String(order.discount ?? 0)) || 0
+  if (d > 0) return Math.round(d * 100) / 100
+  return Math.round((parseFloat(String(order.discount_amount ?? 0)) || 0) * 100) / 100
+}
+
+const editDiscountSubtotal = computed(() => {
+  const o = orderStore.selectedOrder
+  if (!o) return 0
+  if (o.items && o.items.length > 0) {
+    return (
+      Math.round(
+        o.items.reduce(
+          (sum, it) => sum + (parseFloat(String(it.unit_price)) || 0) * (Number(it.quantity) || 0),
+          0
+        ) * 100
+      ) / 100
+    )
+  }
+  return Math.round((parseFloat(String(o.subtotal ?? 0)) || 0) * 100) / 100
+})
+
+const editDiscountPreviewTotal = computed(() => {
+  const o = orderStore.selectedOrder
+  if (!o) return null
+  const trimmed = editDiscountValue.value.trim()
+  const val = trimmed === '' ? 0 : parseFloat(trimmed)
+  if (isNaN(val) || val < 0 || val > editDiscountSubtotal.value) return null
+  const delivery = Math.round((parseFloat(String(o.delivery_cost ?? 0)) || 0) * 100) / 100
+  const taxRate = parseFloat(String(o.tax_rate ?? 0)) || 0
+  const oldTax = Math.round((parseFloat(String(o.tax_amount ?? 0)) || 0) * 100) / 100
+  const taxable = Math.max(0, Math.round((editDiscountSubtotal.value - val) * 100) / 100)
+  const tax = taxRate > 0 ? Math.round(taxable * (taxRate / 100) * 100) / 100 : oldTax
+  return Math.max(0, Math.round((taxable + tax + delivery) * 100) / 100)
+})
+
+function openDiscountModal() {
+  if (!orderStore.selectedOrder) return
+  editDiscountValue.value = getEffectiveOrderDiscount(orderStore.selectedOrder).toFixed(2)
+  editDiscountError.value = ''
+  isDiscountModalOpen.value = true
+}
+
+async function saveOrderDiscount() {
+  if (!orderStore.selectedOrder) return
+  const trimmed = editDiscountValue.value.trim()
+  const val = trimmed === '' ? 0 : parseFloat(trimmed)
+  if (isNaN(val) || val < 0) {
+    editDiscountError.value = 'Enter a valid discount amount ($0.00 or higher).'
+    return
+  }
+  if (val > editDiscountSubtotal.value) {
+    editDiscountError.value = `Discount cannot exceed subtotal (${fmtMoney(editDiscountSubtotal.value)}).`
+    return
+  }
+  isSavingDiscount.value = true
+  editDiscountError.value = ''
+  try {
+    await orderStore.updateOrder(orderStore.selectedOrder.id, {
+      discount: Math.round(val * 100) / 100,
+    })
+    toast.success(`Discount updated for Order #${orderStore.selectedOrder.order_number}.`)
+    isDiscountModalOpen.value = false
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Failed to update discount.'
+    editDiscountError.value = msg
+    toast.error(msg)
+  } finally {
+    isSavingDiscount.value = false
+  }
+}
 
 async function handlePartialCancelSuccess() {
   await orderStore.fetchOrders({
@@ -649,6 +795,7 @@ defineExpose({
                     <th class="py-2.5 px-3 text-right font-mono">Unit Price</th>
                     <th class="py-2.5 px-3 text-center font-mono">Qty</th>
                     <th class="py-2.5 px-3 text-right font-mono">Line Total</th>
+                    <th v-if="canCancelOrder && orderStore.selectedOrder.status !== 'CANCELLED'" class="py-2.5 px-3 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-border/60 font-sans">
@@ -660,6 +807,16 @@ defineExpose({
                     <td class="py-2.5 px-3 font-mono text-right text-muted-foreground">{{ fmtMoney(item.unit_price) }}</td>
                     <td class="py-2.5 px-3 font-mono text-center font-bold text-foreground">{{ item.quantity }}</td>
                     <td class="py-2.5 px-3 font-mono text-right font-bold text-foreground">{{ fmtMoney(item.total_price) }}</td>
+                    <td v-if="canCancelOrder && orderStore.selectedOrder.status !== 'CANCELLED'" class="py-2.5 px-3 text-right">
+                      <button
+                        type="button"
+                        class="inline-flex items-center gap-1 px-2 py-1 rounded border border-border text-[11px] font-semibold text-primary hover:bg-primary/10 cursor-pointer"
+                        @click="openSwapModal(item)"
+                      >
+                        <ArrowLeftRight :size="11" />
+                        <span>Swap</span>
+                      </button>
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -705,7 +862,19 @@ defineExpose({
           <!-- Payment & Financial Totals -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 py-2">
             <div class="p-3 rounded-lg border border-border/80 bg-surface-subtle/40 text-xs">
-              <span class="font-semibold text-foreground uppercase tracking-wider text-xs block mb-2">Payment Receipts</span>
+              <div class="flex items-center justify-between mb-2">
+                <span class="font-semibold text-foreground uppercase tracking-wider text-xs">Payment Receipts</span>
+                <button
+                  v-if="canChangePaymentMethod"
+                  id="btn-edit-payment-method"
+                  type="button"
+                  class="inline-flex items-center gap-0.5 text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                  @click="openPaymentMethodModal"
+                >
+                  <Pencil :size="11" />
+                  <span>Change</span>
+                </button>
+              </div>
               <div v-if="!orderStore.selectedOrder.payments || orderStore.selectedOrder.payments.length === 0" class="text-muted-foreground text-xs italic">
                 No payment transactions recorded.
               </div>
@@ -732,9 +901,21 @@ defineExpose({
                 <span>Subtotal</span>
                 <span class="font-mono font-semibold text-foreground">{{ fmtMoney(orderStore.selectedOrder.subtotal) }}</span>
               </div>
-              <div class="flex justify-between text-muted-foreground">
-                <span>Discount</span>
-                <span class="font-mono font-semibold text-destructive">- {{ fmtMoney(orderStore.selectedOrder.discount) }}</span>
+              <div class="flex justify-between items-center text-muted-foreground">
+                <div class="flex items-center gap-1.5">
+                  <span>Discount</span>
+                  <button
+                    v-if="canCancelOrder && orderStore.selectedOrder.status !== 'CANCELLED'"
+                    id="btn-edit-order-discount"
+                    type="button"
+                    class="inline-flex items-center gap-0.5 text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                    @click="openDiscountModal"
+                  >
+                    <Pencil :size="11" />
+                    <span>Edit</span>
+                  </button>
+                </div>
+                <span class="font-mono font-semibold text-destructive">- {{ fmtMoney(getEffectiveOrderDiscount(orderStore.selectedOrder)) }}</span>
               </div>
               <div class="flex justify-between text-muted-foreground">
                 <span>Delivery Fee</span>
@@ -800,6 +981,115 @@ defineExpose({
       :order="orderStore.selectedOrder"
       @success="handlePartialCancelSuccess"
     />
+
+    <!-- Swap Size / Option Modal -->
+    <SwapOrderItemDialog
+      v-model:open="isSwapModalOpen"
+      :order="orderStore.selectedOrder"
+      :item="swapTargetItem"
+      @success="handlePartialCancelSuccess"
+    />
+
+    <!-- Change Payment Method Modal -->
+    <Dialog :open="isPaymentMethodModalOpen" @update:open="(val) => { if (!isSavingPaymentMethod) isPaymentMethodModalOpen = val }">
+      <DialogContent class="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle class="font-display flex items-center gap-2 text-foreground">
+            <Pencil :size="16" class="text-primary" />
+            <span>Change Payment Method</span>
+          </DialogTitle>
+          <DialogDescription class="text-xs">
+            Order <strong class="font-mono text-foreground">#{{ orderStore.selectedOrder?.order_number }}</strong> — records an audit note and notifies Telegram.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div class="flex flex-wrap gap-2 py-2">
+          <button
+            v-for="pm in PAYMENT_METHOD_OPTIONS"
+            :key="pm"
+            type="button"
+            class="px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer"
+            :class="editPaymentMethodValue.toLowerCase() === pm.toLowerCase()
+              ? 'bg-primary text-primary-foreground border-primary'
+              : 'bg-surface-subtle text-foreground border-border hover:border-primary/60'"
+            @click="editPaymentMethodValue = pm; paymentMethodError = ''"
+          >
+            {{ pm }}
+          </button>
+        </div>
+
+        <p v-if="paymentMethodError" class="text-xs font-semibold text-destructive">{{ paymentMethodError }}</p>
+
+        <DialogFooter class="gap-2 sm:gap-0">
+          <Button variant="outline" size="sm" :disabled="isSavingPaymentMethod" @click="isPaymentMethodModalOpen = false">
+            Cancel
+          </Button>
+          <Button id="btn-save-payment-method" variant="primary" size="sm" :disabled="isSavingPaymentMethod" @click="savePaymentMethod">
+            <Loader2 v-if="isSavingPaymentMethod" :size="14" class="animate-spin mr-1.5" />
+            <span>Save Method</span>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <!-- Edit Order Discount Modal -->
+    <Dialog :open="isDiscountModalOpen" @update:open="(val) => { if (!isSavingDiscount) isDiscountModalOpen = val }">
+      <DialogContent class="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle class="font-display flex items-center gap-2 text-foreground">
+            <Pencil :size="16" class="text-primary" />
+            <span>Edit Order Discount</span>
+          </DialogTitle>
+          <DialogDescription class="text-xs">
+            Order <strong class="font-mono text-foreground">#{{ orderStore.selectedOrder?.order_number }}</strong> — adjust or remove the discount and recalculate the total.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div class="flex flex-col gap-3 py-2 text-xs">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label class="font-semibold text-foreground">Discount ($)</label>
+              <button
+                type="button"
+                class="text-xs font-semibold text-destructive hover:underline cursor-pointer"
+                @click="editDiscountValue = '0.00'; editDiscountError = ''"
+              >
+                Remove ($0)
+              </button>
+            </div>
+            <Input
+              id="input-edit-order-discount"
+              v-model="editDiscountValue"
+              type="text"
+              inputmode="decimal"
+              class="font-mono text-right"
+              placeholder="0.00"
+              @keyup.enter="saveOrderDiscount"
+            />
+            <p v-if="editDiscountError" class="text-xs font-semibold text-destructive">
+              {{ editDiscountError }}
+            </p>
+            <div v-else class="flex justify-between text-muted-foreground pt-1">
+              <span>Subtotal: <strong class="font-mono text-foreground">{{ fmtMoney(editDiscountSubtotal) }}</strong></span>
+              <span v-if="editDiscountPreviewTotal !== null">
+                New Total: <strong class="font-mono text-primary">{{ fmtMoney(editDiscountPreviewTotal) }}</strong>
+              </span>
+              <span v-else class="text-destructive font-medium">Exceeds subtotal</span>
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter class="gap-2 sm:gap-0">
+          <Button variant="outline" size="sm" :disabled="isSavingDiscount" @click="isDiscountModalOpen = false">
+            Cancel
+          </Button>
+          <Button id="btn-save-order-discount" variant="primary" size="sm" :disabled="isSavingDiscount" @click="saveOrderDiscount">
+            <Loader2 v-if="isSavingDiscount" :size="14" class="animate-spin mr-1.5" />
+            <span>Save Discount</span>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
 
     <!-- Order Cancellation Confirmation Modal -->
     <Dialog :open="isCancelModalOpen" @update:open="(val) => { isCancelModalOpen = val }">

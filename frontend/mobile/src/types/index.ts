@@ -408,6 +408,13 @@ export interface PartialCancelPayload {
   reason: string
 }
 
+export interface SwapOrderItemPayload {
+  new_variant_id: string
+  quantity?: number
+  new_options?: Record<string, string>
+  reason: string
+}
+
 export interface Order {
   id: string
   order_number: string
@@ -428,6 +435,7 @@ export interface Order {
   tax_amount?: string | number
   total_amount: string | number
   discount?: string | number
+  discount_amount?: string | number
   delivery_company?: string
   delivery_cost?: string | number
   delivery_address?: string
