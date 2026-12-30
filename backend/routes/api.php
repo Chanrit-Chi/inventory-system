@@ -353,12 +353,19 @@ Route::prefix('v1')->group(function () {
         ->post('/telegram/webhook', [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'handleWebhook']);
 
     // Telegram Mini App API Endpoints (Secured by Telegram initData cryptographic signature)
-    Route::prefix('telegram/miniapp')->middleware('throttle:60,1')->group(function () {
-        Route::post('/status',       [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'getMiniAppStatus']);
-        Route::post('/login',        [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'loginFromMiniApp']);
-        Route::post('/unlink',       [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'unlinkFromMiniApp']);
-        Route::post('/dashboard',    [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'getMiniAppDashboard']);
-        Route::post('/scan',         [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'scanBarcodeFromMiniApp']);
-        Route::post('/adjust-stock', [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'adjustStockFromMiniApp']);
+    Route::prefix('telegram/miniapp')->middleware('throttle:90,1')->group(function () {
+        Route::post('/status',                              [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'getMiniAppStatus']);
+        Route::post('/login',                               [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'loginFromMiniApp']);
+        Route::post('/unlink',                              [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'unlinkFromMiniApp']);
+        Route::post('/dashboard',                           [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'getMiniAppDashboard']);
+        Route::post('/scan',                                [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'scanBarcodeFromMiniApp']);
+        Route::post('/product',                             [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'getMiniAppProduct']);
+        Route::post('/adjust-stock',                        [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'adjustStockFromMiniApp']);
+        Route::post('/orders',                              [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'getMiniAppOrders']);
+        Route::post('/orders/{id}/payment-method',          [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'changeOrderPaymentFromMiniApp']);
+        Route::post('/orders/{id}/items/{itemId}/swap',     [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'swapOrderItemFromMiniApp']);
+        Route::post('/orders/{id}/partial-cancel',          [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'partialCancelFromMiniApp']);
+        Route::post('/restock',                             [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'getMiniAppRestock']);
+        Route::post('/customers',                           [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'searchMiniAppCustomers']);
     });
 });

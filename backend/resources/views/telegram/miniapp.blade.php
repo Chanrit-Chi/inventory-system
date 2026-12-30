@@ -4,808 +4,1227 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>KC Shop — Telegram Portal</title>
-    <!-- Telegram WebApp SDK -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        kc: {
-                            50: '#fffbeb',
-                            100: '#fef3c7',
-                            200: '#fde68a',
-                            500: '#f59e0b',
-                            600: '#d97706',
-                            700: '#b45309',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
     <style>
         :root {
-            --bg-color: var(--tg-theme-bg-color, #0f172a);
-            --text-color: var(--tg-theme-text-color, #f8fafc);
-            --hint-color: var(--tg-theme-hint-color, #94a3b8);
-            --button-color: var(--tg-theme-button-color, #f59e0b);
-            --button-text-color: var(--tg-theme-button-text-color, #000000);
-            --secondary-bg-color: var(--tg-theme-secondary-bg-color, #1e293b);
+            --bg: #0b1215;
+            --surface: #121c20;
+            --surface-2: #19262b;
+            --border: rgba(148, 163, 184, 0.16);
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+            --brand: #14b8a6;
+            --brand-strong: #0d9488;
+            --brand-soft: rgba(20, 184, 166, 0.14);
         }
+        body.light {
+            --bg: #f4f7f7;
+            --surface: #ffffff;
+            --surface-2: #eef3f3;
+            --border: rgba(15, 23, 42, 0.10);
+            --text: #0f172a;
+            --muted: #64748b;
+            --brand: #0d9488;
+            --brand-strong: #0f766e;
+            --brand-soft: rgba(13, 148, 136, 0.12);
+        }
+        * { -webkit-tap-highlight-color: transparent; }
         body {
-            background-color: var(--bg-color);
-            color: var(--text-color);
+            background: var(--bg);
+            color: var(--text);
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
             min-height: 100vh;
         }
-        .card-bg {
-            background-color: var(--secondary-bg-color);
+        .card { background: var(--surface); border: 1px solid var(--border); }
+        .subcard { background: var(--surface-2); border: 1px solid var(--border); }
+        .muted { color: var(--muted); }
+        .brand-text { color: var(--brand); }
+        .brand-bg { background: var(--brand); color: #042f2e; }
+        .brand-soft { background: var(--brand-soft); color: var(--brand); border: 1px solid rgba(20, 184, 166, 0.30); }
+        .input-box {
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            color: var(--text);
         }
-        .nav-active {
-            color: #f59e0b;
-        }
-        /* Hide scrollbars */
-        ::-webkit-scrollbar {
-            display: none;
-        }
+        .input-box:focus { outline: none; border-color: var(--brand); }
+        .input-box::placeholder { color: var(--muted); opacity: 0.75; }
+        .nav-active { color: var(--brand) !important; }
+        .sheet-backdrop { background: rgba(2, 6, 23, 0.65); }
+        ::-webkit-scrollbar { display: none; }
+        .tabular { font-variant-numeric: tabular-nums; }
     </style>
 </head>
-<body class="bg-slate-900 text-slate-100 flex flex-col justify-between min-h-screen select-none pb-20">
+<body class="pb-20 select-none">
 
-    <!-- Top Navigation Bar -->
-    <header class="p-4 border-b border-slate-800/80 bg-slate-900/90 backdrop-blur sticky top-0 z-20 flex items-center justify-between">
-        <div class="flex items-center space-x-2.5">
-            <div class="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center ring-1 ring-amber-500/30">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
+    <!-- Toast -->
+    <div id="toast" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-[100] px-4 py-2 rounded-full text-xs font-bold shadow-xl border transition-all max-w-[90vw] truncate"></div>
+
+    <!-- Header -->
+    <header class="sticky top-0 z-20 px-4 py-3 flex items-center justify-between border-b" style="background: var(--surface); border-color: var(--border);">
+        <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-xl brand-soft flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
                 </svg>
             </div>
-            <div>
-                <h1 class="text-sm font-bold text-white leading-none">KC Shop</h1>
-                <p id="header-subtitle" class="text-[10px] text-slate-400 font-medium">Inventory & POS Portal</p>
+            <div class="min-w-0">
+                <h1 class="text-sm font-bold leading-tight truncate">KC Shop</h1>
+                <p id="header-sub" class="text-[10px] muted leading-tight truncate">Pocket Companion</p>
             </div>
         </div>
-        <div class="flex items-center space-x-2">
-            <button onclick="refreshCurrentTab()" class="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white transition active:scale-95" title="Refresh">
-                <svg id="refresh-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+        <div class="flex items-center gap-1.5">
+            <button onclick="refreshCurrentTab()" class="p-2 rounded-xl subcard active:scale-95 transition" title="Refresh">
+                <svg id="refresh-icon" class="w-4 h-4 muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
                 </svg>
             </button>
-            <button onclick="closeApp()" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-medium hover:bg-slate-700 transition">
+            <button id="btn-header-account" onclick="openAccountModal()" class="hidden p-2 rounded-xl subcard active:scale-95 transition" title="Account">
+                <svg class="w-4 h-4 muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                </svg>
+            </button>
+            <button onclick="closeApp()" class="px-2.5 py-1.5 rounded-xl subcard text-[11px] font-semibold muted active:scale-95 transition">
                 Close
             </button>
         </div>
     </header>
 
-    <!-- MAIN CONTAINER -->
-    <main class="flex-1 p-4 max-w-lg w-full mx-auto space-y-4">
+    <main class="max-w-lg mx-auto p-3.5 space-y-3.5">
 
-        <!-- 0. LOADING SCREEN -->
-        <div id="view-loading" class="py-20 text-center space-y-3">
-            <div class="inline-block animate-spin rounded-full h-8 w-8 border-3 border-amber-500 border-t-transparent"></div>
-            <p class="text-xs text-slate-400">Loading KC Shop portal...</p>
+        <!-- Loading -->
+        <div id="view-loading" class="py-24 text-center space-y-3">
+            <div class="inline-block animate-spin rounded-full h-8 w-8 border-2 border-teal-500 border-t-transparent"></div>
+            <p class="text-xs muted">Loading KC Shop portal...</p>
         </div>
 
-        <!-- 0. LOGIN VIEW (If not linked) -->
-        <div id="view-login" class="hidden space-y-4 py-4">
-            <div class="text-center space-y-1">
-                <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-amber-500/20 text-amber-400 mb-1 ring-2 ring-amber-500/30">
-                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+        <!-- Login -->
+        <div id="view-login" class="hidden space-y-4 py-6">
+            <div class="text-center space-y-1.5">
+                <div class="inline-flex w-14 h-14 rounded-2xl brand-soft items-center justify-center">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
                     </svg>
                 </div>
-                <h2 class="text-lg font-bold text-white">Connect Staff Account</h2>
-                <p class="text-xs text-slate-400">Log in with your KC Shop credentials to link Telegram.</p>
+                <h2 class="text-lg font-bold">Connect Staff Account</h2>
+                <p class="text-xs muted">Sign in with your KC Shop account to link Telegram.</p>
             </div>
-
-            <div id="login-error" class="hidden p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs">
-                <span id="login-error-text"></span>
-            </div>
-
-            <form onsubmit="handleLogin(event)" class="card-bg rounded-2xl p-5 space-y-3 ring-1 ring-white/10 shadow-xl">
-                <div class="space-y-1">
-                    <label class="text-xs text-slate-300 font-medium block">Email or Username</label>
-                    <input type="text" id="login-input" required autocomplete="username" placeholder="admin@inventory.local"
-                        class="w-full px-3 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition">
+            <div id="login-error" class="hidden p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs"></div>
+            <form onsubmit="handleLogin(event)" class="card rounded-2xl p-4 space-y-3">
+                <div>
+                    <label class="text-[11px] font-semibold muted block mb-1">Email or Username</label>
+                    <input type="text" id="login-input" required autocomplete="username" placeholder="name@inventory.local" class="w-full px-3 py-2.5 rounded-xl input-box text-sm">
                 </div>
-                <div class="space-y-1">
-                    <label class="text-xs text-slate-300 font-medium block">Password</label>
-                    <input type="password" id="password-input" required autocomplete="current-password" placeholder="••••••••"
-                        class="w-full px-3 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition">
+                <div>
+                    <label class="text-[11px] font-semibold muted block mb-1">Password</label>
+                    <input type="password" id="password-input" required autocomplete="current-password" placeholder="••••••••" class="w-full px-3 py-2.5 rounded-xl input-box text-sm">
                 </div>
-                <button type="submit" id="btn-login-submit" class="w-full py-3 px-4 rounded-xl text-sm font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition active:scale-[0.98] shadow-lg shadow-amber-500/20">
+                <button type="submit" id="btn-login-submit" class="w-full py-3 rounded-xl brand-bg font-bold text-sm active:scale-[0.98] transition">
                     Connect to KC Shop
                 </button>
             </form>
         </div>
 
-        <!-- ============================================================ -->
-        <!-- TAB 1: 📊 FLASH DASHBOARD VIEW -->
-        <!-- ============================================================ -->
-        <div id="tab-dashboard" class="hidden space-y-4">
-            <!-- Revenue Card -->
-            <div class="card-bg rounded-2xl p-5 ring-1 ring-white/10 shadow-xl space-y-3 relative overflow-hidden">
-                <div class="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-amber-500/10 blur-2xl"></div>
+        <!-- TAB 1: HOME (DASHBOARD) -->
+        <section id="tab-home" class="hidden space-y-3">
+            <!-- Period Toggle -->
+            <div class="flex items-center gap-1.5 subcard p-1 rounded-xl">
+                <button onclick="setDashPeriod('today')" id="dash-p-today" class="flex-1 py-1.5 rounded-lg text-xs font-bold transition brand-bg">Today</button>
+                <button onclick="setDashPeriod('yesterday')" id="dash-p-yesterday" class="flex-1 py-1.5 rounded-lg text-xs font-semibold muted transition">Yesterday</button>
+                <button onclick="setDashPeriod('7d')" id="dash-p-7d" class="flex-1 py-1.5 rounded-lg text-xs font-semibold muted transition">7 Days</button>
+            </div>
+
+            <!-- Hero KPI Card -->
+            <div class="card rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider muted">Whole Store Revenue</span>
+                    <span id="dash-role-badge" class="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase brand-soft"></span>
+                </div>
+                <div class="flex items-baseline justify-between gap-2">
+                    <h2 id="dash-revenue" class="text-3xl font-black tracking-tight tabular">$0.00</h2>
+                    <span id="dash-updated" class="text-[10px] muted tabular"></span>
+                </div>
+                <div id="dash-kpi-grid" class="grid grid-cols-3 gap-2 pt-2 border-t" style="border-color: var(--border);">
+                    <div class="subcard rounded-xl p-2 text-center">
+                        <p class="text-[10px] muted font-medium">Orders</p>
+                        <p id="dash-orders-count" class="text-sm font-black tabular mt-0.5">0</p>
+                    </div>
+                    <div class="subcard rounded-xl p-2 text-center">
+                        <p class="text-[10px] muted font-medium">Avg Basket</p>
+                        <p id="dash-avg-basket" class="text-sm font-black tabular mt-0.5">$0.00</p>
+                    </div>
+                    <div id="dash-tile-3" onclick="switchTab('stock')" class="subcard rounded-xl p-2 text-center cursor-pointer active:scale-95">
+                        <p id="dash-tile-3-label" class="text-[10px] text-amber-400 font-medium">Low Stock</p>
+                        <p id="dash-tile-3-val" class="text-sm font-black text-amber-400 tabular mt-0.5">0</p>
+                    </div>
+                </div>
+                <div id="dash-admin-row" class="hidden grid grid-cols-2 gap-2">
+                    <div id="dash-profit-box" class="hidden rounded-xl p-2.5 bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-between">
+                        <span class="text-[11px] font-semibold text-emerald-400">Est. Profit</span>
+                        <span id="dash-est-profit" class="text-sm font-black text-emerald-400 tabular">$0.00</span>
+                    </div>
+                    <div id="dash-returns-box" class="hidden rounded-xl p-2.5 bg-amber-500/10 border border-amber-500/25 flex items-center justify-between">
+                        <span class="text-[11px] font-semibold text-amber-400">Returns / Swaps</span>
+                        <span id="dash-returns-count" class="text-sm font-black text-amber-400 tabular">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Payment Totals Card (Expandable to ALL Banks) -->
+            <div id="dash-payment-card" class="card rounded-2xl p-3.5"></div>
+
+            <!-- Urgent Low Stock -->
+            <div class="card rounded-2xl p-3.5 space-y-2.5">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Today's Net Revenue</span>
-                    <span id="dash-role-badge" class="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase"></span>
+                    <h3 class="text-[11px] font-bold uppercase tracking-wider muted">Urgent Low Stock</h3>
+                    <button id="dash-restock-link" onclick="switchTab('restock')" class="hidden text-[11px] font-bold brand-text">Restock Planner →</button>
                 </div>
-                <div>
-                    <h2 id="dash-revenue" class="text-3xl font-black tracking-tight text-white">$0.00</h2>
-                    <p id="dash-user-scope" class="text-[11px] text-slate-400 mt-0.5">Store-wide Completed Sales</p>
-                </div>
-
-                <!-- 3 Quick KPI Tiles -->
-                <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800">
-                    <div class="bg-slate-800/60 rounded-xl p-2.5 text-center">
-                        <p class="text-[10px] text-slate-400 font-medium">Orders</p>
-                        <p id="dash-orders-count" class="text-base font-bold text-white mt-0.5">0</p>
-                    </div>
-                    <div class="bg-slate-800/60 rounded-xl p-2.5 text-center">
-                        <p class="text-[10px] text-slate-400 font-medium">Avg Basket</p>
-                        <p id="dash-avg-basket" class="text-base font-bold text-white mt-0.5">$0.00</p>
-                    </div>
-                    <div onclick="switchTab('scanner')" class="bg-amber-500/10 border border-amber-500/20 rounded-xl p-2.5 text-center cursor-pointer active:scale-95 transition">
-                        <p class="text-[10px] text-amber-400 font-medium">Low Stock</p>
-                        <p id="dash-low-stock-count" class="text-base font-bold text-amber-300 mt-0.5">0</p>
-                    </div>
+                <div id="dash-urgent-list" class="space-y-1.5">
+                    <p class="text-xs muted text-center py-2">All caught up.</p>
                 </div>
             </div>
 
-            <!-- Payment Split Bar -->
-            <div class="card-bg rounded-2xl p-4 ring-1 ring-white/10 space-y-2">
-                <div class="flex items-center justify-between text-xs">
-                    <span class="text-slate-300 font-semibold">Payment Methods Today</span>
-                    <span id="dash-digital-pct" class="font-bold text-amber-400">0% Digital</span>
-                </div>
-                <div class="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden flex">
-                    <div id="bar-digital" class="bg-amber-500 h-full transition-all duration-500" style="width: 0%"></div>
-                    <div id="bar-cash" class="bg-emerald-500 h-full transition-all duration-500" style="width: 100%"></div>
-                </div>
-                <div class="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
-                    <span class="flex items-center"><span class="w-2 h-2 rounded-full bg-emerald-500 mr-1.5"></span>Cash: <strong id="dash-cash-count" class="text-slate-200 ml-1">0</strong></span>
-                    <span class="flex items-center"><span class="w-2 h-2 rounded-full bg-amber-500 mr-1.5"></span>Digital / ABA: <strong id="dash-digital-count" class="text-slate-200 ml-1">0</strong></span>
+            <!-- Top Sellers -->
+            <div class="card rounded-2xl p-3.5 space-y-2.5">
+                <h3 class="text-[11px] font-bold uppercase tracking-wider muted">Top Sellers</h3>
+                <div id="dash-top-list" class="space-y-1.5">
+                    <p class="text-xs muted text-center py-2">No sales in this period.</p>
                 </div>
             </div>
+        </section>
 
-            <!-- Urgent Low Stock Alerts List -->
-            <div class="card-bg rounded-2xl p-4 ring-1 ring-white/10 space-y-3">
-                <div class="flex items-center justify-between">
-                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center">
-                        <svg class="w-4 h-4 text-amber-400 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-                        </svg>
-                        Urgent Reorder Alert
-                    </h3>
-                    <span id="urgent-badge-count" class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold">0 Items</span>
-                </div>
-                <div id="urgent-items-list" class="space-y-2">
-                    <p class="text-xs text-slate-500 text-center py-2">No critical low stock items right now.</p>
-                </div>
-            </div>
-
-            <!-- Top Selling Items -->
-            <div class="card-bg rounded-2xl p-4 ring-1 ring-white/10 space-y-2.5">
-                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Top Sellers Today</h3>
-                <div id="top-items-list" class="space-y-1.5">
-                    <p class="text-xs text-slate-500 text-center py-2">No orders recorded yet today.</p>
-                </div>
-            </div>
-        </div>
-
-        <!-- ============================================================ -->
-        <!-- TAB 2: 🔍 POCKET BARCODE SCANNER & STOCK CHECKER -->
-        <!-- ============================================================ -->
-        <div id="tab-scanner" class="hidden space-y-4">
-            
-            <!-- Camera Scanner CTA Card -->
-            <div class="card-bg rounded-2xl p-5 ring-1 ring-white/10 shadow-xl text-center space-y-3">
-                <button onclick="openTelegramScanner()" class="w-full py-4 px-4 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-base shadow-lg shadow-amber-500/20 active:scale-[0.98] transition flex items-center justify-center space-x-2.5">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/>
+        <!-- TAB 2: STOCK CHECKER & COPY AVAILABILITY -->
+        <section id="tab-stock" class="hidden space-y-3">
+            <div class="grid grid-cols-5 gap-2">
+                <form onsubmit="handleStockSearch(event)" class="col-span-4 flex gap-1.5">
+                    <input type="text" id="stock-search-input" placeholder="Search BX620, C203, D17 or name..." class="flex-1 px-3 py-2.5 rounded-xl input-box text-xs">
+                    <button type="submit" class="px-3 py-2.5 rounded-xl subcard text-xs font-bold brand-text active:scale-95">Go</button>
+                </form>
+                <button onclick="openTelegramScanner()" class="col-span-1 rounded-xl brand-bg flex items-center justify-center active:scale-95 transition" title="Scan Barcode">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 7V5a1 1 0 011-1h2m10 0h2a1 1 0 011 1v2M4 17v2a1 1 0 001 1h2m10 0h2a1 1 0 001-1v-2M7 12h10"/>
                     </svg>
-                    <span>Scan Item Barcode</span>
                 </button>
-                <p class="text-[11px] text-slate-400">Uses your phone camera to scan physical 1D/2D barcodes instantly.</p>
             </div>
 
-            <!-- Manual Search Input -->
-            <form onsubmit="handleManualSearch(event)" class="flex space-x-2">
-                <input type="text" id="scan-manual-input" placeholder="Enter barcode or SKU (e.g. TSHIRT-S-BLACK)"
-                    class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition">
-                <button type="submit" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-400 font-bold text-xs border border-slate-700 transition active:scale-95">
-                    Search
-                </button>
+            <div id="stock-loading" class="hidden py-10 text-center">
+                <div class="inline-block animate-spin rounded-full h-6 w-6 border-2 border-teal-500 border-t-transparent"></div>
+            </div>
+
+            <div id="stock-error" class="hidden p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs"></div>
+
+            <!-- Multiple Suggestions -->
+            <div id="stock-suggestions" class="hidden space-y-2"></div>
+
+            <!-- Full Product Size Matrix -->
+            <div id="stock-product-card" class="hidden card rounded-2xl p-4 space-y-3"></div>
+
+            <div id="stock-empty-hint" class="card rounded-2xl p-6 text-center space-y-1.5">
+                <p class="text-xs font-semibold">Quick Stock Lookup &amp; Reply Helper</p>
+                <p class="text-[11px] muted">Scan a barcode or type a partial code (like <span class="font-mono">BX620</span> or <span class="font-mono">D17</span>) to check all sizes S → 5XL and copy availability straight to Facebook/Telegram.</p>
+            </div>
+        </section>
+
+        <!-- TAB 3: ORDERS & MONEY -->
+        <section id="tab-orders" class="hidden space-y-3">
+            <div class="flex items-center gap-1.5 subcard p-1 rounded-xl">
+                <button onclick="setOrdersPeriod('today')" id="ord-p-today" class="flex-1 py-1.5 rounded-lg text-xs font-bold transition brand-bg">Today</button>
+                <button onclick="setOrdersPeriod('yesterday')" id="ord-p-yesterday" class="flex-1 py-1.5 rounded-lg text-xs font-semibold muted transition">Yesterday</button>
+                <button onclick="setOrdersPeriod('7d')" id="ord-p-7d" class="flex-1 py-1.5 rounded-lg text-xs font-semibold muted transition">7 Days</button>
+            </div>
+
+            <div id="orders-payment-card" class="card rounded-2xl p-3.5"></div>
+
+            <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                <button onclick="setOrdersStatus('ALL')" id="ord-s-ALL" class="px-3 py-1 rounded-full text-[11px] font-bold brand-soft shrink-0">All</button>
+                <button onclick="setOrdersStatus('COMPLETED')" id="ord-s-COMPLETED" class="px-3 py-1 rounded-full text-[11px] font-semibold subcard muted shrink-0">Completed</button>
+                <button onclick="setOrdersStatus('PENDING')" id="ord-s-PENDING" class="px-3 py-1 rounded-full text-[11px] font-semibold subcard muted shrink-0">Pending</button>
+                <button onclick="setOrdersStatus('CANCELLED')" id="ord-s-CANCELLED" class="px-3 py-1 rounded-full text-[11px] font-semibold subcard muted shrink-0">Cancelled</button>
+            </div>
+
+            <form onsubmit="handleOrdersSearch(event)" class="flex gap-1.5">
+                <input type="text" id="orders-search-input" placeholder="Search order #, customer, phone..." class="flex-1 px-3 py-2 rounded-xl input-box text-xs">
+                <button type="submit" class="px-3 py-2 rounded-xl subcard text-xs font-bold brand-text">Filter</button>
             </form>
 
-            <!-- Scan Loading Spinner -->
-            <div id="scan-loading" class="hidden py-8 text-center space-y-2">
-                <div class="inline-block animate-spin rounded-full h-6 w-6 border-2 border-amber-500 border-t-transparent"></div>
-                <p class="text-xs text-slate-400">Looking up product...</p>
+            <div id="orders-loading" class="hidden py-8 text-center">
+                <div class="inline-block animate-spin rounded-full h-6 w-6 border-2 border-teal-500 border-t-transparent"></div>
             </div>
+            <div id="orders-list" class="space-y-2"></div>
+        </section>
 
-            <!-- Scan Error Box -->
-            <div id="scan-error" class="hidden p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs flex items-center space-x-2">
-                <svg class="w-4 h-4 flex-shrink-0 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                </svg>
-                <span id="scan-error-text"></span>
-            </div>
-
-            <!-- Scanned Product Detail Card -->
-            <div id="scan-result-card" class="hidden card-bg rounded-2xl p-5 ring-1 ring-white/10 shadow-2xl space-y-4">
-                <div class="flex items-start justify-between">
+        <!-- TAB 4: RESTOCK PLANNER (Admin / Super Admin) -->
+        <section id="tab-restock" class="hidden space-y-3">
+            <div class="card rounded-2xl p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
                     <div>
-                        <span id="res-badge-status" class="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase">In Stock</span>
-                        <h3 id="res-product-name" class="text-base font-bold text-white mt-1"></h3>
-                        <p id="res-sku" class="text-xs text-slate-400 font-mono"></p>
+                        <h3 class="text-xs font-bold uppercase tracking-wider muted">Restock Planner</h3>
+                        <p id="restock-budget" class="text-[11px] muted mt-0.5">30d velocity • 7d lead • 30d cover</p>
                     </div>
-                    <div class="text-right">
-                        <p class="text-[10px] text-slate-400 font-medium">Retail Price</p>
-                        <p id="res-retail-price" class="text-lg font-black text-amber-400">$0.00</p>
-                        <p id="res-cost-price" class="text-[10px] text-slate-500 font-mono hidden"></p>
-                    </div>
-                </div>
-
-                <!-- Stock Counter Box -->
-                <div class="bg-slate-800/80 rounded-xl p-3.5 flex items-center justify-between border border-slate-700/60">
-                    <div>
-                        <p class="text-[10px] text-slate-400 uppercase font-semibold">Quantity on Hand</p>
-                        <div class="flex items-baseline space-x-2 mt-0.5">
-                            <span id="res-stock-qty" class="text-2xl font-black text-white">0</span>
-                            <span class="text-xs text-slate-400">units</span>
-                        </div>
-                    </div>
-                    <div class="text-right">
-                        <p class="text-[10px] text-slate-400 uppercase font-semibold">Reorder Level</p>
-                        <p id="res-reorder-level" class="text-sm font-bold text-slate-300 mt-0.5">0 units</p>
-                    </div>
-                </div>
-
-                <!-- Quick Stock Adjustment Section (Only visible to Managers/Admins) -->
-                <div id="res-adjust-section" class="pt-2 border-t border-slate-800 space-y-3">
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs font-bold text-slate-300">Quick Stock Adjustment</span>
-                        <span class="text-[10px] text-amber-400 font-medium">Manager Mode</span>
-                    </div>
-
-                    <!-- Quantity Stepper -->
-                    <div class="flex items-center justify-center space-x-3">
-                        <button onclick="stepAdjustment(-5)" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-black text-sm border border-slate-700 active:scale-95">-5</button>
-                        <button onclick="stepAdjustment(-1)" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-black text-base border border-slate-700 active:scale-95">-1</button>
-                        <input type="number" id="adjust-new-qty" min="0" class="w-20 text-center py-2 rounded-xl bg-slate-800 border border-slate-600 text-lg font-black text-amber-400 focus:outline-none focus:border-amber-500">
-                        <button onclick="stepAdjustment(+1)" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-black text-base border border-slate-700 active:scale-95">+1</button>
-                        <button onclick="stepAdjustment(+5)" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-black text-sm border border-slate-700 active:scale-95">+5</button>
-                    </div>
-
-                    <!-- Reason Dropdown -->
-                    <div class="space-y-1">
-                        <label class="text-[11px] text-slate-400 font-medium block">Reason for adjustment</label>
-                        <select id="adjust-reason" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-500">
-                            <option value="Audit">Inventory Audit / Count Correction</option>
-                            <option value="Damaged">Damaged Goods on Floor</option>
-                            <option value="Restock">Manual Restock Addition</option>
-                            <option value="Return">Customer Return / Exchange</option>
-                            <option value="Shrinkage">Shrinkage / Missing Item</option>
-                        </select>
-                    </div>
-
-                    <button onclick="submitStockAdjustment()" id="btn-save-adjust" class="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs active:scale-[0.98] transition shadow-md shadow-amber-500/10 flex items-center justify-center space-x-2">
-                        <span>Save Stock Count</span>
+                    <button onclick="copyReorderList()" class="px-3 py-1.5 rounded-xl brand-bg text-[11px] font-bold active:scale-95 shrink-0">
+                        Copy Reorder List
                     </button>
                 </div>
-            </div>
-        </div>
-
-        <!-- ============================================================ -->
-        <!-- TAB 3: 👤 ACCOUNT VIEW -->
-        <!-- ============================================================ -->
-        <div id="tab-account" class="hidden space-y-4">
-            <div class="card-bg rounded-2xl p-5 ring-1 ring-white/10 shadow-xl space-y-4">
-                <div class="flex items-center justify-between border-b border-white/10 pb-3">
-                    <div class="flex items-center space-x-2">
-                        <span class="flex h-2.5 w-2.5 relative">
-                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                            <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-                        </span>
-                        <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Connected</span>
-                    </div>
-                    <span id="account-role-badge" class="text-xs px-2.5 py-0.5 rounded-full font-bold"></span>
-                </div>
-
-                <div class="space-y-1">
-                    <p class="text-xs text-slate-400 uppercase font-medium">Logged in Staff</p>
-                    <p id="account-name" class="text-lg font-bold text-white"></p>
-                    <p id="account-email" class="text-xs text-slate-400 font-mono"></p>
-                    <p id="account-tg-user" class="text-xs text-amber-400 pt-1 font-medium"></p>
-                </div>
-
-                <div class="bg-white/5 rounded-xl p-3 text-xs text-slate-300 space-y-1.5 border border-white/5">
-                    <div class="flex items-center font-semibold text-amber-300">
-                        <svg class="w-4 h-4 mr-1 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-                        </svg>
-                        Notification Channel
-                    </div>
-                    <p id="account-role-desc" class="text-slate-400 text-xs"></p>
-                </div>
-
-                <div class="pt-2 space-y-2">
-                    <button onclick="unlinkAccount()" id="btn-account-unlink" class="w-full py-2.5 px-4 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-500/10 border border-rose-500/20 transition">
-                        Disconnect Telegram Account
-                    </button>
+                <div class="flex items-center gap-1.5 subcard p-1 rounded-xl">
+                    <button onclick="setRestockFilter('restock_now')" id="rst-f-restock_now" class="flex-1 py-1.5 rounded-lg text-[11px] font-bold transition bg-rose-500/20 text-rose-400">Restock Now (<span id="rst-cnt-now">0</span>)</button>
+                    <button onclick="setRestockFilter('plan_ahead')" id="rst-f-plan_ahead" class="flex-1 py-1.5 rounded-lg text-[11px] font-semibold muted transition">Plan Ahead (<span id="rst-cnt-plan">0</span>)</button>
+                    <button onclick="setRestockFilter('slow_overstock')" id="rst-f-slow_overstock" class="flex-1 py-1.5 rounded-lg text-[11px] font-semibold muted transition">Slow (<span id="rst-cnt-slow">0</span>)</button>
                 </div>
             </div>
-        </div>
+            <div id="restock-loading" class="hidden py-8 text-center">
+                <div class="inline-block animate-spin rounded-full h-6 w-6 border-2 border-teal-500 border-t-transparent"></div>
+            </div>
+            <div id="restock-list" class="space-y-2"></div>
+        </section>
 
+        <!-- TAB 5: CUSTOMER LOOKUP (CRM) -->
+        <section id="tab-customers" class="hidden space-y-3">
+            <form onsubmit="handleCustomerSearch(event)" class="flex gap-1.5">
+                <input type="text" id="crm-search-input" placeholder="Search phone (e.g. 012...) or name..." class="flex-1 px-3 py-2.5 rounded-xl input-box text-xs">
+                <button type="submit" class="px-3.5 py-2.5 rounded-xl brand-bg text-xs font-bold active:scale-95">Find</button>
+            </form>
+            <div id="crm-loading" class="hidden py-8 text-center">
+                <div class="inline-block animate-spin rounded-full h-6 w-6 border-2 border-teal-500 border-t-transparent"></div>
+            </div>
+            <div id="crm-list" class="space-y-2"></div>
+        </section>
     </main>
 
-    <!-- PERSISTENT BOTTOM NAVIGATION BAR -->
-    <nav id="bottom-nav" class="hidden fixed bottom-0 left-0 right-0 max-w-lg mx-auto bg-slate-900/95 backdrop-blur border-t border-slate-800 z-30 px-6 py-2 flex justify-around items-center">
-        <!-- Dashboard Tab Button -->
-        <button onclick="switchTab('dashboard')" id="nav-btn-dashboard" class="flex flex-col items-center space-y-1 text-xs font-semibold text-slate-400 transition nav-active">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
-            </svg>
-            <span>Dashboard</span>
+    <!-- Bottom Nav -->
+    <nav id="bottom-nav" class="hidden fixed bottom-0 left-0 right-0 max-w-lg mx-auto z-30 border-t px-2 py-1.5 flex items-center justify-around" style="background: var(--surface); border-color: var(--border);">
+        <button onclick="switchTab('home')" id="nav-home" class="flex-1 flex flex-col items-center py-1 gap-0.5 text-[10px] font-semibold muted nav-active">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0h6"/></svg>
+            <span>Home</span>
         </button>
-
-        <!-- Scanner Tab Button -->
-        <button onclick="switchTab('scanner')" id="nav-btn-scanner" class="flex flex-col items-center space-y-1 text-xs font-semibold text-slate-400 transition">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/>
-            </svg>
-            <span>Scanner</span>
+        <button onclick="switchTab('stock')" id="nav-stock" class="flex-1 flex flex-col items-center py-1 gap-0.5 text-[10px] font-semibold muted">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7V5a1 1 0 011-1h2m10 0h2a1 1 0 011 1v2M4 17v2a1 1 0 001 1h2m10 0h2a1 1 0 001-1v-2M7 12h10"/></svg>
+            <span>Stock</span>
         </button>
-
-        <!-- Account Tab Button -->
-        <button onclick="switchTab('account')" id="nav-btn-account" class="flex flex-col items-center space-y-1 text-xs font-semibold text-slate-400 transition">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
-            </svg>
-            <span>Account</span>
+        <button onclick="switchTab('orders')" id="nav-orders" class="flex-1 flex flex-col items-center py-1 gap-0.5 text-[10px] font-semibold muted">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+            <span>Orders</span>
+        </button>
+        <button onclick="switchTab('restock')" id="nav-restock" class="hidden flex-1 flex flex-col items-center py-1 gap-0.5 text-[10px] font-semibold muted">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+            <span>Restock</span>
+        </button>
+        <button onclick="switchTab('customers')" id="nav-customers" class="flex-1 flex flex-col items-center py-1 gap-0.5 text-[10px] font-semibold muted">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            <span>CRM</span>
         </button>
     </nav>
 
-    <!-- SCRIPTS -->
+    <!-- Order Detail / Action Sheet Modal -->
+    <div id="order-modal" class="hidden fixed inset-0 z-50 sheet-backdrop flex items-end justify-center">
+        <div class="w-full max-w-lg rounded-t-3xl p-4 max-h-[88vh] overflow-y-auto space-y-3" style="background: var(--surface); border-top: 1px solid var(--border);">
+            <div class="flex items-center justify-between pb-2 border-b" style="border-color: var(--border);">
+                <div>
+                    <h3 id="ord-modal-title" class="text-sm font-black font-mono brand-text">#ORD</h3>
+                    <p id="ord-modal-sub" class="text-[11px] muted"></p>
+                </div>
+                <button onclick="closeOrderModal()" class="w-8 h-8 rounded-full subcard flex items-center justify-center text-sm muted">✕</button>
+            </div>
+            <div id="ord-modal-body" class="space-y-3"></div>
+        </div>
+    </div>
+
+    <!-- Account Modal -->
+    <div id="account-modal" class="hidden fixed inset-0 z-50 sheet-backdrop flex items-end justify-center">
+        <div class="w-full max-w-lg rounded-t-3xl p-5 space-y-4" style="background: var(--surface); border-top: 1px solid var(--border);">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold">Linked Staff Account</h3>
+                <button onclick="closeAccountModal()" class="w-8 h-8 rounded-full subcard flex items-center justify-center text-sm muted">✕</button>
+            </div>
+            <div class="subcard rounded-2xl p-4 space-y-1">
+                <div class="flex items-center justify-between">
+                    <span id="acc-name" class="text-base font-bold"></span>
+                    <span id="acc-role" class="text-[10px] px-2 py-0.5 rounded-full font-bold brand-soft uppercase"></span>
+                </div>
+                <p id="acc-email" class="text-xs muted font-mono"></p>
+                <p id="acc-tg" class="text-xs brand-text pt-1"></p>
+            </div>
+            <button onclick="unlinkAccount()" id="btn-unlink" class="w-full py-2.5 rounded-xl text-xs font-bold text-rose-400 bg-rose-500/10 border border-rose-500/30">
+                Disconnect Telegram Account
+            </button>
+        </div>
+    </div>
+
     <script>
         const tg = window.Telegram?.WebApp;
         if (tg) {
             tg.ready();
             tg.expand();
+            if (tg.colorScheme === 'light') document.body.classList.add('light');
+            tg.onEvent?.('themeChanged', () => {
+                document.body.classList.toggle('light', tg.colorScheme === 'light');
+            });
         }
 
         const initData = tg?.initData || '';
-        const user = tg?.initDataUnsafe?.user;
-        let currentTab = 'dashboard';
-        let currentScannedVariant = null;
+        const tgUser = tg?.initDataUnsafe?.user;
+        const BASE_METHODS = ['Cash', 'ABA QR', 'ACLEDA', 'Wing', 'Card'];
 
-        const ROLE_BADGES = {
-            'SUPER_ADMIN': 'bg-purple-500/20 text-purple-300 border border-purple-500/40',
-            'ADMIN': 'bg-blue-500/20 text-blue-300 border border-blue-500/40',
-            'MANAGER': 'bg-amber-500/20 text-amber-300 border border-amber-500/40',
-            'SELLER': 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40',
-        };
+        let currentTab = 'home';
+        let accountData = null;
+        let dashPeriod = 'today';
+        let ordersPeriod = 'today';
+        let ordersStatus = 'ALL';
+        let ordersCache = [];
+        let activeOrder = null;
+        let currentProduct = null;
+        let selectedAdjustVariantId = null;
+        let restockData = null;
+        let restockFilter = 'restock_now';
+        let dashPayExpanded = false;
+        let ordersPayExpanded = false;
+        let lastDashPay = { methods: [], total: 0 };
+        let lastOrdersPay = { methods: [], total: 0 };
 
-        const ROLE_DESCRIPTIONS = {
-            'SUPER_ADMIN': 'Full system alerts: low stock, real-time sales, restocks & audit logs.',
-            'ADMIN': 'Store management alerts: low stock, sales, inventory movements & restocks.',
-            'MANAGER': 'Branch operations: low stock threshold alerts and inbound restock receipts.',
-            'SELLER': 'Personal POS sales: real-time notifications for orders you checkout.',
-        };
+        function esc(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+        function money(n) { return '$' + (Number(n) || 0).toFixed(2); }
+        function haptic(kind = 'light') {
+            try {
+                if (kind === 'success' || kind === 'error' || kind === 'warning') tg?.HapticFeedback?.notificationOccurred(kind);
+                else tg?.HapticFeedback?.selectionChanged();
+            } catch {}
+        }
+        let toastTimer = null;
+        function showToast(msg, type = 'ok') {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.className = `fixed top-3 left-1/2 -translate-x-1/2 z-[100] px-4 py-2 rounded-full text-xs font-bold shadow-xl border max-w-[90vw] truncate ${
+                type === 'err' ? 'bg-rose-600 text-white border-rose-400' : 'bg-teal-600 text-white border-teal-300'
+            }`;
+            el.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+        }
+        async function copyText(text, successMsg = 'Copied!') {
+            try {
+                if (navigator.clipboard?.writeText) {
+                    await navigator.clipboard.writeText(text);
+                } else {
+                    throw new Error('fallback');
+                }
+            } catch {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+            }
+            haptic('success');
+            showToast(successMsg);
+        }
+
+        async function apiPost(path, body = {}) {
+            const res = await fetch(`/api/v1/telegram/miniapp${path}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ init_data: initData, ...body }),
+            });
+            const json = await res.json().catch(() => ({ success: false, message: 'Network error' }));
+            if (!res.ok || json.success === false) {
+                throw new Error(json.message || 'Request failed');
+            }
+            return json;
+        }
+
+        function closeApp() { tg?.close?.(); }
+        function openAccountModal() { document.getElementById('account-modal').classList.remove('hidden'); }
+        function closeAccountModal() { document.getElementById('account-modal').classList.add('hidden'); }
 
         function switchTab(tab) {
             currentTab = tab;
-            if (tg?.HapticFeedback) {
-                tg.HapticFeedback.selectionChanged();
-            }
-
-            // Hide all tab views
-            ['dashboard', 'scanner', 'account'].forEach(t => {
-                document.getElementById(`tab-${t}`).classList.add('hidden');
-                document.getElementById(`nav-btn-${t}`).classList.remove('nav-active', 'text-amber-400');
-                document.getElementById(`nav-btn-${t}`).classList.add('text-slate-400');
+            haptic();
+            ['home', 'stock', 'orders', 'restock', 'customers'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+                const btn = document.getElementById(`nav-${t}`);
+                btn.classList.toggle('nav-active', t === tab);
+                btn.classList.toggle('muted', t !== tab);
             });
-
-            // Show selected tab view
-            document.getElementById(`tab-${tab}`).classList.remove('hidden');
-            const activeBtn = document.getElementById(`nav-btn-${tab}`);
-            activeBtn.classList.add('nav-active', 'text-amber-400');
-            activeBtn.classList.remove('text-slate-400');
-
-            if (tab === 'dashboard') {
-                loadDashboardData();
-            }
+            if (tab === 'home') loadDashboard();
+            if (tab === 'orders') loadOrders();
+            if (tab === 'restock') loadRestock();
+            if (tab === 'customers' && document.getElementById('crm-list').children.length === 0) loadCustomers();
         }
 
         function refreshCurrentTab() {
             const icon = document.getElementById('refresh-icon');
             icon.classList.add('animate-spin');
-            setTimeout(() => icon.classList.remove('animate-spin'), 1000);
-
-            if (currentTab === 'dashboard') {
-                loadDashboardData();
-            } else if (currentTab === 'account') {
-                checkStatus();
-            }
+            setTimeout(() => icon.classList.remove('animate-spin'), 700);
+            if (currentTab === 'home') loadDashboard();
+            else if (currentTab === 'orders') loadOrders();
+            else if (currentTab === 'restock') loadRestock(true);
+            else if (currentTab === 'customers') loadCustomers();
+            else if (currentTab === 'stock' && currentProduct) openProductById(currentProduct.product_id);
         }
 
-        // 1. Initial Status Check
+        // Auth check
         async function checkStatus() {
             try {
-                const res = await fetch('/api/v1/telegram/miniapp/status', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ init_data: initData })
-                });
-                const json = await res.json();
-
+                const json = await apiPost('/status');
                 document.getElementById('view-loading').classList.add('hidden');
+                if (json.linked && json.data) {
+                    accountData = json.data;
+                    const role = String(accountData.role || '').toUpperCase();
+                    document.getElementById('acc-name').textContent = accountData.name || '';
+                    document.getElementById('acc-email').textContent = accountData.email || '';
+                    document.getElementById('acc-role').textContent = role.replace('_', ' ');
+                    document.getElementById('acc-tg').textContent = tgUser?.username ? `@${tgUser.username}` : (tgUser?.first_name || '');
+                    document.getElementById('header-sub').textContent = `${accountData.name} • ${role.replace('_', ' ')}`;
 
-                if (json.success && json.linked) {
-                    renderAccount(json.data);
+                    const canRestock = ['SUPER_ADMIN', 'ADMIN'].includes(role);
+                    document.getElementById('nav-restock').classList.toggle('hidden', !canRestock);
+                    document.getElementById('dash-restock-link').classList.toggle('hidden', !canRestock);
+                    document.getElementById('btn-header-account').classList.remove('hidden');
                     document.getElementById('view-login').classList.add('hidden');
                     document.getElementById('bottom-nav').classList.remove('hidden');
-                    switchTab('dashboard');
+                    switchTab('home');
                 } else {
                     document.getElementById('view-login').classList.remove('hidden');
                     document.getElementById('bottom-nav').classList.add('hidden');
                 }
-            } catch (err) {
-                console.error('Status error:', err);
+            } catch {
                 document.getElementById('view-loading').classList.add('hidden');
                 document.getElementById('view-login').classList.remove('hidden');
             }
         }
 
-        function renderAccount(data) {
-            document.getElementById('account-name').innerText = data.name;
-            document.getElementById('account-email').innerText = data.email;
-
-            const handle = user?.username ? `@${user.username}` : (user?.first_name || '');
-            if (handle) {
-                document.getElementById('account-tg-user').innerText = `Telegram: ${handle}`;
-            }
-
-            const role = data.role || 'STAFF';
-            const badge = document.getElementById('account-role-badge');
-            badge.innerText = role.replace('_', ' ');
-            badge.className = `text-xs px-2.5 py-0.5 rounded-full font-bold ${ROLE_BADGES[role] || 'bg-slate-500/20 text-slate-300'}`;
-
-            document.getElementById('account-role-desc').innerText = ROLE_DESCRIPTIONS[role] || 'Active KC Shop inventory notifications.';
-        }
-
-        // 2. Dashboard Loader
-        async function loadDashboardData() {
+        async function handleLogin(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-login-submit');
+            const err = document.getElementById('login-error');
+            err.classList.add('hidden');
+            btn.disabled = true;
+            btn.textContent = 'Connecting...';
             try {
-                const res = await fetch('/api/v1/telegram/miniapp/dashboard', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ init_data: initData })
+                await apiPost('/login', {
+                    login: document.getElementById('login-input').value,
+                    password: document.getElementById('password-input').value,
                 });
-                const json = await res.json();
-
-                if (json.success) {
-                    const d = json.data;
-                    document.getElementById('dash-revenue').innerText = `$${Number(d.net_revenue).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
-                    document.getElementById('dash-orders-count').innerText = d.orders_count;
-                    document.getElementById('dash-avg-basket').innerText = `$${Number(d.avg_basket).toFixed(2)}`;
-                    document.getElementById('dash-low-stock-count').innerText = d.low_stock_count;
-
-                    const roleBadge = document.getElementById('dash-role-badge');
-                    roleBadge.innerText = (d.user_role || 'STAFF').replace('_', ' ');
-                    roleBadge.className = `text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${ROLE_BADGES[d.user_role] || 'bg-slate-500/20 text-slate-300'}`;
-
-                    if (d.is_seller) {
-                        document.getElementById('dash-user-scope').innerText = `Personal Sales for ${d.user_name}`;
-                    } else {
-                        document.getElementById('dash-user-scope').innerText = `Store-wide Completed Sales`;
-                    }
-
-                    // Payment Bar
-                    document.getElementById('dash-digital-pct').innerText = `${d.digital_pct}% Digital`;
-                    document.getElementById('bar-digital').style.width = `${d.digital_pct}%`;
-                    document.getElementById('bar-cash').style.width = `${100 - d.digital_pct}%`;
-                    document.getElementById('dash-cash-count').innerText = d.cash_payments;
-                    document.getElementById('dash-digital-count').innerText = d.digital_payments;
-
-                    // Urgent Items
-                    const urgentContainer = document.getElementById('urgent-items-list');
-                    document.getElementById('urgent-badge-count').innerText = `${d.urgent_items.length} Items`;
-                    if (d.urgent_items.length > 0) {
-                        urgentContainer.innerHTML = d.urgent_items.map(item => `
-                            <div onclick="quickScanSku('${item.sku}')" class="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700/60 flex items-center justify-between cursor-pointer active:scale-98 transition">
-                                <div class="truncate mr-2">
-                                    <p class="text-xs font-bold text-white truncate">${item.name}</p>
-                                    <p class="text-[10px] text-slate-400 font-mono">${item.sku}</p>
-                                </div>
-                                <div class="text-right flex-shrink-0">
-                                    <span class="text-xs font-black text-rose-400">${item.quantity_on_hand}</span>
-                                    <span class="text-[10px] text-slate-400">/ ${item.reorder_level} min</span>
-                                </div>
-                            </div>
-                        `).join('');
-                    } else {
-                        urgentContainer.innerHTML = `<p class="text-xs text-slate-500 text-center py-2">No critical low stock items right now.</p>`;
-                    }
-
-                    // Top Items
-                    const topContainer = document.getElementById('top-items-list');
-                    if (d.top_items.length > 0) {
-                        topContainer.innerHTML = d.top_items.map((item, idx) => `
-                            <div class="p-2 rounded-xl bg-slate-800/50 flex items-center justify-between text-xs">
-                                <span class="truncate mr-2 text-slate-200"><strong>#${idx + 1}</strong> ${item.name}</span>
-                                <span class="font-bold text-amber-400">${item.total_sold} sold</span>
-                            </div>
-                        `).join('');
-                    } else {
-                        topContainer.innerHTML = `<p class="text-xs text-slate-500 text-center py-2">No orders recorded yet today.</p>`;
-                    }
-                }
-            } catch (err) {
-                console.error('Dashboard error:', err);
+                haptic('success');
+                checkStatus();
+            } catch (ex) {
+                err.textContent = ex.message || 'Login failed';
+                err.classList.remove('hidden');
+                haptic('error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Connect to KC Shop';
             }
         }
 
-        // 3. Barcode Scanner Functions
+        async function unlinkAccount() {
+            if (!confirm('Disconnect your Telegram from KC Shop?')) return;
+            try {
+                await apiPost('/unlink');
+                closeAccountModal();
+                showToast('Telegram disconnected');
+                checkStatus();
+            } catch (ex) {
+                showToast(ex.message, 'err');
+            }
+        }
+
+        // Reusable Payment Breakdown HTML (Cash, ABA, Other Banks + expand to ALL banks)
+        function renderPaymentCardHtml(methods, total, expanded, toggleFnName) {
+            const map = new Map();
+            BASE_METHODS.forEach(m => map.set(m.toLowerCase(), { method: m, count: 0, total: 0, percentage: 0 }));
+            (methods || []).forEach(m => { if (m?.method) map.set(m.method.toLowerCase(), m); });
+            const list = Array.from(map.values());
+            const cashSum = list.filter(m => m.method.toLowerCase().includes('cash')).reduce((s, m) => s + Number(m.total || 0), 0);
+            const abaSum = list.filter(m => { const k = m.method.toLowerCase(); return k.includes('aba') || k.includes('khqr'); }).reduce((s, m) => s + Number(m.total || 0), 0);
+            const otherList = list.filter(m => { const k = m.method.toLowerCase(); return !k.includes('cash') && !k.includes('aba') && !k.includes('khqr'); });
+            const otherSum = otherList.reduce((s, m) => s + Number(m.total || 0), 0);
+
+            const rowHtml = (m) => {
+                const amt = Number(m.total || 0);
+                const pct = total > 0 ? Math.min(100, (amt / total) * 100) : 0;
+                return `
+                    <div class="space-y-1 ${amt <= 0 && !m.count ? 'opacity-60' : ''}">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-semibold">${esc(m.method)} <span class="text-[10px] muted font-normal">(${m.count})</span></span>
+                            <span class="font-bold tabular">${money(amt)}</span>
+                        </div>
+                        <div class="w-full h-1.5 rounded-full overflow-hidden" style="background: var(--surface-2);">
+                            <div class="h-full rounded-full" style="width:${pct.toFixed(1)}%; background: var(--brand);"></div>
+                        </div>
+                    </div>`;
+            };
+
+            return `
+                <button onclick="${toggleFnName}()" class="w-full flex items-center justify-between text-left">
+                    <div>
+                        <p class="text-[11px] font-bold uppercase tracking-wider muted">Cash, ABA &amp; Bank Totals</p>
+                        <p class="text-[10px] muted">Tap to ${expanded ? 'hide' : 'view all banks'}</p>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-sm font-black brand-text tabular">${money(total)}</span>
+                        <span class="text-xs muted">${expanded ? '▲' : '▼'}</span>
+                    </div>
+                </button>
+                <div class="grid grid-cols-3 gap-1.5 mt-2.5">
+                    <div class="rounded-lg px-2 py-1.5 bg-emerald-500/12 border border-emerald-500/25">
+                        <p class="text-[9px] font-bold uppercase text-emerald-400">Cash</p>
+                        <p class="text-xs font-black text-emerald-300 tabular">${money(cashSum)}</p>
+                    </div>
+                    <div class="rounded-lg px-2 py-1.5 bg-sky-500/12 border border-sky-500/25">
+                        <p class="text-[9px] font-bold uppercase text-sky-400">ABA</p>
+                        <p class="text-xs font-black text-sky-300 tabular">${money(abaSum)}</p>
+                    </div>
+                    <div class="rounded-lg px-2 py-1.5 subcard">
+                        <p class="text-[9px] font-bold uppercase muted">Other Banks</p>
+                        <p class="text-xs font-black tabular">${money(otherSum)}</p>
+                    </div>
+                </div>
+                ${expanded ? `
+                    <div class="mt-3 pt-2.5 border-t space-y-2" style="border-color: var(--border);">
+                        ${list.filter(m => m.method.toLowerCase().includes('cash') || m.method.toLowerCase().includes('aba') || m.method.toLowerCase().includes('khqr')).map(rowHtml).join('')}
+                        <p class="text-[10px] font-bold uppercase tracking-wider muted pt-1">Other Banks &amp; Methods</p>
+                        ${otherList.map(rowHtml).join('')}
+                    </div>` : ''}`;
+        }
+        function toggleDashPay() {
+            dashPayExpanded = !dashPayExpanded;
+            document.getElementById('dash-payment-card').innerHTML = renderPaymentCardHtml(lastDashPay.methods, lastDashPay.total, dashPayExpanded, 'toggleDashPay');
+        }
+        function toggleOrdersPay() {
+            ordersPayExpanded = !ordersPayExpanded;
+            document.getElementById('orders-payment-card').innerHTML = renderPaymentCardHtml(lastOrdersPay.methods, lastOrdersPay.total, ordersPayExpanded, 'toggleOrdersPay');
+        }
+
+        // TAB 1: DASHBOARD
+        function setDashPeriod(p) {
+            dashPeriod = p;
+            ['today', 'yesterday', '7d'].forEach(k => {
+                const el = document.getElementById(`dash-p-${k}`);
+                el.className = k === p
+                    ? 'flex-1 py-1.5 rounded-lg text-xs font-bold transition brand-bg'
+                    : 'flex-1 py-1.5 rounded-lg text-xs font-semibold muted transition';
+            });
+            loadDashboard();
+        }
+        async function loadDashboard() {
+            try {
+                const json = await apiPost('/dashboard', { period: dashPeriod });
+                const d = json.data;
+                document.getElementById('dash-revenue').textContent = money(d.net_revenue);
+                document.getElementById('dash-updated').textContent = d.updated_at ? `Updated ${d.updated_at}` : '';
+                document.getElementById('dash-orders-count').textContent = d.orders_count;
+                document.getElementById('dash-avg-basket').textContent = money(d.avg_basket);
+                document.getElementById('dash-tile-3-val').textContent = d.low_stock_count;
+                document.getElementById('dash-role-badge').textContent = (d.user_role || '').replace('_', ' ');
+
+                if (d.can_see_restock) {
+                    document.getElementById('nav-restock').classList.remove('hidden');
+                    document.getElementById('dash-restock-link').classList.remove('hidden');
+                }
+
+                const showProfit = d.est_profit !== null && d.est_profit !== undefined;
+                const showReturns = d.returns_count !== null && d.returns_count !== undefined;
+                document.getElementById('dash-admin-row').classList.toggle('hidden', !showProfit && !showReturns);
+                document.getElementById('dash-profit-box').classList.toggle('hidden', !showProfit);
+                document.getElementById('dash-returns-box').classList.toggle('hidden', !showReturns);
+                if (showProfit) document.getElementById('dash-est-profit').textContent = money(d.est_profit);
+                if (showReturns) document.getElementById('dash-returns-count').textContent = d.returns_count;
+
+                lastDashPay = { methods: d.payment_breakdown || [], total: Number(d.total_payments_amount || 0) };
+                document.getElementById('dash-payment-card').innerHTML = renderPaymentCardHtml(lastDashPay.methods, lastDashPay.total, dashPayExpanded, 'toggleDashPay');
+
+                const urgent = d.urgent_items || [];
+                document.getElementById('dash-urgent-list').innerHTML = urgent.length
+                    ? urgent.map(it => `
+                        <button onclick="jumpToProduct('${esc(it.product_id)}')" class="w-full subcard rounded-xl p-2 flex items-center gap-2.5 text-left active:scale-[0.98]">
+                            ${it.image_url ? `<img src="${esc(it.image_url)}" class="w-9 h-9 rounded-lg object-cover shrink-0 bg-slate-800">` : `<div class="w-9 h-9 rounded-lg brand-soft flex items-center justify-center text-[10px] font-bold shrink-0">IMG</div>`}
+                            <div class="flex-1 min-w-0">
+                                <p class="text-xs font-bold truncate">${esc(it.name)}</p>
+                                <p class="text-[10px] muted font-mono truncate">${esc(it.label || it.sku)}</p>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <span class="text-xs font-black text-rose-400 tabular">${it.quantity_on_hand}</span>
+                                <span class="text-[10px] muted">/${it.reorder_level}</span>
+                            </div>
+                        </button>`).join('')
+                    : `<p class="text-xs muted text-center py-2">No low-stock alerts.</p>`;
+
+                const top = d.top_items || [];
+                document.getElementById('dash-top-list').innerHTML = top.length
+                    ? top.map((it, i) => `
+                        <button onclick="jumpToProduct('${esc(it.product_id)}')" class="w-full subcard rounded-xl p-2 flex items-center gap-2.5 text-left active:scale-[0.98]">
+                            <span class="text-xs font-black brand-text w-5 text-center">#${i + 1}</span>
+                            ${it.image_url ? `<img src="${esc(it.image_url)}" class="w-8 h-8 rounded-lg object-cover shrink-0">` : ''}
+                            <div class="flex-1 min-w-0">
+                                <p class="text-xs font-bold truncate">${esc(it.name)}</p>
+                                <p class="text-[10px] muted">${it.total_sold} sold</p>
+                            </div>
+                            <span class="text-xs font-black tabular">${money(it.total_sales)}</span>
+                        </button>`).join('')
+                    : `<p class="text-xs muted text-center py-2">No sales in this period.</p>`;
+            } catch (ex) {
+                showToast(ex.message, 'err');
+            }
+        }
+
+        // TAB 2: STOCK CHECKER & COPY AVAILABILITY
         function openTelegramScanner() {
             if (tg?.showScanQrPopup) {
-                tg.showScanQrPopup({ text: "Scan Item Barcode or QR Code" }, (text) => {
+                tg.showScanQrPopup({ text: 'Scan product barcode or QR' }, (text) => {
                     tg.closeScanQrPopup();
                     if (text) {
-                        lookupCode(text);
+                        document.getElementById('stock-search-input').value = text;
+                        searchStock(text);
                     }
                     return true;
                 });
             } else {
-                // Fallback prompt for browser testing
-                const manual = prompt("Camera scanner is native to Telegram mobile app. Enter barcode or SKU to test:");
-                if (manual) {
-                    lookupCode(manual);
-                }
+                const code = prompt('Enter barcode, SKU, or product code:');
+                if (code) searchStock(code);
             }
         }
-
-        function handleManualSearch(e) {
+        function handleStockSearch(e) {
             e.preventDefault();
-            const code = document.getElementById('scan-manual-input').value.trim();
-            if (code) {
-                lookupCode(code);
-            }
+            const q = document.getElementById('stock-search-input').value.trim();
+            if (q) searchStock(q);
         }
-
-        function quickScanSku(sku) {
-            switchTab('scanner');
-            lookupCode(sku);
+        function jumpToProduct(productId) {
+            switchTab('stock');
+            openProductById(productId);
         }
-
-        async function lookupCode(code) {
-            const loading = document.getElementById('scan-loading');
-            const errBox = document.getElementById('scan-error');
-            const resCard = document.getElementById('scan-result-card');
-
-            errBox.classList.add('hidden');
-            resCard.classList.add('hidden');
-            loading.classList.remove('hidden');
-
+        async function searchStock(code) {
+            document.getElementById('stock-loading').classList.remove('hidden');
+            document.getElementById('stock-error').classList.add('hidden');
+            document.getElementById('stock-suggestions').classList.add('hidden');
+            document.getElementById('stock-product-card').classList.add('hidden');
+            document.getElementById('stock-empty-hint').classList.add('hidden');
             try {
-                const res = await fetch('/api/v1/telegram/miniapp/scan', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ init_data: initData, code: code })
-                });
-                const json = await res.json();
-                loading.classList.add('hidden');
-
-                if (json.success && json.type === 'variant') {
-                    if (tg?.HapticFeedback) {
-                        tg.HapticFeedback.notificationOccurred('success');
-                    }
-                    renderScannedVariant(json.data);
-                } else if (json.success && json.type === 'product') {
-                    // Show first variant
-                    if (json.data.variants && json.data.variants.length > 0) {
-                        renderScannedVariant({ ...json.data.variants[0], name: json.data.name });
-                    }
-                } else {
-                    if (tg?.HapticFeedback) {
-                        tg.HapticFeedback.notificationOccurred('error');
-                    }
-                    document.getElementById('scan-error-text').innerText = json.message || 'Product not found.';
-                    errBox.classList.remove('hidden');
+                const json = await apiPost('/scan', { code });
+                document.getElementById('stock-loading').classList.add('hidden');
+                if (json.type === 'product') {
+                    haptic('success');
+                    renderProductCard(json.data);
+                } else if (json.type === 'suggestions') {
+                    const box = document.getElementById('stock-suggestions');
+                    box.innerHTML = `<p class="text-[11px] font-bold muted uppercase tracking-wider px-1">${json.suggestions.length} matching products</p>` +
+                        json.suggestions.map(s => `
+                            <button onclick="openProductById('${esc(s.product_id)}')" class="w-full card rounded-xl p-2.5 flex items-center gap-3 text-left active:scale-[0.98]">
+                                ${s.image_url ? `<img src="${esc(s.image_url)}" class="w-11 h-11 rounded-lg object-cover shrink-0">` : `<div class="w-11 h-11 rounded-lg brand-soft flex items-center justify-center text-[10px] font-bold shrink-0">NO IMG</div>`}
+                                <div class="flex-1 min-w-0">
+                                    <p class="text-xs font-bold truncate">${esc(s.name)}</p>
+                                    <p class="text-[10px] muted font-mono">${esc(s.barcode || s.sku || '')} • ${money(s.retail_price)}</p>
+                                </div>
+                                <span class="text-xs font-black tabular ${s.total_stock > 0 ? 'text-emerald-400' : 'text-rose-400'}">${s.total_stock}</span>
+                            </button>`).join('');
+                    box.classList.remove('hidden');
                 }
-            } catch (err) {
-                loading.classList.add('hidden');
-                document.getElementById('scan-error-text').innerText = 'Lookup failed. Check connection.';
-                errBox.classList.remove('hidden');
+            } catch (ex) {
+                document.getElementById('stock-loading').classList.add('hidden');
+                const err = document.getElementById('stock-error');
+                err.textContent = ex.message;
+                err.classList.remove('hidden');
+                haptic('error');
             }
         }
-
-        function renderScannedVariant(v) {
-            currentScannedVariant = v;
-            document.getElementById('res-product-name').innerText = v.name;
-            document.getElementById('res-sku').innerText = `SKU: ${v.sku}${v.barcode ? ' • ' + v.barcode : ''}`;
-            document.getElementById('res-retail-price').innerText = `$${Number(v.retail_price).toFixed(2)}`;
-            document.getElementById('res-stock-qty').innerText = v.quantity_on_hand;
-            document.getElementById('res-reorder-level').innerText = `${v.reorder_level} units`;
-            document.getElementById('adjust-new-qty').value = v.quantity_on_hand;
-
-            // Status badge
-            const badge = document.getElementById('res-badge-status');
-            if (v.quantity_on_hand <= 0) {
-                badge.innerText = 'Out of Stock';
-                badge.className = 'text-[10px] px-2 py-0.5 rounded-full font-bold uppercase bg-rose-500/20 text-rose-300 border border-rose-500/30';
-            } else if (v.quantity_on_hand <= v.reorder_level) {
-                badge.innerText = 'Low Stock';
-                badge.className = 'text-[10px] px-2 py-0.5 rounded-full font-bold uppercase bg-amber-500/20 text-amber-300 border border-amber-500/30';
-            } else {
-                badge.innerText = 'In Stock';
-                badge.className = 'text-[10px] px-2 py-0.5 rounded-full font-bold uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
-            }
-
-            // Cost price display (if privileged)
-            const costEl = document.getElementById('res-cost-price');
-            if (v.cost_price !== null && v.cost_price !== undefined) {
-                costEl.innerText = `Cost: $${Number(v.cost_price).toFixed(2)}`;
-                costEl.classList.remove('hidden');
-            } else {
-                costEl.classList.add('hidden');
-            }
-
-            // Adjustment section permission
-            const adjustSection = document.getElementById('res-adjust-section');
-            if (v.can_adjust_stock) {
-                adjustSection.classList.remove('hidden');
-            } else {
-                adjustSection.classList.add('hidden');
-            }
-
-            document.getElementById('scan-result-card').classList.remove('hidden');
-        }
-
-        // Stepper
-        function stepAdjustment(delta) {
-            const input = document.getElementById('adjust-new-qty');
-            const current = parseInt(input.value) || 0;
-            const next = Math.max(0, current + delta);
-            input.value = next;
-            if (tg?.HapticFeedback) {
-                tg.HapticFeedback.selectionChanged();
-            }
-        }
-
-        // Submit adjustment
-        async function submitStockAdjustment() {
-            if (!currentScannedVariant) return;
-
-            const btn = document.getElementById('btn-save-adjust');
-            const newQty = parseInt(document.getElementById('adjust-new-qty').value);
-            const reason = document.getElementById('adjust-reason').value;
-
-            if (isNaN(newQty) || newQty < 0) {
-                alert('Please enter a valid stock quantity.');
-                return;
-            }
-
-            btn.disabled = true;
-            btn.innerHTML = `<span>Saving...</span>`;
-
+        async function openProductById(productId) {
+            document.getElementById('stock-loading').classList.remove('hidden');
+            document.getElementById('stock-suggestions').classList.add('hidden');
+            document.getElementById('stock-product-card').classList.add('hidden');
+            document.getElementById('stock-empty-hint').classList.add('hidden');
             try {
-                const res = await fetch('/api/v1/telegram/miniapp/adjust-stock', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        init_data: initData,
-                        variant_id: currentScannedVariant.id,
-                        new_quantity: newQty,
-                        reason: reason
-                    })
-                });
-                const json = await res.json();
+                const json = await apiPost('/product', { product_id: productId });
+                document.getElementById('stock-loading').classList.add('hidden');
+                renderProductCard(json.data);
+            } catch (ex) {
+                document.getElementById('stock-loading').classList.add('hidden');
+                showToast(ex.message, 'err');
+            }
+        }
+        function buildAvailabilityText(p) {
+            const inStock = [];
+            const outStock = [];
+            (p.variants || []).forEach(v => {
+                if (v.quantity_on_hand > 0) inStock.push(`${v.label} (${v.quantity_on_hand})`);
+                else outStock.push(v.label);
+            });
+            let msg = `${p.name} — ${money(p.retail_price)}`;
+            msg += inStock.length ? `\nIn stock: ${inStock.join(', ')}` : `\nCurrently out of stock`;
+            if (outStock.length && inStock.length) msg += `\nOut: ${outStock.join(', ')}`;
+            return msg;
+        }
+        function copyProductAvailability() {
+            if (!currentProduct) return;
+            copyText(buildAvailabilityText(currentProduct), 'Availability copied for chat!');
+        }
+        function renderProductCard(p) {
+            currentProduct = p;
+            const variants = p.variants || [];
+            selectedAdjustVariantId = p.highlighted_variant_id || (variants[0]?.id ?? null);
+            const card = document.getElementById('stock-product-card');
 
-                if (json.success) {
-                    if (tg?.HapticFeedback) {
-                        tg.HapticFeedback.notificationOccurred('success');
-                    }
-                    currentScannedVariant.quantity_on_hand = json.data.quantity_on_hand;
-                    renderScannedVariant(currentScannedVariant);
-                    alert(`✅ ${json.message}`);
-                } else {
-                    alert(`❌ ${json.message}`);
-                }
-            } catch (err) {
-                alert('Failed to update stock. Check connection.');
-            } finally {
-                btn.disabled = false;
-                btn.innerHTML = `<span>Save Stock Count</span>`;
+            card.innerHTML = `
+                <div class="flex items-start gap-3">
+                    ${p.image_url ? `<img src="${esc(p.image_url)}" class="w-16 h-16 rounded-xl object-cover shrink-0 border" style="border-color: var(--border);">` : `<div class="w-16 h-16 rounded-xl brand-soft flex items-center justify-center text-xs font-bold shrink-0">IMG</div>`}
+                    <div class="flex-1 min-w-0">
+                        <h3 class="text-base font-black leading-tight">${esc(p.name)}</h3>
+                        <p class="text-[11px] muted font-mono mt-0.5">${esc(p.barcode || p.sku || '')}</p>
+                        <div class="flex items-center gap-2 mt-1">
+                            <span class="text-sm font-black brand-text tabular">${money(p.retail_price)}</span>
+                            <span class="text-[10px] px-2 py-0.5 rounded-full font-bold ${p.total_stock > 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}">${p.total_stock} total</span>
+                        </div>
+                    </div>
+                </div>
+
+                <button onclick="copyProductAvailability()" class="w-full py-2.5 rounded-xl brand-bg font-bold text-xs active:scale-[0.98] transition flex items-center justify-center gap-1.5">
+                    <span>Copy Availability for Chat</span>
+                </button>
+
+                <div>
+                    <p class="text-[10px] font-bold uppercase tracking-wider muted mb-2">All Sizes (S → 5XL) • Tap to ${p.can_adjust_stock ? 'adjust stock' : 'highlight'}</p>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        ${variants.map(v => {
+                            const out = v.quantity_on_hand <= 0;
+                            const low = !out && v.quantity_on_hand <= v.reorder_level;
+                            const sel = v.id === selectedAdjustVariantId;
+                            return `
+                                <button onclick="selectAdjustVariant('${esc(v.id)}')" class="rounded-xl p-2 text-center transition border ${
+                                    sel ? 'brand-soft ring-1 ring-teal-400' : 'subcard'
+                                }">
+                                    <p class="text-xs font-black">${esc(v.label)}</p>
+                                    <p class="text-[11px] font-bold tabular ${out ? 'text-rose-400' : low ? 'text-amber-400' : 'text-emerald-400'}">
+                                        ${out ? 'Out' : `${v.quantity_on_hand} left`}
+                                    </p>
+                                </button>`;
+                        }).join('')}
+                    </div>
+                </div>
+
+                ${p.can_adjust_stock ? `<div id="adjust-box" class="pt-3 border-t space-y-2.5" style="border-color: var(--border);"></div>` : ''}`;
+            card.classList.remove('hidden');
+            if (p.can_adjust_stock) renderAdjustBox();
+        }
+        function selectAdjustVariant(vid) {
+            selectedAdjustVariantId = vid;
+            if (currentProduct) renderProductCard(currentProduct);
+        }
+        function renderAdjustBox() {
+            const box = document.getElementById('adjust-box');
+            if (!box || !currentProduct) return;
+            const v = (currentProduct.variants || []).find(x => x.id === selectedAdjustVariantId);
+            if (!v) return;
+            box.innerHTML = `
+                <div class="flex items-center justify-between text-xs">
+                    <span class="font-bold">Adjust ${esc(v.label)} Stock</span>
+                    <span class="text-[10px] muted font-mono">${esc(v.sku)}${v.cost_price !== null ? ` • Cost ${money(v.cost_price)}` : ''}</span>
+                </div>
+                <div class="flex items-center justify-center gap-2">
+                    <button onclick="stepAdj(-1)" class="w-10 h-9 rounded-xl subcard font-black">-</button>
+                    <input type="number" id="adj-qty" min="0" value="${v.quantity_on_hand}" class="w-20 text-center py-1.5 rounded-xl input-box font-black text-base tabular">
+                    <button onclick="stepAdj(1)" class="w-10 h-9 rounded-xl subcard font-black">+</button>
+                </div>
+                <select id="adj-reason" class="w-full px-3 py-2 rounded-xl input-box text-xs">
+                    <option value="Audit">Physical Count Audit</option>
+                    <option value="Restock">Manual Restock</option>
+                    <option value="Return">Customer Return</option>
+                    <option value="Damaged">Damaged Goods</option>
+                    <option value="Shrinkage">Lost / Shrinkage</option>
+                </select>
+                <button onclick="saveStockAdjust()" id="btn-adj-save" class="w-full py-2 rounded-xl subcard brand-text font-bold text-xs active:scale-[0.98]">
+                    Save ${esc(v.label)} Count
+                </button>`;
+        }
+        function stepAdj(d) {
+            const el = document.getElementById('adj-qty');
+            el.value = Math.max(0, (parseInt(el.value) || 0) + d);
+            haptic();
+        }
+        async function saveStockAdjust() {
+            const qty = parseInt(document.getElementById('adj-qty').value);
+            if (isNaN(qty) || qty < 0) return showToast('Enter valid qty', 'err');
+            try {
+                const json = await apiPost('/adjust-stock', {
+                    variant_id: selectedAdjustVariantId,
+                    new_quantity: qty,
+                    reason: document.getElementById('adj-reason').value,
+                });
+                haptic('success');
+                showToast(json.message);
+                await openProductById(currentProduct.product_id);
+            } catch (ex) {
+                showToast(ex.message, 'err');
             }
         }
 
-        // 4. Authentication / Login
-        async function handleLogin(e) {
+        // TAB 3: ORDERS & MONEY
+        function setOrdersPeriod(p) {
+            ordersPeriod = p;
+            ['today', 'yesterday', '7d'].forEach(k => {
+                document.getElementById(`ord-p-${k}`).className = k === p
+                    ? 'flex-1 py-1.5 rounded-lg text-xs font-bold transition brand-bg'
+                    : 'flex-1 py-1.5 rounded-lg text-xs font-semibold muted transition';
+            });
+            loadOrders();
+        }
+        function setOrdersStatus(s) {
+            ordersStatus = s;
+            ['ALL', 'COMPLETED', 'PENDING', 'CANCELLED'].forEach(k => {
+                document.getElementById(`ord-s-${k}`).className = k === s
+                    ? 'px-3 py-1 rounded-full text-[11px] font-bold brand-soft shrink-0'
+                    : 'px-3 py-1 rounded-full text-[11px] font-semibold subcard muted shrink-0';
+            });
+            loadOrders();
+        }
+        function handleOrdersSearch(e) {
             e.preventDefault();
-            const btn = document.getElementById('btn-login-submit');
-            const errBox = document.getElementById('login-error');
-            const errText = document.getElementById('login-error-text');
-
-            errBox.classList.add('hidden');
-            btn.disabled = true;
-            btn.innerText = 'Connecting...';
-
-            const login = document.getElementById('login-input').value;
-            const password = document.getElementById('password-input').value;
-
+            loadOrders();
+        }
+        async function loadOrders() {
+            document.getElementById('orders-loading').classList.remove('hidden');
             try {
-                const res = await fetch('/api/v1/telegram/miniapp/login', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        login: login,
-                        password: password,
-                        init_data: initData
-                    })
+                const json = await apiPost('/orders', {
+                    period: ordersPeriod,
+                    status: ordersStatus,
+                    search: document.getElementById('orders-search-input').value.trim(),
                 });
-                const json = await res.json();
+                document.getElementById('orders-loading').classList.add('hidden');
+                const ps = json.data.payment_summary || { methods: [], total_amount: 0 };
+                lastOrdersPay = { methods: ps.methods, total: Number(ps.total_amount || 0) };
+                document.getElementById('orders-payment-card').innerHTML = renderPaymentCardHtml(lastOrdersPay.methods, lastOrdersPay.total, ordersPayExpanded, 'toggleOrdersPay');
 
-                if (json.success) {
-                    if (tg?.HapticFeedback) {
-                        tg.HapticFeedback.notificationOccurred('success');
-                    }
-                    checkStatus();
-                } else {
-                    if (tg?.HapticFeedback) {
-                        tg.HapticFeedback.notificationOccurred('error');
-                    }
-                    errText.innerText = json.message || 'Login failed. Check your credentials.';
-                    errBox.classList.remove('hidden');
-                }
-            } catch (err) {
-                errText.innerText = 'Network error. Please try again.';
-                errBox.classList.remove('hidden');
-            } finally {
-                btn.disabled = false;
-                btn.innerText = 'Connect to KC Shop';
+                ordersCache = json.data.orders || [];
+                const list = document.getElementById('orders-list');
+                list.innerHTML = ordersCache.length
+                    ? ordersCache.map(o => {
+                        const stCls = o.status === 'CANCELLED' ? 'bg-rose-500/15 text-rose-400' : o.status === 'PENDING' ? 'bg-amber-500/15 text-amber-400' : 'bg-emerald-500/15 text-emerald-400';
+                        return `
+                            <button onclick="openOrderModal('${esc(o.id)}')" class="w-full card rounded-2xl p-3 text-left space-y-1.5 active:scale-[0.98]">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-mono font-bold brand-text">${esc(o.order_number)}</span>
+                                    <span class="text-[10px] px-2 py-0.5 rounded-full font-bold ${stCls}">${esc(o.status)}</span>
+                                </div>
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="min-w-0 flex-1">
+                                        <p class="text-xs font-bold truncate">${esc(o.customer_name)}</p>
+                                        ${o.location ? `<p class="text-[10px] muted truncate">📍 ${esc(o.location)}</p>` : ''}
+                                        <p class="text-[10px] muted">${esc(o.created_at)} • ${esc(o.seller_name)}</p>
+                                    </div>
+                                    <div class="text-right shrink-0">
+                                        <p class="text-sm font-black tabular">${money(o.total_amount)}</p>
+                                        <span class="text-[10px] px-1.5 py-0.5 rounded brand-soft font-semibold">${esc(o.payment_method)}</span>
+                                    </div>
+                                </div>
+                            </button>`;
+                    }).join('')
+                    : `<p class="text-xs muted text-center py-8">No orders found.</p>`;
+            } catch (ex) {
+                document.getElementById('orders-loading').classList.add('hidden');
+                showToast(ex.message, 'err');
             }
         }
 
-        // 5. Unlink
-        async function unlinkAccount() {
-            if (!confirm('Disconnect your Telegram from KC Shop?')) return;
-            const btn = document.getElementById('btn-account-unlink');
-            btn.innerText = 'Disconnecting...';
-            btn.disabled = true;
+        function openOrderModal(orderId) {
+            const o = ordersCache.find(x => x.id === orderId);
+            if (!o) return;
+            activeOrder = o;
+            document.getElementById('ord-modal-title').textContent = `#${o.order_number}`;
+            document.getElementById('ord-modal-sub').textContent = `${o.customer_name} • ${o.created_at} • ${o.status}`;
+            renderOrderModalMain();
+            document.getElementById('order-modal').classList.remove('hidden');
+        }
+        function closeOrderModal() { document.getElementById('order-modal').classList.add('hidden'); }
+        function openReceiptUrl(url) {
+            if (tg?.openLink) tg.openLink(url);
+            else window.open(url, '_blank');
+        }
+        function renderOrderModalMain() {
+            const o = activeOrder;
+            const body = document.getElementById('ord-modal-body');
+            body.innerHTML = `
+                <div class="subcard rounded-xl p-3 text-xs space-y-1">
+                    <div class="flex justify-between"><span class="muted">Customer</span><span class="font-bold">${esc(o.customer_name)}</span></div>
+                    ${o.customer_phone ? `<div class="flex justify-between"><span class="muted">Phone</span><span class="font-mono">${esc(o.customer_phone)}</span></div>` : ''}
+                    ${o.location ? `<div class="flex justify-between gap-2"><span class="muted shrink-0">Location</span><span class="text-right">${esc(o.location)}</span></div>` : ''}
+                    <div class="flex justify-between"><span class="muted">Payment</span><span class="font-bold brand-text">${esc(o.payment_method)}</span></div>
+                    <div class="flex justify-between"><span class="muted">Seller</span><span>${esc(o.seller_name)}</span></div>
+                </div>
 
+                <div class="space-y-1.5">
+                    <p class="text-[10px] font-bold uppercase tracking-wider muted">Items</p>
+                    ${(o.items || []).map(it => `
+                        <div class="subcard rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs">
+                            <div class="min-w-0 flex-1">
+                                <p class="font-bold truncate">${it.quantity}× ${esc(it.name)}</p>
+                                <p class="text-[10px] muted font-mono">${esc(it.label)}${Object.keys(it.options || {}).length ? ' • ' + esc(Object.values(it.options).join(', ')) : ''}</p>
+                            </div>
+                            <div class="text-right shrink-0 space-y-1">
+                                <p class="font-black tabular">${money(it.total_price)}</p>
+                                ${o.can_swap_or_cancel ? `<button onclick="openSwapView('${esc(it.id)}')" class="text-[10px] px-2 py-0.5 rounded brand-soft font-bold">Swap</button>` : ''}
+                            </div>
+                        </div>`).join('')}
+                </div>
+
+                ${(o.returns || []).length ? `
+                    <div class="rounded-xl p-2.5 bg-amber-500/10 border border-amber-500/25 space-y-1">
+                        <p class="text-[10px] font-bold uppercase text-amber-400">Returns / Swaps History</p>
+                        ${o.returns.map(r => `<p class="text-[11px]">${r.quantity_returned}× ${esc(r.product_name)} (${esc(r.variant_label)}) — <span class="muted">${esc(r.reason)}</span></p>`).join('')}
+                    </div>` : ''}
+
+                <div class="subcard rounded-xl p-3 text-xs space-y-1">
+                    <div class="flex justify-between"><span class="muted">Subtotal</span><span class="tabular">${money(o.subtotal)}</span></div>
+                    ${o.discount > 0 ? `<div class="flex justify-between"><span class="muted">Discount</span><span class="text-rose-400 tabular">-${money(o.discount)}</span></div>` : ''}
+                    ${o.delivery_cost > 0 ? `<div class="flex justify-between"><span class="muted">Delivery</span><span class="tabular">${money(o.delivery_cost)}</span></div>` : ''}
+                    <div class="flex justify-between text-sm font-black pt-1 border-t" style="border-color: var(--border);"><span>Total</span><span class="brand-text tabular">${money(o.total_amount)}</span></div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="openReceiptUrl('${esc(o.receipt_url)}')" class="py-2.5 rounded-xl subcard text-xs font-bold active:scale-[0.98]">View Receipt</button>
+                    ${o.can_change_payment ? `<button onclick="openPaymentPicker()" class="py-2.5 rounded-xl brand-soft text-xs font-bold active:scale-[0.98]">Change Payment</button>` : `<button disabled class="py-2.5 rounded-xl subcard text-xs muted opacity-50">Payment Locked</button>`}
+                </div>
+                ${o.can_swap_or_cancel ? `<button onclick="openPartialCancelView()" class="w-full py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 text-xs font-bold active:scale-[0.98]">Partial Return / Remove Item</button>` : ''}`;
+        }
+
+        function openPaymentPicker() {
+            const body = document.getElementById('ord-modal-body');
+            body.innerHTML = `
+                <p class="text-xs font-bold">Select New Payment Method</p>
+                <div class="grid grid-cols-2 gap-2">
+                    ${BASE_METHODS.map(m => `
+                        <button onclick="submitPaymentChange('${esc(m)}')" class="py-3 rounded-xl text-xs font-bold border ${activeOrder.payment_method.toLowerCase() === m.toLowerCase() ? 'brand-soft' : 'subcard'}">${esc(m)}</button>`).join('')}
+                </div>
+                <button onclick="renderOrderModalMain()" class="w-full py-2.5 rounded-xl subcard text-xs font-semibold muted">← Back</button>`;
+        }
+        async function submitPaymentChange(method) {
             try {
-                const res = await fetch('/api/v1/telegram/miniapp/unlink', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ init_data: initData })
+                await apiPost(`/orders/${activeOrder.id}/payment-method`, { payment_method: method });
+                haptic('success');
+                showToast(`Payment changed to ${method}`);
+                closeOrderModal();
+                loadOrders();
+            } catch (ex) { showToast(ex.message, 'err'); }
+        }
+
+        async function openSwapView(itemId) {
+            const item = (activeOrder.items || []).find(i => i.id === itemId);
+            if (!item) return;
+            const body = document.getElementById('ord-modal-body');
+            body.innerHTML = `<div class="py-8 text-center text-xs muted">Loading sizes...</div>`;
+            try {
+                const json = await apiPost('/product', { product_id: item.product_id });
+                const prod = json.data;
+                window.__swapCtx = { item, prod, newVariantId: item.variant_id, qty: item.quantity };
+                renderSwapView();
+            } catch (ex) {
+                showToast(ex.message, 'err');
+                renderOrderModalMain();
+            }
+        }
+        function renderSwapView() {
+            const { item, prod, newVariantId, qty } = window.__swapCtx;
+            const body = document.getElementById('ord-modal-body');
+            body.innerHTML = `
+                <p class="text-xs font-bold">Swap ${esc(item.name)} <span class="muted font-normal">(was ${esc(item.label)})</span></p>
+                <div class="grid grid-cols-3 gap-1.5">
+                    ${(prod.variants || []).map(v => {
+                        const oos = v.id !== item.variant_id && v.quantity_on_hand < qty;
+                        return `<button ${oos ? 'disabled' : ''} onclick="window.__swapCtx.newVariantId='${esc(v.id)}';renderSwapView();" class="p-2 rounded-xl text-center border ${v.id === newVariantId ? 'brand-soft ring-1 ring-teal-400' : 'subcard'} ${oos ? 'opacity-40' : ''}">
+                            <p class="text-xs font-black">${esc(v.label)}</p>
+                            <p class="text-[10px] ${v.quantity_on_hand > 0 ? 'text-emerald-400' : 'text-rose-400'}">${v.id === item.variant_id ? 'Current' : v.quantity_on_hand > 0 ? v.quantity_on_hand + ' left' : 'Out'}</p>
+                        </button>`;
+                    }).join('')}
+                </div>
+                <select id="swap-reason" class="w-full px-3 py-2 rounded-xl input-box text-xs">
+                    <option value="Wrong size tapped at POS">Wrong size tapped at POS</option>
+                    <option value="Customer exchanged size">Customer exchanged size</option>
+                    <option value="Wrong color option">Wrong color option</option>
+                </select>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="renderOrderModalMain()" class="py-2.5 rounded-xl subcard text-xs font-semibold muted">← Back</button>
+                    <button onclick="submitSwapItem()" class="py-2.5 rounded-xl brand-bg text-xs font-bold">Confirm Swap</button>
+                </div>`;
+        }
+        async function submitSwapItem() {
+            const { item, newVariantId, qty } = window.__swapCtx;
+            if (newVariantId === item.variant_id) return showToast('Select a different size', 'err');
+            try {
+                await apiPost(`/orders/${activeOrder.id}/items/${item.id}/swap`, {
+                    new_variant_id: newVariantId,
+                    quantity: qty,
+                    reason: document.getElementById('swap-reason').value,
                 });
-                const json = await res.json();
-                if (json.success) {
-                    if (tg?.HapticFeedback) {
-                        tg.HapticFeedback.notificationOccurred('warning');
-                    }
-                    checkStatus();
-                }
-            } catch (err) {
-                alert('Failed to disconnect. Please try again.');
-            } finally {
-                btn.innerText = 'Disconnect Telegram Account';
-                btn.disabled = false;
+                haptic('success');
+                showToast('Size swapped & stock updated');
+                closeOrderModal();
+                loadOrders();
+            } catch (ex) { showToast(ex.message, 'err'); }
+        }
+
+        function openPartialCancelView() {
+            window.__pcState = {};
+            renderPartialCancelView();
+        }
+        function renderPartialCancelView() {
+            const o = activeOrder;
+            const body = document.getElementById('ord-modal-body');
+            const totalSel = Object.values(window.__pcState).reduce((s, n) => s + (n || 0), 0);
+            body.innerHTML = `
+                <p class="text-xs font-bold">Select Items to Return / Remove</p>
+                <div class="space-y-1.5">
+                    ${(o.items || []).map(it => {
+                        const sel = window.__pcState[it.id] || 0;
+                        return `<div class="subcard rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs">
+                            <div class="min-w-0">
+                                <p class="font-bold truncate">${esc(it.name)} (${esc(it.label)})</p>
+                                <p class="text-[10px] muted">${money(it.unit_price)} ea • ${it.quantity} bought</p>
+                            </div>
+                            ${it.quantity === 1
+                                ? `<button onclick="window.__pcState['${esc(it.id)}']=${sel ? 0 : 1};renderPartialCancelView();" class="px-3 py-1.5 rounded-full text-[11px] font-bold ${sel ? 'bg-rose-600 text-white' : 'subcard text-rose-400 border border-rose-500/30'}">${sel ? 'Removed' : 'Remove'}</button>`
+                                : `<div class="flex items-center gap-1.5">
+                                    <button onclick="window.__pcState['${esc(it.id)}']=Math.max(0,${sel - 1});renderPartialCancelView();" class="w-7 h-7 rounded-full subcard font-bold">-</button>
+                                    <span class="w-5 text-center font-bold tabular">${sel}</span>
+                                    <button onclick="window.__pcState['${esc(it.id)}']=Math.min(${it.quantity},${sel + 1});renderPartialCancelView();" class="w-7 h-7 rounded-full subcard font-bold">+</button>
+                                </div>`}
+                        </div>`;
+                    }).join('')}
+                </div>
+                ${o.discount > 0 ? `
+                    <select id="pc-disc-mode" class="w-full px-3 py-2 rounded-xl input-box text-xs">
+                        <option value="prorate">Pro-rate remaining discount (was ${money(o.discount)})</option>
+                        <option value="remove">Remove discount ($0.00)</option>
+                        <option value="keep">Keep original discount</option>
+                    </select>` : ''}
+                <select id="pc-reason" class="w-full px-3 py-2 rounded-xl input-box text-xs">
+                    <option value="Customer rejected on delivery">Customer rejected on delivery</option>
+                    <option value="Wrong size / color ordered">Wrong size / color ordered</option>
+                    <option value="Customer changed mind">Customer changed mind</option>
+                    <option value="Ordered duplicate item">Ordered duplicate item</option>
+                </select>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="renderOrderModalMain()" class="py-2.5 rounded-xl subcard text-xs font-semibold muted">← Back</button>
+                    <button ${totalSel <= 0 ? 'disabled' : ''} onclick="submitPartialCancel()" class="py-2.5 rounded-xl bg-rose-600 text-white text-xs font-bold ${totalSel <= 0 ? 'opacity-40' : ''}">Return (${totalSel})</button>
+                </div>`;
+        }
+        async function submitPartialCancel() {
+            const items = Object.entries(window.__pcState).filter(([, q]) => q > 0).map(([order_item_id, quantity]) => ({ order_item_id, quantity }));
+            if (!items.length) return showToast('Select at least 1 item', 'err');
+            try {
+                await apiPost(`/orders/${activeOrder.id}/partial-cancel`, {
+                    items,
+                    discount_mode: document.getElementById('pc-disc-mode')?.value || 'prorate',
+                    refund_delivery: false,
+                    reason: document.getElementById('pc-reason').value,
+                });
+                haptic('success');
+                showToast('Partial return saved & stock restored');
+                closeOrderModal();
+                loadOrders();
+            } catch (ex) { showToast(ex.message, 'err'); }
+        }
+
+        // TAB 4: RESTOCK PLANNER (Admin / Super Admin)
+        async function loadRestock(force = false) {
+            if (restockData && !force) return renderRestockList();
+            document.getElementById('restock-loading').classList.remove('hidden');
+            try {
+                const json = await apiPost('/restock');
+                document.getElementById('restock-loading').classList.add('hidden');
+                restockData = json.data;
+                const s = restockData.summary || {};
+                document.getElementById('rst-cnt-now').textContent = s.restock_now_count ?? 0;
+                document.getElementById('rst-cnt-plan').textContent = s.plan_ahead_count ?? 0;
+                document.getElementById('rst-cnt-slow').textContent = s.slow_overstock_count ?? 0;
+                document.getElementById('restock-budget').textContent = `Est. Reorder Budget: ${money(s.reorder_budget || 0)} • 30d velocity`;
+                renderRestockList();
+            } catch (ex) {
+                document.getElementById('restock-loading').classList.add('hidden');
+                showToast(ex.message, 'err');
+            }
+        }
+        function setRestockFilter(f) {
+            restockFilter = f;
+            document.getElementById('rst-f-restock_now').className = f === 'restock_now' ? 'flex-1 py-1.5 rounded-lg text-[11px] font-bold transition bg-rose-500/20 text-rose-400' : 'flex-1 py-1.5 rounded-lg text-[11px] font-semibold muted transition';
+            document.getElementById('rst-f-plan_ahead').className = f === 'plan_ahead' ? 'flex-1 py-1.5 rounded-lg text-[11px] font-bold transition bg-amber-500/20 text-amber-400' : 'flex-1 py-1.5 rounded-lg text-[11px] font-semibold muted transition';
+            document.getElementById('rst-f-slow_overstock').className = f === 'slow_overstock' ? 'flex-1 py-1.5 rounded-lg text-[11px] font-bold transition subcard' : 'flex-1 py-1.5 rounded-lg text-[11px] font-semibold muted transition';
+            renderRestockList();
+        }
+        function renderRestockList() {
+            const items = (restockData?.restock_planner || []).filter(r => r.restock_priority === restockFilter);
+            const el = document.getElementById('restock-list');
+            el.innerHTML = items.length
+                ? items.map(r => `
+                    <button onclick="jumpToProduct('${esc(r.product_id)}')" class="w-full card rounded-2xl p-3 text-left space-y-1.5 active:scale-[0.98]">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold truncate">${esc(r.name)} <span class="font-mono muted text-[10px]">${esc(r.barcode || '')}</span></span>
+                            <span class="text-[11px] font-black tabular ${r.restock_priority === 'restock_now' ? 'text-rose-400' : 'brand-text'}">${r.suggested_qty_total > 0 ? `+${r.suggested_qty_total} pcs` : `${r.current_stock} left`}</span>
+                        </div>
+                        <div class="flex items-center justify-between text-[10px] muted">
+                            <span>Stock: ${r.current_stock} • ${r.daily_velocity}/d • ${r.days_left !== null ? r.days_left + 'd left' : '0 sold'}</span>
+                            ${r.suggested_cost > 0 ? `<span class="tabular font-semibold">${money(r.suggested_cost)}</span>` : ''}
+                        </div>
+                        ${(r.zero_stock_sizes || []).length ? `<p class="text-[10px] text-rose-400">Zero sizes: ${esc(r.zero_stock_sizes.join(', '))}</p>` : ''}
+                    </button>`).join('')
+                : `<p class="text-xs muted text-center py-8">No products in this bucket.</p>`;
+        }
+        function copyReorderList() {
+            const list = (restockData?.restock_planner || []).filter(r => r.restock_priority === 'restock_now' || r.restock_priority === 'plan_ahead');
+            if (!list.length) return showToast('Nothing urgent to reorder!');
+            const lines = ['KC Shop — Reorder List'];
+            list.forEach(r => {
+                const tag = r.restock_priority === 'restock_now' ? '[NOW]' : '[SOON]';
+                const zeros = (r.zero_stock_sizes || []).length ? ` | Out: ${r.zero_stock_sizes.join(',')}` : '';
+                lines.push(`${tag} ${r.name}${r.barcode ? ' (' + r.barcode + ')' : ''} — Order ${r.suggested_qty_total} pcs${zeros}`);
+            });
+            copyText(lines.join('\n'), 'Reorder list copied for supplier!');
+        }
+
+        // TAB 5: CUSTOMER LOOKUP (CRM)
+        function handleCustomerSearch(e) {
+            e.preventDefault();
+            loadCustomers();
+        }
+        async function loadCustomers() {
+            document.getElementById('crm-loading').classList.remove('hidden');
+            try {
+                const json = await apiPost('/customers', { search: document.getElementById('crm-search-input').value.trim() });
+                document.getElementById('crm-loading').classList.add('hidden');
+                const list = json.data || [];
+                const tierCls = { Platinum: 'bg-purple-500/20 text-purple-300', Gold: 'bg-amber-500/20 text-amber-300', Silver: 'bg-sky-500/20 text-sky-300', Bronze: 'subcard muted' };
+                document.getElementById('crm-list').innerHTML = list.length
+                    ? list.map(c => `
+                        <div class="card rounded-2xl p-3.5 space-y-2">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <p class="text-sm font-bold truncate">${esc(c.name)}</p>
+                                    <p class="text-xs font-mono muted">${esc(c.phone || '—')}</p>
+                                    ${c.address ? `<p class="text-[11px] muted truncate mt-0.5">📍 ${esc(c.address)}</p>` : ''}
+                                </div>
+                                <span class="text-[10px] px-2 py-0.5 rounded-full font-bold shrink-0 ${tierCls[c.loyalty_tier] || tierCls.Bronze}">${esc(c.loyalty_tier)}</span>
+                            </div>
+                            <div class="flex items-center justify-between text-xs pt-1.5 border-t" style="border-color: var(--border);">
+                                <span class="muted">${c.total_purchased} orders</span>
+                                <span class="font-black brand-text tabular">${money(c.total_spent)}</span>
+                            </div>
+                            ${(c.recent_orders || []).length ? `
+                                <div class="space-y-1 pt-1">
+                                    ${c.recent_orders.map(o => `
+                                        <div class="subcard rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px]">
+                                            <span class="font-mono">${esc(o.order_number)} • <span class="muted">${esc(o.payment_method)}</span></span>
+                                            <span class="font-bold tabular">${money(o.total_amount)}</span>
+                                        </div>`).join('')}
+                                </div>` : ''}
+                        </div>`).join('')
+                    : `<p class="text-xs muted text-center py-8">No matching customers found.</p>`;
+            } catch (ex) {
+                document.getElementById('crm-loading').classList.add('hidden');
+                showToast(ex.message, 'err');
             }
         }
 
-        function closeApp() {
-            if (tg) {
-                tg.close();
-            }
-        }
-
-        // Initialize on page load
         checkStatus();
     </script>
 </body>
