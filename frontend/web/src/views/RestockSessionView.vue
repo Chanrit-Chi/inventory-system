@@ -122,7 +122,6 @@ async function checkRouteProductQuery() {
         for (const v of targets) {
           const cost = parseFloat(String(v.cost_price || match.purchase_price || match.cost_price || 0)) || 0
           const selling = parseFloat(String(v.selling_price || 0)) || undefined
-          const needed = Math.max(1, (v.reorder_level || 0) - (v.quantity_on_hand || 0) + 5)
           restockStore.addItem({
             variant_id: v.id,
             product_id: match.id,
@@ -130,7 +129,7 @@ async function checkRouteProductQuery() {
             sku: v.sku || 'SKU',
             product_name: targets.length > 1 ? `${match.name} (${v.sku})` : match.name,
             scanned_barcode: v.barcode || null,
-            quantity: needed,
+            quantity: 1,
             unit_cost: cost,
             selling_price: selling,
             current_stock: v.quantity_on_hand ?? 0,
