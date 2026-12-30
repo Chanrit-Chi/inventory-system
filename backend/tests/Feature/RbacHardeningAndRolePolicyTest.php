@@ -160,11 +160,19 @@ class RbacHardeningAndRolePolicyTest extends TestCase
             'order_id'      => $this->order->id,
             'new_seller_id' => $this->secondSeller->id,
             'reason'        => 'Colleague assisted customer',
-        ])->assertStatus(200);
+        ])->assertStatus(403);
 
         $this->patchJson("/api/v1/orders/{$this->order->id}", [
-            'seller_id' => $this->seller->id,
-        ])->assertStatus(200);
+            'seller_id' => $this->secondSeller->id,
+        ])->assertStatus(403);
+
+        $admin = \App\Models\User::where('role', 'ADMIN')->first() ?? \App\Models\User::where('role', 'SUPER_ADMIN')->first();
+        if ($admin) {
+            $this->actingAs($admin, 'sanctum')
+                ->patchJson("/api/v1/orders/{$this->order->id}", [
+                    'seller_id' => $this->secondSeller->id,
+                ])->assertStatus(200);
+        }
     }
 
     public function test_manager_can_view_staff_without_salaries_and_manage_only_sellers(): void

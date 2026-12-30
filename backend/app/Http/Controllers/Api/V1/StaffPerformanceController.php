@@ -92,7 +92,7 @@ class StaffPerformanceController extends BaseApiController
 
         foreach ($orders as $order) {
             $amt = (float) ($order->total_amount ?? $order->final_amount ?? 0);
-            $incentive = $calculator->calculateIncentiveForAmount($amt);
+            $incentive = 0.0; // Incentives are entered manually on monthly payroll
 
             $totalRevenue += $amt;
             $totalIncentive += $incentive;

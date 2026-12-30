@@ -38,7 +38,7 @@ export const PayrollCardItem: React.FC<PayrollCardItemProps> = React.memo(({
       item.incentive_override !== undefined &&
       item.incentive_override !== ''
       ? item.incentive_override
-      : item.incentive_amount ?? (item as any).sales_commission ?? 0
+      : 0
   )
   const bulkEligible = item.status === 'FINALIZED'
   const isDraft = item.status === 'DRAFT'

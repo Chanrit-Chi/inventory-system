@@ -43,7 +43,6 @@ import {
 } from '@/components/ui'
 import { useAuthStore } from '@/stores/authStore'
 import { usePermissions } from '@/composables/usePermissions'
-import SellerDailySummaryModal from '@/components/seller/SellerDailySummaryModal.vue'
 import StockAdjustmentModal from '@/components/inventory/StockAdjustmentModal.vue'
 
 const { can } = usePermissions()
@@ -139,7 +138,6 @@ const remainingToTarget = computed(() => {
 
 // Personal Seller Shift Performance State
 const authStore = useAuthStore()
-const showShiftSummaryModal = ref(false)
 const showAdjustmentModal = ref(false)
 const selectedAdjustmentVariant = ref<any>(null)
 
@@ -414,7 +412,7 @@ async function loadStats() {
           cashTotal: parseFloat(String(sData.cash_total ?? sData.cashTotal ?? 0)) || 0,
           bankTotal: parseFloat(String(sData.bank_total ?? sData.bankTotal ?? 0)) || 0,
           orderCount: parseInt(String(sData.order_count ?? sData.orderCount ?? 0)) || 0,
-          commissionEstimate: tSales * 0.03,
+          commissionEstimate: 0,
         }
         if (tSales > 0 && totalRevenueToday.value < tSales) {
           totalRevenueToday.value = tSales
@@ -591,8 +589,8 @@ onMounted(loadStats)
         </template>
       </div>
 
-      <!-- Bento Row: Daily Revenue Target & Personal Shift Performance -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <!-- Bento Row: Daily Revenue Target -->
+      <div class="grid grid-cols-1 gap-4">
         <!-- 1. Daily Sales Target Tile -->
         <div class="rounded-[10px] border border-border bg-background/40 p-5 flex flex-col justify-between">
           <div>
@@ -657,59 +655,6 @@ onMounted(loadStats)
         </div>
       </div>
 
-      <!-- 2. Personal Shift Sales & Performance Tile -->
-      <div class="rounded-[10px] border border-border bg-background/40 p-5 flex flex-col justify-between">
-        <div>
-          <div class="flex items-center justify-between pb-3 border-b border-border">
-            <div>
-              <h3 class="font-display font-semibold text-sm text-foreground">My Shift Performance</h3>
-              <p class="text-xs text-muted-foreground">{{ authStore.user?.name || 'Active Cashier' }} · Today's shift</p>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              class="h-7 px-2.5 text-xs font-semibold gap-1 bg-card border-border-strong text-primary hover:bg-surface-subtle"
-              @click="showShiftSummaryModal = true"
-            >
-              <ShieldCheck :size="12" />
-              <span>Shift Closing</span>
-            </Button>
-          </div>
-
-          <!-- Shift Sales Metric Pills -->
-          <div class="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-            <div class="p-2.5 rounded-xl bg-surface-subtle border border-border shadow-2xs">
-              <span class="text-xs uppercase font-bold text-muted-foreground block">My Shift Total</span>
-              <span class="text-base sm:text-lg font-black font-display text-foreground block mt-0.5">
-                {{ fmtMoney(myShiftSales.totalSales) }}
-              </span>
-            </div>
-            <div class="p-2.5 rounded-xl bg-surface-subtle border border-border shadow-2xs">
-              <span class="text-xs uppercase font-bold text-muted-foreground block">Direct Sales</span>
-              <span class="text-base sm:text-lg font-bold font-mono text-success-text block mt-0.5">
-                {{ fmtMoney(myShiftSales.directSales) }}
-              </span>
-            </div>
-            <div class="p-2.5 rounded-xl bg-surface-subtle border border-border shadow-2xs col-span-2 sm:col-span-1">
-              <span class="text-xs uppercase font-bold text-muted-foreground block">Assisted Sales</span>
-              <span class="text-base sm:text-lg font-bold font-mono text-info-text block mt-0.5">
-                {{ fmtMoney(myShiftSales.assistedSales) }}
-              </span>
-            </div>
-          </div>
-
-          <!-- Tender Breakdown Sub-bar -->
-          <div class="mt-3 pt-2.5 border-t border-border/60 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <div class="flex items-center gap-3">
-              <span>Cash: <strong class="text-foreground font-mono">{{ fmtMoney(myShiftSales.cashTotal) }}</strong></span>
-              <span>QR/Bank: <strong class="text-foreground font-mono">{{ fmtMoney(myShiftSales.bankTotal) }}</strong></span>
-            </div>
-            <Badge variant="success" class="font-mono text-xs font-bold px-2.5 py-0.5 shadow-2xs">
-              Est. Commission: ~{{ fmtMoney(myShiftSales.commissionEstimate) }}
-            </Badge>
-          </div>
-        </div>
-      </div>
     </div>
 
     <!-- Emergency Low Stock Alert Banner (When critical items exist) -->
@@ -959,102 +904,37 @@ onMounted(loadStats)
         </div>
       </div>
 
-      <!-- Personal Shift Sales & Quick Launch Grid -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <!-- Personal Shift Sales Card -->
-        <div class="rounded-2xl border border-border bg-card p-5 shadow-xs flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between pb-3 border-b border-border">
-              <div class="flex items-center gap-2.5">
-                <div class="p-2 rounded-xl bg-success-bg text-success-text border border-success-border">
-                  <DollarSign :size="18" />
-                </div>
-                <div>
-                  <h3 class="font-display font-bold text-base text-foreground">Today's Shift Sales</h3>
-                  <p class="text-xs text-muted-foreground">Your personal register summary</p>
-                </div>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-7 px-2.5 text-xs font-semibold gap-1 bg-card border-border-strong text-primary hover:bg-surface-subtle"
-                @click="showShiftSummaryModal = true"
-              >
-                <ShieldCheck :size="12" />
-                <span>Shift Closing</span>
-              </Button>
-            </div>
-
-            <div class="mt-4 grid grid-cols-3 gap-2 text-center">
-              <div class="p-3 rounded-xl bg-surface-subtle border border-border">
-                <span class="text-xs uppercase font-bold text-muted-foreground block">My Total</span>
-                <span class="text-base sm:text-lg font-black font-display text-foreground block mt-0.5">
-                  {{ fmtMoney(myShiftSales.totalSales) }}
-                </span>
-              </div>
-              <div class="p-3 rounded-xl bg-surface-subtle border border-border">
-                <span class="text-xs uppercase font-bold text-muted-foreground block">Orders</span>
-                <span class="text-base sm:text-lg font-bold font-mono text-primary block mt-0.5">
-                  {{ myShiftSales.orderCount }}
-                </span>
-              </div>
-              <div class="p-3 rounded-xl bg-surface-subtle border border-border">
-                <span class="text-xs uppercase font-bold text-muted-foreground block">Commission</span>
-                <span class="text-base sm:text-lg font-bold font-mono text-success-text block mt-0.5">
-                  ~{{ fmtMoney(myShiftSales.commissionEstimate) }}
-                </span>
-              </div>
-            </div>
-
-            <div class="mt-3 pt-2.5 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
-              <span>Cash: <strong class="text-foreground font-mono">{{ fmtMoney(myShiftSales.cashTotal) }}</strong></span>
-              <span>Bank/QR: <strong class="text-foreground font-mono">{{ fmtMoney(myShiftSales.bankTotal) }}</strong></span>
-            </div>
+      <!-- Quick Launch Grid for Seller -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <RouterLink to="/pos" class="group p-4 rounded-2xl bg-cta text-cta-foreground flex flex-col justify-between shadow-md hover:shadow-lg transition-all active:scale-98">
+          <div class="w-10 h-10 rounded-xl bg-black/10 dark:bg-white/20 flex items-center justify-center">
+            <ShoppingBag class="w-5 h-5 text-cta-foreground" />
           </div>
-        </div>
-
-        <!-- Quick Operations Hub for Seller -->
-        <div class="grid grid-cols-2 gap-3">
-          <RouterLink to="/pos" class="group p-4 rounded-2xl bg-cta text-cta-foreground flex flex-col justify-between shadow-md hover:shadow-lg transition-all active:scale-98">
-            <div class="w-10 h-10 rounded-xl bg-black/10 dark:bg-white/20 flex items-center justify-center">
-              <ShoppingBag class="w-5 h-5 text-cta-foreground" />
-            </div>
-            <div>
-              <span class="font-display font-black text-base text-cta-foreground block">POS Register</span>
-              <span class="text-xs text-cta-foreground/80">Ringing sales & scan</span>
-            </div>
-          </RouterLink>
-
-          <RouterLink to="/orders" class="p-4 rounded-2xl bg-card border border-border hover:border-cta text-foreground flex flex-col justify-between shadow-xs transition-all active:scale-98">
-            <div class="w-10 h-10 rounded-xl bg-cta-muted border border-border-strong flex items-center justify-center text-primary">
-              <Receipt class="w-5 h-5" />
-            </div>
-            <div>
-              <span class="font-display font-bold text-sm text-foreground block">Orders & Receipts</span>
-              <span class="text-xs text-muted-foreground">Browse transaction log</span>
-            </div>
-          </RouterLink>
-
-          <RouterLink to="/customers" class="p-4 rounded-2xl bg-card border border-border hover:border-cta text-foreground flex flex-col justify-between shadow-xs transition-all active:scale-98">
-            <div class="w-10 h-10 rounded-xl bg-success-bg border border-success-border flex items-center justify-center text-success-text">
-              <Users class="w-5 h-5" />
-            </div>
-            <div>
-              <span class="font-display font-bold text-sm text-foreground block">Customers & CRM</span>
-              <span class="text-xs text-muted-foreground">Loyalty & member points</span>
-            </div>
-          </RouterLink>
-
-          <div @click="showShiftSummaryModal = true" class="p-4 rounded-2xl bg-card border border-border hover:border-cta text-foreground flex flex-col justify-between shadow-xs transition-all cursor-pointer active:scale-98">
-            <div class="w-10 h-10 rounded-xl bg-cta-muted border border-border-strong flex items-center justify-center text-primary">
-              <ShieldCheck class="w-5 h-5" />
-            </div>
-            <div>
-              <span class="font-display font-bold text-sm text-foreground block">Daily Closing</span>
-              <span class="text-xs text-muted-foreground">Reconcile drawer (F8)</span>
-            </div>
+          <div class="mt-3">
+            <span class="font-display font-black text-base text-cta-foreground block">POS Register</span>
+            <span class="text-xs text-cta-foreground/80">Ringing sales & scan</span>
           </div>
-        </div>
+        </RouterLink>
+
+        <RouterLink to="/orders" class="p-4 rounded-2xl bg-card border border-border hover:border-cta text-foreground flex flex-col justify-between shadow-xs transition-all active:scale-98">
+          <div class="w-10 h-10 rounded-xl bg-cta-muted border border-border-strong flex items-center justify-center text-primary">
+            <Receipt class="w-5 h-5" />
+          </div>
+          <div class="mt-3">
+            <span class="font-display font-bold text-sm text-foreground block">Orders & Receipts</span>
+            <span class="text-xs text-muted-foreground">Browse transaction log</span>
+          </div>
+        </RouterLink>
+
+        <RouterLink to="/customers" class="p-4 rounded-2xl bg-card border border-border hover:border-cta text-foreground flex flex-col justify-between shadow-xs transition-all active:scale-98">
+          <div class="w-10 h-10 rounded-xl bg-success-bg border border-success-border flex items-center justify-center text-success-text">
+            <Users class="w-5 h-5" />
+          </div>
+          <div class="mt-3">
+            <span class="font-display font-bold text-sm text-foreground block">Customers & CRM</span>
+            <span class="text-xs text-muted-foreground">Loyalty & member points</span>
+          </div>
+        </RouterLink>
       </div>
 
       <!-- Recent Transactions Table for Seller -->
@@ -1177,12 +1057,6 @@ onMounted(loadStats)
         </DialogFooter>
       </DialogContent>
     </Dialog>
-
-    <!-- Cashier Shift Closing & Summary Modal -->
-    <SellerDailySummaryModal
-      v-model:open="showShiftSummaryModal"
-      :target-seller-id="authStore.user?.id ? String(authStore.user.id) : null"
-    />
 
     <!-- Quick Stock Adjustment Modal -->
     <StockAdjustmentModal

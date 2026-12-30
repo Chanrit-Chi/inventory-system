@@ -288,6 +288,57 @@ export const useProductStore = defineStore('products', () => {
     return updateProduct(product.id, { is_active })
   }
 
+  async function exportProducts(params: {
+    scope: 'filtered' | 'all'
+    search?: string
+    is_active?: boolean | string
+    category_id?: string
+    sort_by?: string
+    sort_direction?: 'asc' | 'desc'
+  }): Promise<string> {
+    try {
+      const res = await api.get('/products/export', {
+        params,
+        responseType: 'blob',
+      })
+
+      const disposition = String(res.headers?.['content-disposition'] || res.headers?.['Content-Disposition'] || '')
+      const match = disposition.match(/filename="?([^"]+)"?/i)
+      const fallbackDate = new Date().toISOString().slice(0, 10)
+      const filename = match?.[1] || (params.scope === 'all'
+        ? `products_export_all_${fallbackDate}.xlsx`
+        : `products_export_${fallbackDate}.xlsx`)
+
+      const url = URL.createObjectURL(
+        new Blob([res.data], {
+          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        })
+      )
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+      return filename
+    } catch (e: unknown) {
+      let msg = e instanceof ApiError ? e.message : 'Failed to export products.'
+      const errObj = e as { response?: { data?: Blob } }
+      if (errObj?.response?.data instanceof Blob) {
+        try {
+          const text = await errObj.response.data.text()
+          const parsed = JSON.parse(text)
+          if (parsed?.message) msg = String(parsed.message)
+        } catch {
+          // Keep default error message
+        }
+      }
+      error.value = msg
+      throw new Error(msg)
+    }
+  }
+
   return {
     products,
     selectedProduct,
@@ -309,5 +360,6 @@ export const useProductStore = defineStore('products', () => {
     updateProduct,
     deleteProduct,
     toggleProductStatus,
+    exportProducts,
   }
 })

@@ -16,7 +16,6 @@ import {
   Package,
   Layers,
   Ban,
-  FileCheck2,
   ArrowRight,
   ArrowLeft,
   Camera,
@@ -44,7 +43,6 @@ import PosCustomerModal, { type Customer } from '@/components/pos/PosCustomerMod
 import PosHoldOrdersModal from '@/components/pos/PosHoldOrdersModal.vue'
 import PosItemNoteModal from '@/components/pos/PosItemNoteModal.vue'
 import SellerPickerModal from '@/components/pos/SellerPickerModal.vue'
-import SellerDailySummaryModal from '@/components/seller/SellerDailySummaryModal.vue'
 import {
   Button,
   Badge,
@@ -244,7 +242,6 @@ const completedOrder = ref<OrderResult | null>(null)
 const showCustomerModal = ref(false)
 const showHoldOrdersModal = ref(false)
 const showSellerModal = ref(false)
-const showShiftSummaryModal = ref(false)
 const showClearCartDialog = ref(false)
 
 const showItemNoteModal = ref(false)
@@ -1532,40 +1529,16 @@ defineExpose({
             <span class="hidden sm:inline">Scanner (F2)</span>
           </button>
 
-          <!-- Active Cashier / Staff Pill -->
-          <button
-            type="button"
-            @click="handleOpenSellerPicker"
-            :class="[
-              'px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer',
-              isSellingOnBehalf
-                ? 'bg-cta-muted border-cta text-primary ring-1 ring-cta/20'
-                : 'bg-card border-border text-foreground hover:bg-surface-subtle'
-            ]"
-            :title="isSellingOnBehalf ? `Selling on behalf of ${activeSeller?.name}` : 'Click to assign sales representative'"
+          <!-- Active Logged-In Cashier Read-Only Pill -->
+          <div
+            class="px-3 py-2 rounded-xl border border-border bg-card text-xs font-bold text-foreground flex items-center gap-1.5 shadow-2xs"
+            title="Recorded by logged-in staff"
           >
             <User class="w-3.5 h-3.5 text-primary" />
-            <span class="max-w-[120px] truncate">
-              {{ isSellingOnBehalf ? `Rep: ${activeSeller?.name}` : (activeSeller?.name || authStore.user?.name || 'Staff') }}
+            <span class="max-w-[140px] truncate">
+              {{ authStore.user?.name || activeSeller?.name || 'Staff' }}
             </span>
-            <span
-              v-if="isSellingOnBehalf"
-              class="text-xs uppercase font-bold px-1.5 py-0.5 rounded-md bg-cta text-cta-foreground shadow-2xs"
-            >
-              Assisted
-            </span>
-          </button>
-
-          <!-- Shift Daily Summary Button -->
-          <button
-            type="button"
-            @click="showShiftSummaryModal = true"
-            class="px-3 py-2 rounded-xl border border-border bg-card hover:bg-surface-subtle text-xs font-bold text-foreground flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
-            title="Daily Shift Settlement & Drawer Reconciliation"
-          >
-            <FileCheck2 class="w-3.5 h-3.5 text-primary" />
-            <span class="hidden md:inline">Shift Summary</span>
-          </button>
+          </div>
         </div>
       </header>
 
@@ -1851,15 +1824,6 @@ defineExpose({
         >
           {{ posStore.heldOrders.length }}
         </span>
-      </button>
-
-      <button
-        type="button"
-        @click="showShiftSummaryModal = true"
-        class="flex flex-col items-center gap-1 py-1 px-2.5 rounded-xl hover:bg-surface-subtle text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-      >
-        <FileCheck2 class="w-4 h-4 text-foreground/90" />
-        <span class="text-xs font-bold">Shift</span>
       </button>
 
       <button
@@ -2664,12 +2628,6 @@ defineExpose({
         </div>
       </DialogContent>
     </Dialog>
-
-    <!-- 10. Cashier Daily Shift Summary & Settlement Modal -->
-    <SellerDailySummaryModal
-      v-model:open="showShiftSummaryModal"
-      :target-seller-id="posStore.activeSeller?.id ? String(posStore.activeSeller.id) : null"
-    />
   </div>
 </template>
 

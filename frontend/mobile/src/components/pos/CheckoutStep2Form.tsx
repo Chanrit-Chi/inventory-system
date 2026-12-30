@@ -13,6 +13,7 @@ import { ControlledInput } from '../ControlledInput'
 import { CustomerLookupRow } from '../CustomerLookupRow'
 import { getChannelPlatformMeta } from '../../screens/SalesChannelsScreen'
 import { useBranding } from '../../context/BrandingContext'
+import { useAuth } from '../../context/AuthContext'
 import type { CustomerLoyaltyInfo } from '../../hooks/useCustomerLookup'
 import type {
   SalesChannel,
@@ -104,7 +105,9 @@ export function CheckoutStep2Form({
   onOpenBankPicker,
 }: CheckoutStep2FormProps) {
   const { branding } = useBranding()
+  const { currentUser } = useAuth()
   const showTax = Boolean(branding?.show_tax)
+  const recordedByName = currentUser?.name || selectedSeller?.name || 'Logged-in Staff'
 
   const currentChannel =
     channels.find((c) => c.id === (channelId || activeChannel?.id)) ||
@@ -174,58 +177,6 @@ export function CheckoutStep2Form({
         {Boolean(errors.channelId?.message) && (
           <Text style={styles.channelErrorText}>{errors.channelId?.message}</Text>
         )}
-      </View>
-
-      {/* Sales Representative (Incentive Credit) */}
-      <View style={styles.channelSection}>
-        <View style={styles.channelSectionHeader}>
-          <View style={styles.channelSectionTitleWrap}>
-            <Ionicons name="person-circle-outline" size={15} color={tokens.colors.primaryContainer} />
-            <Text style={styles.channelSectionTitle}>Sales Rep (Incentive Credit)</Text>
-          </View>
-          {Boolean(selectedSeller && currentUserId && selectedSeller.id !== currentUserId) && (
-            <TouchableOpacity onPress={onResetSellerToMe} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
-              <Text style={styles.resetToMeLink}>Reset to Me</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        <TouchableOpacity
-          style={styles.dropdownTrigger}
-          onPress={onOpenSellerPicker}
-          activeOpacity={0.75}
-        >
-          <View style={styles.dropdownTriggerLeft}>
-            <View
-              style={[
-                styles.dropdownIconCircle,
-                { backgroundColor: selectedSeller?.id && selectedSeller?.id !== currentUserId ? tokens.colors.primaryFixed : tokens.colors.surfaceAlt },
-              ]}
-            >
-              <Ionicons
-                name="person"
-                size={15}
-                color={selectedSeller?.id && selectedSeller?.id !== currentUserId ? tokens.colors.primary : tokens.colors.secondary}
-              />
-            </View>
-            <View style={styles.dropdownTextWrap}>
-              <Text style={styles.dropdownValueText} numberOfLines={1}>
-                {selectedSeller?.name || 'Logged-In Staff'}
-                {selectedSeller?.id === currentUserId ? ' (Me)' : ''}
-              </Text>
-              <Text style={styles.dropdownSubtext}>
-                {selectedSeller?.id && selectedSeller?.id !== currentUserId
-                  ? `Assisted Sale • ${selectedSeller?.role || 'Sales'}`
-                  : `${selectedSeller?.role || 'Staff'} • Normal Sale Credit`}
-              </Text>
-            </View>
-          </View>
-          <Ionicons
-            name="chevron-down"
-            size={18}
-            color={tokens.colors.secondary}
-          />
-        </TouchableOpacity>
       </View>
 
       {/* Delivery & Fulfillment Preference Section */}
@@ -653,6 +604,14 @@ export function CheckoutStep2Form({
           </View>
         )}
       </View>
+
+      {/* Quiet Read-Only Attribution Footer */}
+      <View style={styles.recordedByFooter} testID="checkout-recorded-by-footer">
+        <Ionicons name="person-outline" size={13} color={tokens.colors.secondary} />
+        <Text style={styles.recordedByText} numberOfLines={1}>
+          Recorded by: <Text style={styles.recordedByName}>{recordedByName}</Text>
+        </Text>
+      </View>
     </ScrollView>
   )
 }
@@ -885,5 +844,22 @@ const styles = StyleSheet.create({
   paymentMethodBtnTextActive: {
     color: tokens.colors.onPrimary,
     fontWeight: '700',
+  },
+  recordedByFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: tokens.spacing.md,
+    paddingHorizontal: tokens.spacing.md,
+    paddingVertical: tokens.spacing.xs,
+  },
+  recordedByText: {
+    fontSize: 12,
+    color: tokens.colors.secondary,
+  },
+  recordedByName: {
+    fontWeight: '600',
+    color: tokens.colors.onBackground,
   },
 })

@@ -839,53 +839,10 @@ defineExpose({
           </div>
         </div>
 
-        <!-- Sales Representative Attribution (Seller Credit) -->
-        <div class="p-3 rounded-xl border border-border bg-card flex items-center justify-between gap-2.5 shadow-2xs">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-8 h-8 rounded-lg bg-cta-muted border border-border-strong flex items-center justify-center text-primary shrink-0 font-bold text-xs uppercase">
-              {{ activeSeller?.name ? activeSeller.name.charAt(0) : 'S' }}
-            </div>
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5">
-                <span class="text-xs uppercase font-bold text-muted-foreground tracking-wider">Credited Seller:</span>
-                <span
-                  v-if="isSellingOnBehalf"
-                  class="px-2 py-0.5 rounded-full bg-cta text-cta-foreground text-xs font-bold uppercase tracking-wider"
-                >
-                  On Behalf
-                </span>
-                <span
-                  v-else
-                  class="px-2 py-0.5 rounded-full bg-success-bg text-success-text border border-success-border text-xs font-bold uppercase tracking-wider"
-                >
-                  Direct
-                </span>
-              </div>
-              <span class="text-xs font-bold text-foreground truncate block mt-0.5">
-                {{ activeSeller?.name || 'Current User' }}
-                <span v-if="activeSeller?.role" class="text-xs font-normal text-muted-foreground">({{ activeSeller.role }})</span>
-              </span>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button
-              v-if="isSellingOnBehalf"
-              type="button"
-              @click="emit('reset-seller')"
-              class="px-2 py-1 rounded-lg text-xs font-bold text-primary bg-cta-muted hover:bg-accent border border-border-strong transition-colors cursor-pointer"
-              title="Reset attribution to logged-in user"
-            >
-              Reset to Me
-            </button>
-            <button
-              type="button"
-              @click="emit('open-seller-picker')"
-              class="px-2.5 py-1 rounded-lg text-xs font-bold text-foreground bg-surface-subtle hover:bg-card border border-border transition-colors cursor-pointer"
-            >
-              Change
-            </button>
-          </div>
+        <!-- Read-only Recorder Attribution -->
+        <div class="px-3 py-2 rounded-lg border border-border/70 bg-surface-subtle/60 flex items-center justify-between text-xs text-muted-foreground">
+          <span>Recorded by</span>
+          <span class="font-semibold text-foreground">{{ activeSeller?.name || 'Current User' }}</span>
         </div>
 
         <!-- Customer Identification & Loyalty (Mobile Parity) -->

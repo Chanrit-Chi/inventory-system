@@ -98,12 +98,13 @@ class PayrollTest extends TestCase
         $payroll = $service->calculateForUser($user, $month, $year);
 
         // Working days default = 26. Daily rate = 520 / 26 = 20.00
+        // Auto order-based incentives are disabled (entered manually on monthly payroll).
         $this->assertEquals(520.00, $payroll->base_salary);
-        $this->assertEquals(2.75, $payroll->incentive_amount);
+        $this->assertEquals(0.00, $payroll->incentive_amount);
         $this->assertEquals(round(520.00 / 12, 2), round($payroll->thirteenth_month_contribution, 2));
 
-        // Initial net pay without adjustments: 520 + 2.75 = 522.75
-        $this->assertEquals(522.75, $payroll->total_net_pay);
+        // Initial net pay without adjustments: 520 + 0 = 520.00
+        $this->assertEquals(520.00, $payroll->total_net_pay);
 
         // Update with custom inputs: OT 2 days ($40), unpaid leave 1 day (-$20), benefits
         $payroll->overtime_days = 2; // +40
@@ -116,9 +117,9 @@ class PayrollTest extends TestCase
 
         $updated = $service->calculateForUser($user, $month, $year);
 
-        // Total = 520 (base) + 2.75 (incentive) + 50 (perf) + 30 (deliv) + 40 (OT) + 15 (collec) + 10 (other) - 20 (unpaid leave)
-        // = 647.75
-        $this->assertEquals(647.75, $updated->total_net_pay);
+        // Total = 520 (base) + 0 (no auto incentive) + 50 (perf) + 30 (deliv) + 40 (OT) + 15 (collec) + 10 (other) - 20 (unpaid leave)
+        // = 645.00
+        $this->assertEquals(645.00, $updated->total_net_pay);
     }
 
     public function test_generate_payroll_api_endpoint_structure(): void

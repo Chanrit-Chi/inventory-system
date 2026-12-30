@@ -42,8 +42,6 @@ export interface PayrollDetailModalProps {
   otherBenefit: string
   setOtherBenefit: (v: string) => void
   payrollStatus: 'DRAFT' | 'FINALIZED' | 'PAID'
-  incentiveMode: 'AUTO' | 'MANUAL'
-  setIncentiveMode: (m: 'AUTO' | 'MANUAL') => void
   manualIncentive: string
   setManualIncentive: (v: string) => void
   includeThirteenthPayout: boolean
@@ -77,8 +75,6 @@ export const PayrollDetailModal: React.FC<PayrollDetailModalProps> = ({
   otherBenefit,
   setOtherBenefit,
   payrollStatus,
-  incentiveMode,
-  setIncentiveMode,
   manualIncentive,
   setManualIncentive,
   includeThirteenthPayout,
@@ -95,13 +91,11 @@ export const PayrollDetailModal: React.FC<PayrollDetailModalProps> = ({
   const staffName = editingPayroll ? getStaffName(editingPayroll, users) : 'Staff Payroll'
   const isEditable = payrollStatus === 'DRAFT'
 
-  const [showIncentiveNote, setShowIncentiveNote] = useState(false)
   const [showRateNote, setShowRateNote] = useState(false)
   const [showCalcNote, setShowCalcNote] = useState(false)
 
   const summary = calculatePayrollSummary({
     editingPayroll,
-    incentiveMode,
     manualIncentive,
     workingDays,
     otDays,
@@ -191,7 +185,7 @@ export const PayrollDetailModal: React.FC<PayrollDetailModalProps> = ({
                   </Text>
                   {summary.incentive > 0 && (
                     <Text style={styles.calculationNoteText}>
-                      • Order Incentive: +{formatCurrency(summary.incentive)}
+                      • Monthly Incentive: +{formatCurrency(summary.incentive)}
                     </Text>
                   )}
                   {summary.perf + summary.deliv + summary.collec + summary.other > 0 && (
@@ -268,9 +262,7 @@ export const PayrollDetailModal: React.FC<PayrollDetailModalProps> = ({
 
                   {summary.incentive > 0 && (
                     <View style={styles.payslipLineRow}>
-                      <Text style={styles.payslipLineLabel}>
-                        Order Incentive {incentiveMode === 'MANUAL' ? '(Manual)' : '(Auto)'}
-                      </Text>
+                      <Text style={styles.payslipLineLabel}>Monthly Incentive</Text>
                       <Text style={[styles.payslipLineValue, { color: tokens.colors.statusSuccess }]}>
                         +{formatCurrency(summary.incentive)}
                       </Text>
@@ -500,91 +492,29 @@ export const PayrollDetailModal: React.FC<PayrollDetailModalProps> = ({
                   )}
                 </View>
 
-                {/* CARD 2: Sales Order Incentive */}
+                {/* CARD 2: Monthly Incentive (Manual Entry) */}
                 <View style={styles.formSectionCard}>
                   <View style={styles.sectionHeaderRow}>
                     <Ionicons name="trending-up-outline" size={15} color={tokens.colors.primaryContainer} />
-                    <Text style={styles.sectionTitle}>Order Incentive</Text>
+                    <Text style={styles.sectionTitle}>Monthly Incentive ($)</Text>
                   </View>
 
-                  <View style={styles.pickerRow}>
-                    {(['AUTO', 'MANUAL'] as const).map((m) => (
-                      <TouchableOpacity
-                        key={m}
-                        style={[styles.chip, incentiveMode === m && styles.chipActive]}
-                        onPress={() => setIncentiveMode(m)}
-                      >
-                        <Ionicons
-                          name={m === 'AUTO' ? 'flash-outline' : 'create-outline'}
-                          size={13}
-                          color={
-                            incentiveMode === m
-                              ? tokens.colors.primaryContainer
-                              : tokens.colors.secondary
-                          }
-                        />
-                        <Text
-                          style={[
-                            styles.chipText,
-                            incentiveMode === m && styles.chipTextActive,
-                          ]}
-                        >
-                          {m === 'AUTO' ? 'Auto from Orders' : 'Manual Override'}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-
-                  {incentiveMode === 'AUTO' ? (
-                    <View style={styles.incentiveAutoInfoBox}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <Text style={styles.incentiveAutoValueText}>
-                          Calculated from Orders:{' '}
-                          <Text
-                            style={{
-                              fontWeight: '800',
-                              color: tokens.colors.statusSuccess,
-                            }}
-                          >
-                            +{formatCurrency(summary.incentive)}
-                          </Text>
-                        </Text>
-                        <TouchableOpacity
-                          style={styles.infoIconBtn}
-                          onPress={() => setShowIncentiveNote((prev) => !prev)}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                          accessibilityRole="button"
-                          accessibilityLabel="Order incentive calculation note"
-                        >
-                          <Ionicons
-                            name={showIncentiveNote ? 'information-circle' : 'information-circle-outline'}
-                            size={16}
-                            color={tokens.colors.primaryContainer}
-                          />
-                        </TouchableOpacity>
-                      </View>
-
-                      {showIncentiveNote && (
-                        <View style={[styles.calculationNoteBox, { marginTop: 6, marginBottom: 0 }]}>
-                          <Text style={styles.calculationNoteTitle}>Order Incentive Tiers</Text>
-                          <Text style={styles.calculationNoteText}>
-                            Based on monthly completed orders: $1–30: $0.25 • $30–50: $0.50 • $50–60: $0.75 • $60–80: $1.00 • &gt;$80: $2.00
-                          </Text>
-                        </View>
-                      )}
-                    </View>
-                  ) : (
-                    <View style={{ marginTop: 8 }}>
-                      <Text style={styles.modalLabel}>Manual Amount ($)</Text>
+                  <View>
+                    <View style={styles.currencyInputBox}>
+                      <Text style={styles.currencyPrefix}>$</Text>
                       <TextInput
-                        style={styles.input}
+                        style={styles.benefitTextInput}
                         value={manualIncentive}
                         keyboardType="decimal-pad"
                         onChangeText={setManualIncentive}
                         placeholder="0.00"
+                        placeholderTextColor={tokens.colors.textDisabled}
                       />
                     </View>
-                  )}
+                    <Text style={{ fontSize: 10.5, color: tokens.colors.secondary, marginTop: 6 }}>
+                      Enter monthly incentive manually based on recorded staff sales.
+                    </Text>
+                  </View>
                 </View>
 
                 {/* CARD 3: Benefits & Allowances */}
@@ -768,7 +698,7 @@ export const PayrollDetailModal: React.FC<PayrollDetailModalProps> = ({
                     <View style={[styles.calculationNoteBox, { marginBottom: 8 }]}>
                       <Text style={styles.calculationNoteTitle}>Calculation Formula</Text>
                       <Text style={styles.calculationNoteText}>
-                        Net Pay = Base Salary + Order Incentives + Benefits + Overtime + 13th Payout - Unpaid Leave Deductions
+                        Net Pay = Base Salary + Monthly Incentives + Benefits + Overtime + 13th Payout - Unpaid Leave Deductions
                       </Text>
                     </View>
                   )}
@@ -780,7 +710,7 @@ export const PayrollDetailModal: React.FC<PayrollDetailModalProps> = ({
 
                   {summary.incentive > 0 && (
                     <View style={styles.summaryRow}>
-                      <Text style={styles.summaryLabel}>Order Incentive</Text>
+                      <Text style={styles.summaryLabel}>Monthly Incentive</Text>
                       <Text style={[styles.summaryValue, { color: tokens.colors.statusSuccess }]}>
                         +{formatCurrency(summary.incentive)}
                       </Text>

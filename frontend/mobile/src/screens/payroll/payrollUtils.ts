@@ -52,7 +52,6 @@ export const getStaffName = (
 
 export interface PayrollSummaryInput {
   editingPayroll: Payroll | null
-  incentiveMode: 'AUTO' | 'MANUAL'
   manualIncentive: string
   workingDays: string
   otDays: string
@@ -68,18 +67,7 @@ export interface PayrollSummaryInput {
 
 export function calculatePayrollSummary(input: PayrollSummaryInput) {
   const base = Number(input.editingPayroll?.base_salary || 0)
-  const rawIncentive =
-    input.incentiveMode === 'MANUAL'
-      ? parseFloat(input.manualIncentive) || 0
-      : input.editingPayroll?.incentive_override !== null &&
-        input.editingPayroll?.incentive_override !== undefined &&
-        input.editingPayroll?.incentive_override !== ''
-      ? Number(input.editingPayroll.incentive_override)
-      : Number(
-          input.editingPayroll?.incentive_amount ??
-          (input.editingPayroll as any)?.sales_commission ??
-          0
-        )
+  const rawIncentive = parseFloat(input.manualIncentive) || 0
   const incentive = isNaN(rawIncentive) ? 0 : rawIncentive
   const thirteenth = round2(base / 12)
   const wd = Math.max(parseInt(input.workingDays, 10) || 26, 1)

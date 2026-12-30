@@ -12,6 +12,7 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
+import { Image } from 'expo-image'
 import { tokens } from '../theme/tokens'
 import { CopyableBadge } from './CopyableBadge'
 import type { ScannedVariant, ScannedProduct } from '../types'
@@ -49,6 +50,7 @@ export const VariantPickerModal: React.FC<VariantPickerModalProps> = ({
 }) => {
   // Multi-combination Basket: maps "variantId::Option:Val" -> BasketItem
   const [basket, setBasket] = useState<Record<string, BasketItem>>({})
+  const [previewOpen, setPreviewOpen] = useState(false)
 
   const productCustomOptions = useMemo<Array<{ name: string; values: string[] }>>(() => {
     if (!product?.custom_options) return []
@@ -99,6 +101,8 @@ export const VariantPickerModal: React.FC<VariantPickerModalProps> = ({
         }
       }
       setSelectedOptions(defaults)
+    } else {
+      setPreviewOpen(false)
     }
   }, [visible, productCustomOptions])
 
@@ -413,6 +417,31 @@ export const VariantPickerModal: React.FC<VariantPickerModalProps> = ({
 
           {/* Header */}
           <View style={styles.header}>
+            <TouchableOpacity
+              testID="btn-variant-picker-image"
+              style={styles.headerThumbWrap}
+              activeOpacity={0.8}
+              disabled={!product?.image_url}
+              onPress={() => setPreviewOpen(true)}
+              accessibilityRole={product?.image_url ? 'button' : undefined}
+              accessibilityLabel={product?.image_url ? `Preview image for ${product.name}` : undefined}
+            >
+              {product?.image_url ? (
+                <>
+                  <Image
+                    source={{ uri: product.image_url }}
+                    style={styles.headerThumbImg}
+                    contentFit="cover"
+                  />
+                  <View style={styles.headerThumbZoomBadge}>
+                    <Ionicons name="expand-outline" size={10} color="#FFFFFF" />
+                  </View>
+                </>
+              ) : (
+                <Ionicons name="cube-outline" size={24} color={tokens.colors.secondary} />
+              )}
+            </TouchableOpacity>
+
             <View style={styles.headerTextCol}>
               <View style={styles.masterBadgeRow}>
                 <View style={[styles.masterTag, variants.length === 1 && { backgroundColor: tokens.colors.surfaceAlt }]}>
@@ -557,6 +586,39 @@ export const VariantPickerModal: React.FC<VariantPickerModalProps> = ({
           </View>
         </SafeAreaView>
       </View>
+
+      {/* Full-Screen Product Image Preview Modal */}
+      {Boolean(product?.image_url) && (
+        <Modal
+          visible={previewOpen}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setPreviewOpen(false)}
+        >
+          <View style={styles.previewBackdrop}>
+            <TouchableOpacity
+              testID="btn-close-image-preview"
+              style={styles.previewCloseBtn}
+              onPress={() => setPreviewOpen(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Close image preview"
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Ionicons name="close" size={24} color="#FFFFFF" />
+            </TouchableOpacity>
+            <Image
+              source={{ uri: product?.image_url || undefined }}
+              style={styles.previewFullImage}
+              contentFit="contain"
+            />
+            {Boolean(product?.name) && (
+              <Text style={styles.previewCaption} numberOfLines={2}>
+                {product?.name}
+              </Text>
+            )}
+          </View>
+        </Modal>
+      )}
     </Modal>
   )
 }
@@ -595,6 +657,64 @@ const styles = StyleSheet.create({
   headerTextCol: {
     flex: 1,
     paddingRight: tokens.spacing.sm,
+  },
+  headerThumbWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 10,
+    backgroundColor: tokens.colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: tokens.colors.borderSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    marginRight: tokens.spacing.sm + 2,
+    position: 'relative',
+  },
+  headerThumbImg: {
+    width: '100%',
+    height: '100%',
+  },
+  headerThumbZoomBadge: {
+    position: 'absolute',
+    right: 3,
+    bottom: 3,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: 'rgba(15, 23, 42, 0.72)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  previewBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: tokens.spacing.lg,
+  },
+  previewCloseBtn: {
+    position: 'absolute',
+    top: Platform.OS === 'ios' ? 56 : 32,
+    right: 20,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10,
+  },
+  previewFullImage: {
+    width: '100%',
+    height: '70%',
+  },
+  previewCaption: {
+    marginTop: tokens.spacing.md,
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+    textAlign: 'center',
   },
   masterBadgeRow: {
     flexDirection: 'row',

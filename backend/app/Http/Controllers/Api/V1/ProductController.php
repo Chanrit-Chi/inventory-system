@@ -8,17 +8,21 @@ use App\Http\Requests\Api\V1\UpdateProductRequest;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Services\BarcodeScannerService;
+use App\Services\ProductExportService;
 use App\Services\VariantGeneratorService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ProductController extends BaseApiController
 {
     public function __construct(
         private readonly VariantGeneratorService $variantGenerator,
-        private readonly BarcodeScannerService $scanner
+        private readonly BarcodeScannerService $scanner,
+        private readonly ProductExportService $productExport
     ) {}
 
     private function sortProductVariants(Product $product): void
@@ -51,14 +55,8 @@ class ProductController extends BaseApiController
         }
     }
 
-    /**
-     * GET /api/v1/products
-     * Paginated product listing with optional filters.
-     */
-    public function index(Request $request): JsonResponse
+    private function applyListingFilters(Builder $query, Request $request): void
     {
-        $query = Product::forListing();
-
         if ($request->filled('search')) {
             $term = mb_strtolower(trim($request->string('search')->toString()), 'UTF-8');
             $search = '%' . $term . '%';
@@ -122,6 +120,54 @@ class ProductController extends BaseApiController
                 $query->orderBy('created_at', $sortDir);
                 break;
         }
+    }
+
+    /**
+     * GET /api/v1/products/export
+     * Export products (one row per variant/SKU) as an import-compatible XLSX spreadsheet.
+     * Restricted strictly to ADMIN and SUPER_ADMIN.
+     */
+    public function export(Request $request): StreamedResponse|JsonResponse
+    {
+        $actorRole = strtoupper(trim((string) ($request->user()?->role ?? '')));
+        if (!in_array($actorRole, ['ADMIN', 'SUPER_ADMIN'], true)) {
+            return $this->errorResponse(
+                'Only Admin or Super Admin can export products.',
+                null,
+                403
+            );
+        }
+
+        set_time_limit(180);
+
+        $scope = strtolower(trim((string) $request->input('scope', 'filtered')));
+        $query = Product::forListing();
+
+        if ($scope === 'all') {
+            $query->orderByRaw(
+                'CASE WHEN COALESCE((SELECT SUM(pv.quantity_on_hand) FROM product_variants pv WHERE pv.product_id = products.id AND pv.deleted_at IS NULL AND pv.is_active = true), 0) > 0 THEN 0 ELSE 1 END ASC'
+            )->orderBy('name', 'asc');
+        } else {
+            $this->applyListingFilters($query, $request);
+        }
+
+        $products = $query->get();
+        $dateSlug = now()->format('Y-m-d');
+        $filename = $scope === 'all'
+            ? "products_export_all_{$dateSlug}.xlsx"
+            : "products_export_{$dateSlug}.xlsx";
+
+        return $this->productExport->streamXlsx($products, $filename);
+    }
+
+    /**
+     * GET /api/v1/products
+     * Paginated product listing with optional filters.
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $query = Product::forListing();
+        $this->applyListingFilters($query, $request);
 
         $perPage = min((int) $request->input('per_page', 15), 2000);
         $products = $query->paginate($perPage > 0 ? $perPage : 15);

@@ -23,7 +23,6 @@ import {
   Clock,
   Lock,
   TrendingUp,
-  Zap,
   Trophy,
   Bike,
   PlusCircle,
@@ -115,7 +114,6 @@ const otDays = ref(0)
 const unpaidDays = ref(0)
 const collecBenefit = ref(0)
 const otherBenefit = ref(0)
-const incentiveMode = ref<'AUTO' | 'MANUAL'>('AUTO')
 const manualIncentive = ref(0)
 const includeThirteenthPayout = ref(false)
 const thirteenthPayoutAmount = ref(0)
@@ -201,7 +199,7 @@ const totalNetDisbursed = computed(() =>
   filteredPayrolls.value.reduce((sum, p) => sum + (parseFloat(String(p.total_net_pay || p.total_net || 0)) || 0), 0)
 )
 const totalCommissions = computed(() =>
-  filteredPayrolls.value.reduce((sum, p) => sum + (parseFloat(String(p.incentive_override ?? p.sales_commission ?? p.incentive_amount ?? 0)) || 0), 0)
+  filteredPayrolls.value.reduce((sum, p) => sum + (parseFloat(String(p.incentive_override ?? 0)) || 0), 0)
 )
 const totalThirteenthAccrual = computed(() =>
   filteredPayrolls.value.reduce((sum, p) => sum + (parseFloat(String(p.thirteenth_month_contribution ?? p.thirteenth_month_accrual ?? 0)) || 0), 0)
@@ -296,14 +294,7 @@ const liveCalculations = computed(() => {
   const unpaidDeduction = (unpaidDays.value || 0) * dailyRate
   const benefits = (perfBenefit.value || 0) + (delivBenefit.value || 0) + (collecBenefit.value || 0) + (otherBenefit.value || 0)
 
-  let commission = 0
-  if (incentiveMode.value === 'MANUAL') {
-    commission = manualIncentive.value || 0
-  } else {
-    commission = editingPayroll.value.incentive_override !== null && editingPayroll.value.incentive_override !== undefined
-      ? (editingPayroll.value.incentive_override || 0)
-      : (editingPayroll.value.sales_commission ?? editingPayroll.value.incentive_amount ?? 0)
-  }
+  const commission = Number(manualIncentive.value) || 0
 
   const thirteenthPayout = includeThirteenthPayout.value ? (thirteenthPayoutAmount.value || 0) : 0
   // 13th month = base salary ÷ 12 months (matches backend PayrollCalculatorService)
@@ -451,13 +442,7 @@ async function openDetail(p: Payroll) {
   collecBenefit.value = p.collective_benefit || 0
   otherBenefit.value = p.other_benefits || 0
 
-  if (p.incentive_override !== null && p.incentive_override !== undefined) {
-    incentiveMode.value = 'MANUAL'
-    manualIncentive.value = p.incentive_override
-  } else {
-    incentiveMode.value = 'AUTO'
-    manualIncentive.value = p.sales_commission || p.incentive_amount || 0
-  }
+  manualIncentive.value = Number(p.incentive_override ?? 0)
 
   includeThirteenthPayout.value = (p.thirteenth_month_payout || 0) > 0
   thirteenthPayoutAmount.value = p.thirteenth_month_payout || 0
@@ -495,7 +480,7 @@ async function handleSaveDetail(targetStatus: 'DRAFT' | 'FINALIZED' | 'PAID') {
         unpaid_leave_days: unpaidDays.value,
         collective_benefit: collecBenefit.value,
         other_benefits: otherBenefit.value,
-        incentive_override: incentiveMode.value === 'MANUAL' ? manualIncentive.value : null,
+        incentive_override: Number(manualIncentive.value) || 0,
         thirteenth_month_payout: includeThirteenthPayout.value ? thirteenthPayoutAmount.value : 0,
         status: targetStatus,
       }
@@ -708,7 +693,7 @@ onMounted(async () => {
           </Badge>
         </div>
         <p class="text-xs text-muted-foreground mt-0.5">
-          Omnichannel compensation: base salary, sales commissions, overtime, benefits, and 13th-month seniority reserves.
+          Omnichannel compensation: base salary, manual monthly incentives, overtime, benefits, and 13th-month seniority reserves.
         </p>
       </div>
 
@@ -773,9 +758,9 @@ onMounted(async () => {
           icon-variant="success"
         />
         <StatCard
-          label="Sales Commissions"
+          label="Monthly Incentives"
           :value="formatMoney(totalCommissions)"
-          sub="POS sales incentives"
+          sub="Manual monthly entry"
           :icon="Sparkles"
           icon-variant="warning"
         />
@@ -1023,13 +1008,13 @@ onMounted(async () => {
                 <!-- Commission / OT -->
                 <TableCell class="font-mono text-xs">
                   <div class="flex flex-col gap-0.5">
-                    <span v-if="p.incentive_override ?? p.sales_commission ?? p.incentive_amount" class="text-amber-600 dark:text-amber-400 font-medium">
-                      +{{ formatMoney(p.incentive_override ?? p.sales_commission ?? p.incentive_amount) }} comm
+                    <span v-if="p.incentive_override" class="text-amber-600 dark:text-amber-400 font-medium">
+                      +{{ formatMoney(p.incentive_override) }} inc
                     </span>
                     <span v-if="p.overtime_amount ?? p.overtime_pay" class="text-indigo-600 dark:text-indigo-400">
                       +{{ formatMoney(p.overtime_amount ?? p.overtime_pay) }} OT
                     </span>
-                    <span v-if="!(p.incentive_override ?? p.sales_commission ?? p.incentive_amount) && !(p.overtime_amount ?? p.overtime_pay)" class="text-muted-foreground">
+                    <span v-if="!p.incentive_override && !(p.overtime_amount ?? p.overtime_pay)" class="text-muted-foreground">
                       —
                     </span>
                   </div>
@@ -1440,7 +1425,7 @@ onMounted(async () => {
         <DialogHeader>
           <DialogTitle class="font-display">Generate Staff Payroll</DialogTitle>
           <DialogDescription>
-            Compute salary, POS commission, benefits, and deductions for active personnel.
+            Compute salary, manual monthly incentives, benefits, and deductions for active personnel.
           </DialogDescription>
         </DialogHeader>
 
@@ -1705,56 +1690,14 @@ onMounted(async () => {
             </div>
           </div>
 
-          <!-- CARD 3: Sales Commission / Order Incentive -->
-          <div class="rounded-xl border border-border bg-card p-3.5 space-y-3">
+          <!-- CARD 3: Monthly Incentive (Manual Entry) -->
+          <div class="rounded-xl border border-border bg-card p-3.5 space-y-2.5">
             <div class="flex items-center gap-2 text-xs font-semibold text-foreground">
               <TrendingUp :size="14" class="text-primary" />
-              <span>Sales Commission / Order Incentive</span>
+              <span>Monthly Incentive ($)</span>
             </div>
 
-            <div class="flex items-center gap-1.5 bg-surface border border-border rounded-lg p-1">
-              <button
-                type="button"
-                :class="[
-                  'flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 text-xs font-semibold rounded-md transition-all',
-                  incentiveMode === 'AUTO'
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground'
-                ]"
-                :disabled="!canManagePayroll || editingPayroll.status !== 'DRAFT'"
-                @click="incentiveMode = 'AUTO'"
-              >
-                <Zap :size="12" />
-                Auto from Orders
-              </button>
-              <button
-                type="button"
-                :class="[
-                  'flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 text-xs font-semibold rounded-md transition-all',
-                  incentiveMode === 'MANUAL'
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground'
-                ]"
-                :disabled="!canManagePayroll || editingPayroll.status !== 'DRAFT'"
-                @click="incentiveMode = 'MANUAL'"
-              >
-                <Edit3 :size="12" />
-                Manual Override
-              </button>
-            </div>
-
-            <div v-if="incentiveMode === 'AUTO'" class="rounded-lg border border-border bg-surface-subtle p-3 space-y-1.5">
-              <div class="flex items-center justify-between">
-                <span class="text-xs text-muted-foreground">Auto Calculated Commission:</span>
-                <span class="font-bold text-emerald-600 font-mono">+{{ formatMoney(editingPayroll.sales_commission ?? editingPayroll.incentive_amount ?? 0) }}</span>
-              </div>
-              <p class="text-xs text-muted-foreground leading-relaxed">
-                Tier-based on completed orders: $1–30: $0.25 • $30–50: $0.50 • $50–60: $0.75 • $60–80: $1.00 • &gt;$80: $2.00
-              </p>
-            </div>
-
-            <div v-else class="space-y-1.5">
-              <label class="block text-xs font-semibold text-foreground">Manual Incentive Amount ($)</label>
+            <div class="space-y-1.5">
               <Input
                 v-model.number="manualIncentive"
                 type="number"
@@ -1764,6 +1707,9 @@ onMounted(async () => {
                 :disabled="!canManagePayroll || editingPayroll.status !== 'DRAFT'"
                 placeholder="0.00"
               />
+              <p class="text-xs text-muted-foreground">
+                Enter monthly incentive manually based on recorded staff sales.
+              </p>
             </div>
           </div>
 
@@ -1950,9 +1896,7 @@ onMounted(async () => {
             </div>
 
             <div class="flex items-center justify-between py-0.5">
-              <span class="text-xs text-muted-foreground">
-                Order Incentive {{ incentiveMode === 'MANUAL' ? '(Manual)' : '(Auto)' }}
-              </span>
+              <span class="text-xs text-muted-foreground">Monthly Incentive</span>
               <span class="font-mono font-semibold text-emerald-600">+{{ formatMoney(liveCalculations.commission) }}</span>
             </div>
 

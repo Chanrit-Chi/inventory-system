@@ -72,7 +72,7 @@ class StaffPerformanceAndIncentivesTest extends TestCase
                     'total_orders' => 2,
                     'total_revenue' => 145.00,
                     'avg_order_value' => 72.50,
-                    'total_incentive' => 2.50,
+                    'total_incentive' => 0,
                 ],
             ],
         ]);

@@ -28,6 +28,7 @@ import { DigitalReceipt } from './DigitalReceipt'
 import { PrinterPickerModal } from './PrinterPickerModal'
 import { SellerPickerModal } from './pos/SellerPickerModal'
 import { useToast } from '../context/ToastContext'
+import { useAuth } from '../context/AuthContext'
 import ViewShot, { captureRef } from 'react-native-view-shot'
 import * as Sharing from 'expo-sharing'
 
@@ -73,6 +74,10 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
   onUpdateOrder,
 }) => {
   const { showToast } = useToast()
+  const { currentUser } = useAuth()
+  const canReassignSeller = ['ADMIN', 'SUPER_ADMIN'].includes(
+    String(currentUser?.role || '').trim().toUpperCase()
+  )
   const bounceAnim = useRef(new Animated.Value(0)).current
   const [localOrder, setLocalOrder] = useState<Order | null>(order)
   const [isUpdating, setIsUpdating] = useState(false)
@@ -193,9 +198,11 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
     if (visible) {
       getPrinterConfig().then(setPrinterConfig)
       getPrinterDevices().then(setDevices)
-      fetchStaffMembers().then((res) => {
-        if (Array.isArray(res)) setStaffUsers(res)
-      }).catch(() => null)
+      if (canReassignSeller) {
+        fetchStaffMembers().then((res) => {
+          if (Array.isArray(res)) setStaffUsers(res)
+        }).catch(() => null)
+      }
       bounceAnim.setValue(0)
       Animated.spring(bounceAnim, {
         toValue: 1,
@@ -210,7 +217,7 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
         setSelectedMethod(current.payments?.[0]?.payment_method || 'ABA QR')
       }
     }
-  }, [visible, bounceAnim, order])
+  }, [visible, bounceAnim, order, canReassignSeller])
 
   const handlePrintReceipt = async () => {
     if (!order) return
@@ -428,11 +435,14 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
     try {
       setIsUpdating(true)
       if (onUpdateOrder) {
-        await onUpdateOrder(activeOrder.id, {
+        const updatePayload: { notes?: string; delivery_address?: string; seller_id?: string | null } = {
           notes: editNotes,
           delivery_address: editAddress,
-          seller_id: editSeller?.id || null,
-        })
+        }
+        if (canReassignSeller) {
+          updatePayload.seller_id = editSeller?.id || null
+        }
+        await onUpdateOrder(activeOrder.id, updatePayload)
       }
       setLocalOrder((prev) =>
         prev
@@ -440,8 +450,9 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
               ...prev,
               notes: editNotes,
               delivery_address: editAddress,
-              seller: editSeller,
-              seller_id: editSeller?.id || null,
+              ...(canReassignSeller
+                ? { seller: editSeller, seller_id: editSeller?.id || null }
+                : {}),
             }
           : null
       )
@@ -871,33 +882,57 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
                   />
                 </View>
 
-                {/* Sales Representative (Incentive Credit) */}
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Sales Representative (Credited Seller)</Text>
-                  <TouchableOpacity
-                    style={[
-                      styles.textInput,
-                      {
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        paddingHorizontal: 12,
-                      },
-                    ]}
-                    onPress={() => setSellerPickerOpen(true)}
-                    activeOpacity={0.8}
-                  >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <Ionicons name="person-outline" size={16} color={tokens.colors.primary} />
-                      <Text style={{ ...tokens.typography.body, color: tokens.colors.onBackground }}>
-                        {editSeller?.name || 'Unassigned / General Register'}
+                {/* Recorded Seller (Admin / Super Admin Reassignment Only) */}
+                {canReassignSeller ? (
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.inputLabel}>Recorded Seller</Text>
+                    <TouchableOpacity
+                      testID="btn-order-reassign-seller"
+                      style={[
+                        styles.textInput,
+                        {
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          paddingHorizontal: 12,
+                        },
+                      ]}
+                      onPress={() => setSellerPickerOpen(true)}
+                      activeOpacity={0.8}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <Ionicons name="person-outline" size={16} color={tokens.colors.primary} />
+                        <Text style={{ ...tokens.typography.body, color: tokens.colors.onBackground }}>
+                          {editSeller?.name || 'Unassigned / General Register'}
+                        </Text>
+                      </View>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: tokens.colors.primary }}>
+                        Change
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.inputLabel}>Recorded By</Text>
+                    <View
+                      style={[
+                        styles.textInput,
+                        {
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 8,
+                          paddingHorizontal: 12,
+                          backgroundColor: tokens.colors.surfaceAlt,
+                        },
+                      ]}
+                    >
+                      <Ionicons name="person-outline" size={15} color={tokens.colors.secondary} />
+                      <Text style={{ ...tokens.typography.body, color: tokens.colors.secondary }}>
+                        {activeOrder.seller?.name || activeOrder.user?.name || 'General Register'}
                       </Text>
                     </View>
-                    <Text style={{ fontSize: 12, fontWeight: '700', color: tokens.colors.primary }}>
-                      Change
-                    </Text>
-                  </TouchableOpacity>
-                </View>
+                  </View>
+                )}
               </ScrollView>
 
               <View style={styles.subModalActions}>
@@ -1095,20 +1130,22 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
         </View>
       </SafeAreaView>
 
-      {/* Seller Picker for Editing Order */}
-      <SellerPickerModal
-        visible={sellerPickerOpen}
-        onClose={() => setSellerPickerOpen(false)}
-        users={staffUsers}
-        selectedSellerId={editSeller?.id || null}
-        onSelectSeller={(user) => {
-          setEditSeller(user)
-          setSellerPickerOpen(false)
-        }}
-        onResetToMe={() => {
-          setSellerPickerOpen(false)
-        }}
-      />
+      {/* Seller Picker for Editing Order (Admin / Super Admin Only) */}
+      {Boolean(canReassignSeller) && (
+        <SellerPickerModal
+          visible={sellerPickerOpen}
+          onClose={() => setSellerPickerOpen(false)}
+          users={staffUsers}
+          selectedSellerId={editSeller?.id || null}
+          onSelectSeller={(user) => {
+            setEditSeller(user)
+            setSellerPickerOpen(false)
+          }}
+          onResetToMe={() => {
+            setSellerPickerOpen(false)
+          }}
+        />
+      )}
     </Modal>
   )
 }

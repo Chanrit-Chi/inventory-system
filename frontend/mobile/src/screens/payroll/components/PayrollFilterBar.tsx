@@ -64,7 +64,7 @@ export const PayrollFilterBar: React.FC<PayrollFilterBarProps> = ({
       (Number(p.delivery_benefit) || 0) +
       (Number(p.collective_benefit) || 0) +
       (Number(p.other_benefits) || 0) +
-      (Number(p.incentive_override ?? p.incentive_amount) || 0),
+      (Number(p.incentive_override) || 0),
     0
   )
   const total13th = payrolls.reduce(

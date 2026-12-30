@@ -360,9 +360,20 @@ class OrderController extends BaseApiController
             $order->region = $validated['region'];
         }
         if (array_key_exists('seller_id', $validated)) {
-            $oldSellerId = $order->seller_id;
-            $order->seller_id = $validated['seller_id'];
-            if ($oldSellerId && $oldSellerId !== $validated['seller_id']) {
+            $oldSellerId = $order->seller_id ?: null;
+            $newSellerId = $validated['seller_id'] ?: null;
+            if ($newSellerId !== $oldSellerId) {
+                $actorRole = strtoupper(trim((string) ($request->user()?->role ?? '')));
+                if (!in_array($actorRole, ['ADMIN', 'SUPER_ADMIN'], true)) {
+                    return $this->errorResponse(
+                        'Only Admin or Super Admin can reassign the order seller.',
+                        null,
+                        403
+                    );
+                }
+            }
+            $order->seller_id = $newSellerId;
+            if ($oldSellerId && $oldSellerId !== $newSellerId) {
                 $orderDate = $order->created_at?->toDateString();
                 \App\Models\SellerDailySettlement::where('seller_id', $oldSellerId)
                     ->where('settlement_date', $orderDate)

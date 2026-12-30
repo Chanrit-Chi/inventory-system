@@ -2,6 +2,7 @@
 import { ref, onMounted, onActivated, computed } from 'vue'
 import { RouterLink, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { useProductStore, type Product } from '@/stores/productStore'
+import { useAuthStore } from '@/stores/authStore'
 import { useToast } from '@/composables/useToast'
 import { usePermissions } from '@/composables/usePermissions'
 import { sortVariants } from '@/utils/variantSort'
@@ -19,6 +20,8 @@ import {
   AlertCircle,
   SlidersHorizontal,
   Copy,
+  Download,
+  FileSpreadsheet,
 } from 'lucide-vue-next'
 import StockAdjustmentModal from '@/components/inventory/StockAdjustmentModal.vue'
 import {
@@ -42,12 +45,16 @@ import {
 
 const router = useRouter()
 const productStore = useProductStore()
+const authStore = useAuthStore()
 const toast = useToast()
 const { can } = usePermissions()
 const canCreateProduct = computed(() => can('products:create'))
 const canUpdateProduct = computed(() => can('products:update'))
 const canDeleteProduct = computed(() => can('products:delete'))
 const canAdjustStock = computed(() => can('inventory:adjust'))
+const canExportProducts = computed(() =>
+  ['ADMIN', 'SUPER_ADMIN'].includes(String(authStore.user?.role || '').trim().toUpperCase())
+)
 const canViewCosts = computed(() =>
   can('reports:view') || can('products:create') || can('products:update') || can('inventory:restock')
 )
@@ -72,6 +79,74 @@ const viewMode = ref<'table' | 'grid'>('table')
 const deletingProduct = ref<Product | null>(null)
 const deleteLoading = ref(false)
 const isDeleteDialogOpen = ref(false)
+
+// Product Export Dialog State (Admin & Super Admin only)
+const isExportDialogOpen = ref(false)
+const exportingScope = ref<'filtered' | 'all' | null>(null)
+
+const currentFilterSummary = computed(() => {
+  const parts: string[] = []
+  if (activeFilter.value === 'active') parts.push('Active')
+  else if (activeFilter.value === 'inactive') parts.push('Inactive')
+  else parts.push('All statuses')
+
+  if (categoryFilter.value !== 'all') {
+    const cat = categories.value.find((c) => c.id === categoryFilter.value)
+    parts.push(cat?.name || 'Selected category')
+  } else {
+    parts.push('All categories')
+  }
+
+  if (search.value.trim()) {
+    parts.push(`"${search.value.trim()}"`)
+  }
+  return parts.join(' · ')
+})
+
+async function handleExport(scope: 'filtered' | 'all') {
+  if (exportingScope.value) return
+  exportingScope.value = scope
+  try {
+    const params: {
+      scope: 'filtered' | 'all'
+      search?: string
+      is_active?: boolean | string
+      category_id?: string
+      sort_by?: string
+      sort_direction?: 'asc' | 'desc'
+    } = { scope }
+
+    if (scope === 'filtered') {
+      if (search.value.trim()) {
+        params.search = search.value.trim()
+      }
+      if (categoryFilter.value !== 'all') {
+        params.category_id = categoryFilter.value
+      }
+      if (activeFilter.value === 'active') {
+        params.is_active = true
+      } else if (activeFilter.value === 'inactive') {
+        params.is_active = false
+      } else {
+        params.is_active = 'all'
+      }
+      const [sortBy, sortDir] = currentSort.value.split(':')
+      if (sortBy) {
+        params.sort_by = sortBy
+        params.sort_direction = (sortDir as 'asc' | 'desc') || 'desc'
+      }
+    }
+
+    const filename = await productStore.exportProducts(params)
+    isExportDialogOpen.value = false
+    toast.success(`Exported ${filename}`)
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : 'Failed to export products.'
+    toast.error(msg)
+  } finally {
+    exportingScope.value = null
+  }
+}
 
 // Product Details Slide-Over Drawer State
 const viewingProduct = ref<Product | null>(null)
@@ -403,6 +478,19 @@ onBeforeRouteLeave(() => {
         </div>
 
         <div class="flex items-center gap-2 flex-wrap">
+          <Button
+            v-if="canExportProducts"
+            id="btn-export-products"
+            variant="secondary"
+            size="sm"
+            class="gap-1.5"
+            :disabled="Boolean(exportingScope)"
+            @click="isExportDialogOpen = true"
+          >
+            <Download :size="14" />
+            <span>Export</span>
+          </Button>
+
           <Button
             id="btn-refresh-products"
             variant="secondary"
@@ -1055,6 +1143,69 @@ onBeforeRouteLeave(() => {
           >
             <span v-if="deleteLoading" class="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin mr-1.5" />
             <span>{{ deleteLoading ? 'Deleting…' : 'Delete Product' }}</span>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <!-- Product Export Dialog (Admin & Super Admin Only) -->
+    <Dialog :open="isExportDialogOpen" @update:open="(val) => { if (!exportingScope) isExportDialogOpen = val }">
+      <DialogContent class="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle class="font-display flex items-center gap-2">
+            <FileSpreadsheet :size="18" class="text-primary" />
+            <span>Export Products (.xlsx)</span>
+          </DialogTitle>
+          <DialogDescription>
+            Downloads an Excel workbook with one row per variant/SKU, formatted to match your Import template.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div class="flex flex-col gap-2.5 py-2">
+          <button
+            id="btn-export-filtered"
+            type="button"
+            class="w-full rounded-lg border border-border bg-card hover:bg-surface-subtle hover:border-border-strong p-3.5 text-left transition-colors flex items-center justify-between gap-3 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            :disabled="Boolean(exportingScope)"
+            @click="handleExport('filtered')"
+          >
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-foreground">Current Filters</div>
+              <div class="text-xs text-muted-foreground mt-0.5 truncate">
+                {{ currentFilterSummary }}
+              </div>
+            </div>
+            <span
+              v-if="exportingScope === 'filtered'"
+              class="inline-block w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin shrink-0"
+            />
+            <Download v-else :size="16" class="text-primary shrink-0" />
+          </button>
+
+          <button
+            id="btn-export-all"
+            type="button"
+            class="w-full rounded-lg border border-border bg-card hover:bg-surface-subtle hover:border-border-strong p-3.5 text-left transition-colors flex items-center justify-between gap-3 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            :disabled="Boolean(exportingScope)"
+            @click="handleExport('all')"
+          >
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-foreground">All Products</div>
+              <div class="text-xs text-muted-foreground mt-0.5">
+                Every active &amp; inactive product ({{ totalProductsCount }} total)
+              </div>
+            </div>
+            <span
+              v-if="exportingScope === 'all'"
+              class="inline-block w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin shrink-0"
+            />
+            <Download v-else :size="16" class="text-primary shrink-0" />
+          </button>
+        </div>
+
+        <DialogFooter class="mt-2">
+          <Button variant="outline" :disabled="Boolean(exportingScope)" @click="isExportDialogOpen = false">
+            Cancel
           </Button>
         </DialogFooter>
       </DialogContent>

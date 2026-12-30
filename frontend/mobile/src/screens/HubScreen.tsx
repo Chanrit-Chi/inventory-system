@@ -87,14 +87,6 @@ const DAILY_SHORTCUTS: HubItem[] = [
     icon: 'wallet-outline',
     tone: 'amber',
   },
-  {
-    id: 'daily-settlements',
-    tab: 'daily-settlements',
-    label: 'Settlements',
-    subtitle: 'End-of-day cash',
-    icon: 'checkmark-done-circle-outline',
-    tone: 'green',
-  },
 ]
 
 const LIST_SECTIONS: HubSection[] = [
@@ -185,7 +177,7 @@ const LIST_SECTIONS: HubSection[] = [
         id: 'payroll',
         tab: 'payroll',
         label: 'Staff Payroll',
-        subtitle: 'Salaries, commissions & reserves',
+        subtitle: 'Salaries, incentives & reserves',
         icon: 'cash-outline',
         tone: 'green',
       },
@@ -422,9 +414,6 @@ export const HubScreen: React.FC<HubScreenProps> = ({
   const todaySales = myPerfData
     ? Number(myPerfData.summary?.total_revenue ?? myPerfData.total_revenue ?? 0)
     : null
-  const todayComm = myPerfData
-    ? Number(myPerfData.summary?.total_incentive ?? myPerfData.total_incentive ?? 0)
-    : null
 
   const renderListRow = (item: HubItem, isLast: boolean) => {
     const palette = TONE_PALETTE[item.tone]
@@ -518,7 +507,7 @@ export const HubScreen: React.FC<HubScreenProps> = ({
             onPress={() => setPerfModalVisible(true)}
             activeOpacity={0.7}
             accessibilityRole="button"
-            accessibilityLabel="View my performance and earnings"
+            accessibilityLabel="View my performance"
           >
             <View style={styles.perfLeft}>
               <View style={[styles.perfIconPill, { backgroundColor: TONE_PALETTE.amber.bg }]}>
@@ -528,9 +517,9 @@ export const HubScreen: React.FC<HubScreenProps> = ({
             </View>
             <View style={styles.perfRight}>
               <Text style={styles.perfSummaryText} numberOfLines={1}>
-                {todaySales !== null && todayComm !== null
-                  ? `$${todaySales.toFixed(0)} sales · $${todayComm.toFixed(2)} comm`
-                  : 'View earnings'}
+                {todaySales !== null
+                  ? `$${todaySales.toFixed(0)} sales today`
+                  : 'View activity'}
               </Text>
               <Ionicons name="chevron-forward" size={16} color={tokens.colors.secondaryFixedDim} />
             </View>
@@ -721,7 +710,7 @@ export const HubScreen: React.FC<HubScreenProps> = ({
         <View style={styles.bottomSpacer} />
       </ScrollView>
 
-      {/* Staff Personal Performance & Incentives Sheet */}
+      {/* Staff Personal Performance Sheet */}
       <StaffDetailModal
         visible={perfModalVisible}
         user={currentUser}

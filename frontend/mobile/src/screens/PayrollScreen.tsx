@@ -92,8 +92,7 @@ export default function PayrollScreen() {
   const [includeThirteenthPayout, setIncludeThirteenthPayout] = useState(false)
   const [thirteenthPayoutAmount, setThirteenthPayoutAmount] = useState('0')
 
-  // Incentive mode: AUTO (from completed orders) or MANUAL (fixed input)
-  const [incentiveMode, setIncentiveMode] = useState<'AUTO' | 'MANUAL'>('AUTO')
+  // Manual monthly incentive input (defaults to 0.00)
   const [manualIncentive, setManualIncentive] = useState('0')
 
   // Bulk selection state
@@ -450,33 +449,18 @@ export default function PayrollScreen() {
       }
     }
 
-    const hasOverride =
+    setManualIncentive(
       p.incentive_override !== null &&
-      p.incentive_override !== undefined &&
-      String(p.incentive_override) !== ''
-    setIncentiveMode(hasOverride ? 'MANUAL' : 'AUTO')
-    setManualIncentive(String(p.incentive_override ?? 0))
-
-    let currentIncentiveAmount = p.incentive_amount
-    // If draft and AUTO mode, fetch fresh live incentive calculations from completed orders
-    if (p.status === 'DRAFT' && !hasOverride) {
-      try {
-        const incRes = await fetchStaffIncentives(p.user_id, {
-          month: p.period_month,
-          year: p.period_year,
-        })
-        if (incRes?.data?.summary?.total_incentive !== undefined) {
-          currentIncentiveAmount = incRes.data.summary.total_incentive
-        }
-      } catch (err) {
-        console.warn('Failed to fetch live incentives for payroll detail:', err)
-      }
-    }
+        p.incentive_override !== undefined &&
+        String(p.incentive_override) !== ''
+        ? String(p.incentive_override)
+        : '0'
+    )
 
     setEditingPayroll({
       ...p,
       base_salary: currentBaseSalary,
-      incentive_amount: currentIncentiveAmount ?? p.incentive_amount ?? 0,
+      incentive_amount: p.incentive_override ?? 0,
     })
     setWorkingDays(String(p.working_days ?? 26))
     setPerfBenefit(String(p.performance_benefit ?? 0))
@@ -512,7 +496,6 @@ export default function PayrollScreen() {
 
     const summary = calculatePayrollSummary({
       editingPayroll,
-      incentiveMode,
       manualIncentive,
       workingDays,
       otDays,
@@ -547,8 +530,7 @@ export default function PayrollScreen() {
           collective_benefit: parseFloat(collecBenefit) || 0,
           other_benefits: parseFloat(otherBenefit) || 0,
           thirteenth_month_payout: payoutVal,
-          incentive_override:
-            incentiveMode === 'MANUAL' ? parseFloat(manualIncentive) || 0 : null,
+          incentive_override: parseFloat(manualIncentive) || 0,
           status: mode === 'finalize' ? 'FINALIZED' : 'DRAFT',
         })
         if (res && (res.success || res.data) && res.data) {
@@ -1104,8 +1086,6 @@ export default function PayrollScreen() {
         otherBenefit={otherBenefit}
         setOtherBenefit={setOtherBenefit}
         payrollStatus={payrollStatus}
-        incentiveMode={incentiveMode}
-        setIncentiveMode={setIncentiveMode}
         manualIncentive={manualIncentive}
         setManualIncentive={setManualIncentive}
         includeThirteenthPayout={includeThirteenthPayout}

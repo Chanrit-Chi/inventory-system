@@ -481,6 +481,7 @@ function AppShell() {
     pickerProduct,
     pickerVariants,
     closePicker,
+    consumePickerFromScanner,
     handleScanCode,
     suggestions: scanSuggestions,
     suggestionsQuery: scanSuggestionsQuery,
@@ -935,22 +936,34 @@ function AppShell() {
                     }
                   })
                   cartContext.addMultipleItemsToCart(itemsToAdd)
-                  closePicker()
+                }
+                const shouldReopen = consumePickerFromScanner()
+                closePicker()
+                if (shouldReopen) {
+                  setScannerOpen(true)
+                } else if (pickerProduct) {
                   setActiveTab('pos')
-                } else {
-                  closePicker()
                 }
               }}
               onSelectVariant={(variant) => {
                 if (pickerProduct) {
                   cartContext.addVariantToCart(variant, pickerProduct.name)
-                  closePicker()
+                }
+                const shouldReopen = consumePickerFromScanner()
+                closePicker()
+                if (shouldReopen) {
+                  setScannerOpen(true)
+                } else if (pickerProduct) {
                   setActiveTab('pos')
-                } else {
-                  closePicker()
                 }
               }}
-              onClose={closePicker}
+              onClose={() => {
+                const shouldReopen = consumePickerFromScanner()
+                closePicker()
+                if (shouldReopen) {
+                  setScannerOpen(true)
+                }
+              }}
             />
           )}
 

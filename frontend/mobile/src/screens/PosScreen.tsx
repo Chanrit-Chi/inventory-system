@@ -4,8 +4,6 @@ import { CameraScannerModal } from '../components/CameraScannerModal'
 import { VariantPickerModal } from '../components/VariantPickerModal'
 import { OrderReceiptModal } from '../components/OrderReceiptModal'
 import { ListPickerModal } from '../components/pos/ListPickerModal'
-import { SellerPickerModal } from '../components/pos/SellerPickerModal'
-import { SellerDailySummaryModal } from '../components/seller/SellerDailySummaryModal'
 import { usePosScreen } from './pos/hooks/usePosScreen'
 import { PosHeaderToolbar } from './pos/components/PosHeaderToolbar'
 import { PosProductCatalogGrid } from './pos/components/PosProductCatalogGrid'
@@ -33,7 +31,6 @@ export default function PosScreen({
   offlineQueueHook,
   onCheckoutStateChange,
 }: PosScreenProps) {
-  const [dailySummaryModalOpen, setDailySummaryModalOpen] = React.useState(false)
   const {
     // Search & Category
     searchQuery,
@@ -84,6 +81,7 @@ export default function PosScreen({
     pickerVariants,
     setPickerProduct,
     setPickerVariants,
+    consumePickerFromScanner,
     handleScanCode,
     // Checkout
     checkoutSheetOpen,
@@ -366,6 +364,7 @@ export default function PosScreen({
         onPrimaryAction={() => {
           clearScanSuggestions()
           setScannerOpen(false)
+          handleSetCheckoutStep(1)
           setCheckoutSheetOpen(true)
         }}
         feedback={scanFeedback}
@@ -415,6 +414,9 @@ export default function PosScreen({
           }
           setPickerOpen(false)
           setPickerProduct(null)
+          if (consumePickerFromScanner()) {
+            setScannerOpen(true)
+          }
         }}
         onSelectVariant={(variant) => {
           if (pickerProduct) {
@@ -422,10 +424,16 @@ export default function PosScreen({
           }
           setPickerOpen(false)
           setPickerProduct(null)
+          if (consumePickerFromScanner()) {
+            setScannerOpen(true)
+          }
         }}
         onClose={() => {
           setPickerOpen(false)
           setPickerProduct(null)
+          if (consumePickerFromScanner()) {
+            setScannerOpen(true)
+          }
         }}
       />
 
@@ -508,24 +516,6 @@ export default function PosScreen({
           setSelectedBank(found)
           setBankPickerOpen(false)
         }}
-      />
-
-      {/* Sales Representative Picker */}
-      <SellerPickerModal
-        visible={sellerPickerOpen}
-        onClose={() => setSellerPickerOpen(false)}
-        users={staffUsers}
-        selectedSellerId={selectedSeller?.id || null}
-        currentUserId={currentUser?.id}
-        onSelectSeller={handleSelectSeller}
-        onResetToMe={handleResetSellerToMe}
-      />
-
-      {/* Seller Daily Sales Summary & Reconciliation Modal */}
-      <SellerDailySummaryModal
-        visible={dailySummaryModalOpen}
-        onClose={() => setDailySummaryModalOpen(false)}
-        currentUser={currentUser || null}
       />
 
       {/* Product Filter & Sort Modal */}

@@ -75,36 +75,13 @@ class PayrollCalculatorService
             $payroll->working_days = self::STANDARD_WORKING_DAYS; // Default 26
         }
 
-        // Calculate Incentive:
-        // New staff within their 3-month probation/review only receive base salary (no bonuses or incentives).
+        // Incentives are now entered manually per month on the payroll screen (no auto-calculation from orders).
+        // Existing paid/finalized records and DB columns remain untouched.
         $incentiveOverride = $payroll->incentive_override;
-        if ($incentiveOverride !== null) {
+        if ($incentiveOverride !== null && !$isOnProbation) {
             $incentiveAmount = round((float) $incentiveOverride, 2);
-        } elseif ($isOnProbation) {
-            $incentiveAmount = 0.0;
         } else {
-            // Incentive window: matches sales completed in this period (completed_at with created_at fallback)
-            $orders = Order::where(function ($q) use ($user) {
-                    $q->where('seller_id', $user->id)
-                      ->orWhere(function ($q2) use ($user) {
-                          $q2->where('user_id', $user->id)->whereNull('seller_id');
-                      });
-                })
-                ->where(function ($q) use ($month, $year) {
-                    $q->where(function ($sub) use ($month, $year) {
-                        $sub->whereNotNull('completed_at')
-                            ->whereMonth('completed_at', $month)
-                            ->whereYear('completed_at', $year);
-                    })->orWhere(function ($sub) use ($month, $year) {
-                        $sub->whereNull('completed_at')
-                            ->whereMonth('created_at', $month)
-                            ->whereYear('created_at', $year);
-                    });
-                })
-                ->whereRaw("UPPER(TRIM(status)) = 'COMPLETED'")
-                ->get();
-
-            $incentiveAmount = $this->calculateIncentiveForOrders($orders);
+            $incentiveAmount = 0.0;
         }
 
         // Calculate 13th month monthly accrual:

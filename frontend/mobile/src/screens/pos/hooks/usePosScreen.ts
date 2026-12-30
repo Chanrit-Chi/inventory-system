@@ -124,6 +124,7 @@ interface UsePosScreenReturn {
   pickerVariants: ScannedVariant[]
   setPickerProduct: (p: ScannedProduct | null) => void
   setPickerVariants: (v: ScannedVariant[]) => void
+  consumePickerFromScanner: () => boolean
   handleScanCode: (code: string) => Promise<ScanResult | null>
   handleSelectProduct: (product: Product) => void
 
@@ -355,6 +356,7 @@ export function usePosScreen({
     handleScanCode,
     setPickerProduct,
     setPickerVariants,
+    consumePickerFromScanner,
     suggestions: scanSuggestions,
     suggestionsQuery: scanSuggestionsQuery,
     selectSuggestion: selectScanSuggestion,
@@ -523,9 +525,10 @@ export function usePosScreen({
     hasOutOfStockItems,
   } = cartHook
 
-  // Automatically open checkout drawer when requested across the app (e.g. from Scanner "Open Register")
+  // Automatically open checkout drawer directly at Step 1 when requested across the app (e.g. from Scanner "Go to Register")
   useEffect(() => {
     if (cartHook?.checkoutModalRequested) {
+      setCheckoutStep(1)
       setCheckoutSheetOpen(true)
       cartHook.consumeCheckoutRequest()
     }
@@ -829,7 +832,7 @@ export function usePosScreen({
       tax_amount: taxAmount,
       tax_rate: taxRateVal,
       status: data.orderStatus || 'paid',
-      seller_id: selectedSeller?.id || data.sellerId || currentUser?.id,
+      seller_id: currentUser?.id,
     }
 
     try {
@@ -1003,6 +1006,7 @@ export function usePosScreen({
     pickerVariants,
     setPickerProduct,
     setPickerVariants,
+    consumePickerFromScanner,
     handleScanCode,
     handleSelectProduct,
 

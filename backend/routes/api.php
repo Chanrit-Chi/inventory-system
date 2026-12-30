@@ -108,6 +108,7 @@ Route::prefix('v1')->group(function () {
         // ============================================================
         // 2. POS & Point-of-Sale Core (All Authenticated Roles: Cashier/Seller, Manager, Admin)
         // ============================================================
+        Route::get('/products/export',      [ProductController::class, 'export']);
         Route::get('/products',             [ProductController::class, 'index']);
         Route::get('/products/{id}',        [ProductController::class, 'show']);
         Route::get('/variants',             [VariantController::class, 'index']);

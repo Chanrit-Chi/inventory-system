@@ -354,11 +354,11 @@ const allCommandItems: CommandItem[] = [
   {
     id: 'nav-payroll',
     title: 'Staff Payroll & Salaries',
-    desc: 'Calculate staff wages, commissions, overtime, and monthly payouts',
+    desc: 'Calculate staff wages, manual incentives, overtime, and monthly payouts',
     category: 'Finance & CRM',
     icon: Coins,
     to: '/payroll',
-    keywords: ['payroll', 'salaries', 'wages', 'staff', 'commissions', 'payouts'],
+    keywords: ['payroll', 'salaries', 'wages', 'staff', 'incentives', 'payouts'],
   },
   {
     id: 'nav-sales-channels',
@@ -434,7 +434,6 @@ const availableCommands = computed(() => {
   return allCommandItems.filter(item => {
     if (item.to === '/dashboard') return can('reports:view')
     if (item.to === '/reports') return can('reports:view')
-    if (item.to === '/daily-settlements') return can('reports:view')
     if (item.to === '/payroll') return can('payroll:view')
     if (item.to === '/users' || item.to === '/roles' || item.to === '/permissions') return can('roles:manage') || can('users:view')
     if (item.to === '/audit-logs') return can('audit:view')

@@ -11,16 +11,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useIsFocused } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { tokens } from '../theme/tokens'
-import { getDashboardSummary, fetchMyPerformance, fetchProductAnalytics } from '../api/endpoints'
+import { getDashboardSummary, fetchProductAnalytics } from '../api/endpoints'
 import { usePermissions } from '../hooks/usePermissions'
 import { useAuth } from '../context/AuthContext'
-import { StaffDetailModal } from '../components/StaffDetailModal'
-import { SellerDailySummaryModal } from '../components/seller/SellerDailySummaryModal'
 import { ServerErrorState } from '../components/ServerErrorState'
-import type { Order, TabType, DashboardSummary, StaffPerformance, UserAccount } from '../types'
+import type { Order, TabType, DashboardSummary } from '../types'
 import { styles } from './home/HomeScreen.styles'
 import { HeroFinancialCard } from './home/components/HeroFinancialCard'
-import { PersonalShiftCard } from './home/components/PersonalShiftCard'
 import { LowStockBanner } from './home/components/LowStockBanner'
 import { QuickOperationsGrid } from './home/components/QuickOperationsGrid'
 import { ManagementModulesGrid, ModuleItem } from './home/components/ManagementModulesGrid'
@@ -48,10 +45,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [summary, setSummary] = useState<DashboardSummary | null>(null)
   const [dashboardError, setDashboardError] = useState<string | null>(null)
   const [orderSoonCount, setOrderSoonCount] = useState<number>(0)
-  const [myPerformance, setMyPerformance] = useState<StaffPerformance | null>(null)
-  const [myPerfPeriod, setMyPerfPeriod] = useState<'today' | '7d' | 'month'>('today')
-  const [myPerfModalOpen, setMyPerfModalOpen] = useState(false)
-  const [dailySettlementModalOpen, setDailySettlementModalOpen] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
 
   const canViewFinancials = useMemo(() => {
@@ -178,18 +171,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     }
   }, [])
 
-  // Fetch logged in staff personal shift & performance KPIs
-  const fetchMyPerformanceData = useCallback(async (period: 'today' | '7d' | 'month' = 'today') => {
-    try {
-      const res = await fetchMyPerformance({ period })
-      if (res && res.data) {
-        setMyPerformance(res.data)
-      }
-    } catch {
-      // Retain previous gracefully
-    }
-  }, [])
-
   const fetchOrderSoonCount = useCallback(async () => {
     if (!canSeeProductAnalytics) return
     try {
@@ -212,9 +193,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       if (canSeeProductAnalytics) {
         fetchOrderSoonCount()
       }
-      fetchMyPerformanceData(myPerfPeriod)
     }
-  }, [isFocused, myPerfPeriod, canViewFinancials, canSeeProductAnalytics, fetchDashboardData, fetchOrderSoonCount, fetchMyPerformanceData])
+  }, [isFocused, canViewFinancials, canSeeProductAnalytics, fetchDashboardData, fetchOrderSoonCount])
 
   const handleLowStockPress = useCallback(() => {
     if (can('products:read')) {
@@ -233,7 +213,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true)
-    const tasks: Promise<unknown>[] = [fetchMyPerformanceData(myPerfPeriod)]
+    const tasks: Promise<unknown>[] = []
     if (canViewFinancials) {
       tasks.push(fetchDashboardData())
     }
@@ -241,7 +221,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       tasks.push(fetchOrderSoonCount())
     }
     await Promise.all(tasks)
-  }, [myPerfPeriod, canViewFinancials, canSeeProductAnalytics, fetchDashboardData, fetchOrderSoonCount, fetchMyPerformanceData])
+    setRefreshing(false)
+  }, [canViewFinancials, canSeeProductAnalytics, fetchDashboardData, fetchOrderSoonCount])
 
   return (
     <ScrollView
@@ -279,17 +260,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           }}
         />
       )}
-
-      {/* Personal Staff Shift & Earnings Card (Hero for Sellers, compact strip for Admins/Managers) */}
-      <PersonalShiftCard
-        currentUser={currentUser}
-        myPerformance={myPerformance}
-        myPerfPeriod={myPerfPeriod}
-        setMyPerfPeriod={setMyPerfPeriod}
-        onOpenMyPerfModal={() => setMyPerfModalOpen(true)}
-        onOpenDailySettlement={() => setDailySettlementModalOpen(true)}
-        compact={canViewFinancials}
-      />
 
       {/* Low-Stock Attention Alert Strip */}
       <LowStockBanner
@@ -357,28 +327,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         setTargetInput={setTargetInput}
         onClose={() => setTargetModalOpen(false)}
         onSaveTarget={handleSaveTarget}
-      />
-
-      {/* Staff Personal Performance & Incentives Sheet */}
-      <StaffDetailModal
-        visible={myPerfModalOpen}
-        user={currentUser || null}
-        onClose={() => setMyPerfModalOpen(false)}
-      />
-
-      {/* Seller End-of-Day Reconciliation & Settlement Modal */}
-      <SellerDailySummaryModal
-        visible={dailySettlementModalOpen}
-        onClose={() => {
-          setDailySettlementModalOpen(false)
-          // Refresh performance stats
-          fetchMyPerformance({ period: myPerfPeriod })
-            .then((res) => {
-              if (res?.data) setMyPerformance(res.data)
-            })
-            .catch(() => null)
-        }}
-        currentUser={currentUser || null}
       />
     </ScrollView>
   )

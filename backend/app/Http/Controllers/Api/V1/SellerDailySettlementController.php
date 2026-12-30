@@ -225,6 +225,12 @@ class SellerDailySettlementController extends BaseApiController
      */
     public function reassignOrder(Request $request): JsonResponse
     {
+        $actor = $request->user();
+        $actorRole = strtoupper(trim((string) ($actor?->role ?? '')));
+        if (!in_array($actorRole, ['ADMIN', 'SUPER_ADMIN'], true)) {
+            return $this->errorResponse('Only Admin or Super Admin can reassign the seller on an order.', null, 403);
+        }
+
         $validated = $request->validate([
             'order_id'      => ['required', 'uuid', 'exists:orders,id'],
             'new_seller_id' => ['required', 'uuid', 'exists:users,id'],

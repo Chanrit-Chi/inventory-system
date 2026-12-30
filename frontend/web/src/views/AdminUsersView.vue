@@ -1831,7 +1831,7 @@ onMounted(() => {
                   <FlaskConical :size="13" class="text-warning" />
                   <span>Mark as Test / QA Account</span>
                 </span>
-                <span class="text-xs text-muted-foreground">Used for role testing. Excluded from live operational payroll, daily settlements, and business KPIs</span>
+                <span class="text-xs text-muted-foreground">Used for role testing. Excluded from live operational payroll and business KPIs</span>
               </div>
               <div class="flex items-center gap-2">
                 <span
@@ -1912,7 +1912,7 @@ onMounted(() => {
                   </span>
                 </div>
                 <p class="text-xs text-success-text/90 leading-relaxed">
-                  Hired on <span class="font-semibold">{{ fmtDateOnly(userForm.hire_date) }}</span> (over 3 months ago). 3-month probation has been completed naturally; sales incentives, commissions, and 13th-month accruals are fully active.
+                  Hired on <span class="font-semibold">{{ fmtDateOnly(userForm.hire_date) }}</span> (over 3 months ago). 3-month probation has been completed naturally; 13th-month accruals are fully active.
                 </p>
               </div>
             </div>
@@ -1933,7 +1933,7 @@ onMounted(() => {
                   Waive 3-Month Probation (Grant Full Benefits Immediately)
                 </label>
                 <p class="text-xs text-warning-text/90 leading-relaxed">
-                  Enable for special or senior hires to immediately unlock sales incentives, commissions, and 13th-month reserve accruals from Day 1 without waiting 3 months.
+                  Enable for special or senior hires to immediately unlock 13th-month reserve accruals from Day 1 without waiting 3 months.
                 </p>
               </div>
             </div>

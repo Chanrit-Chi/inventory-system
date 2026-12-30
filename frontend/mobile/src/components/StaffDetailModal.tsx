@@ -47,7 +47,7 @@ export interface StaffDetailModalProps {
   onStatusToggle?: (user: UserAccount) => void
 }
 
-type TabKey = 'profile' | 'performance' | 'incentives' | 'salary' | 'reserves'
+type TabKey = 'profile' | 'performance' | 'salary' | 'reserves'
 
 export const StaffDetailModal: React.FC<StaffDetailModalProps> = ({
   visible,
@@ -201,14 +201,12 @@ export const StaffDetailModal: React.FC<StaffDetailModalProps> = ({
 
     if (activeTab === 'performance') {
       loadPerformance()
-    } else if (activeTab === 'incentives') {
-      loadIncentives()
     } else if (activeTab === 'salary' && canViewSalaries) {
       loadSalaryHistory()
     } else if (activeTab === 'reserves' && canViewSalaries) {
       loadReserves()
     }
-  }, [visible, user, activeTab, canViewSalaries, loadPerformance, loadIncentives, loadSalaryHistory, loadReserves])
+  }, [visible, user, activeTab, canViewSalaries, loadPerformance, loadSalaryHistory, loadReserves])
 
   const toggleDateExpanded = (date: string) => {
     setExpandedDates((prev) => {
@@ -315,7 +313,6 @@ export const StaffDetailModal: React.FC<StaffDetailModalProps> = ({
                 [
                   { key: 'profile', label: 'Profile', icon: 'person-outline' },
                   { key: 'performance', label: 'Performance', icon: 'trending-up-outline' },
-                  { key: 'incentives', label: 'Incentives', icon: 'gift-outline' },
                   ...(canViewSalaries
                     ? [
                         { key: 'salary', label: 'Salary History', icon: 'cash-outline' },
@@ -561,26 +558,14 @@ export const StaffDetailModal: React.FC<StaffDetailModalProps> = ({
                       </View>
                     </View>
 
-                    <View style={[styles.twoColGrid, { marginTop: 8 }]}>
-                      <View style={styles.kpiCard}>
-                        <View style={styles.kpiHeaderRow}>
-                          <Ionicons name="pricetag-outline" size={15} color={tokens.colors.secondary} />
-                          <Text style={styles.kpiCardLabel}>AVG TICKET VALUE</Text>
-                        </View>
-                        <Text style={styles.kpiCardValue}>
-                          {formatCurrency(perfData?.summary?.avg_order_value ?? perfData?.avg_order_value)}
-                        </Text>
+                    <View style={[styles.kpiCard, { marginTop: 8 }]}>
+                      <View style={styles.kpiHeaderRow}>
+                        <Ionicons name="pricetag-outline" size={15} color={tokens.colors.secondary} />
+                        <Text style={styles.kpiCardLabel}>AVG TICKET VALUE</Text>
                       </View>
-
-                      <View style={styles.kpiCard}>
-                        <View style={styles.kpiHeaderRow}>
-                          <Ionicons name="gift-outline" size={15} color={tokens.colors.statusSuccess} />
-                          <Text style={styles.kpiCardLabel}>COMMISSION EARNED</Text>
-                        </View>
-                        <Text style={[styles.kpiCardValue, { color: tokens.colors.statusSuccess }]}>
-                          +{formatCurrency(perfData?.summary?.total_incentive ?? perfData?.total_incentive ?? (perfData as any)?.total_commission)}
-                        </Text>
-                      </View>
+                      <Text style={styles.kpiCardValue}>
+                        {formatCurrency(perfData?.summary?.avg_order_value ?? perfData?.avg_order_value)}
+                      </Text>
                     </View>
 
                     {Boolean(perfData?.channel_breakdown && perfData.channel_breakdown.length > 0) && (
@@ -621,145 +606,12 @@ export const StaffDetailModal: React.FC<StaffDetailModalProps> = ({
                               <Text style={{ fontSize: 13, fontWeight: '800', color: tokens.colors.onSurface }}>
                                 {formatCurrency(day.total_revenue)}
                               </Text>
-                              <Text style={{ fontSize: 11, fontWeight: '700', color: tokens.colors.statusSuccess }}>
-                                +{formatCurrency(day.total_incentive)} com.
-                              </Text>
                             </View>
                           </View>
                         ))
                       ) : (
                         <Text style={{ fontSize: 12.5, color: tokens.colors.secondary, paddingVertical: 8 }}>
                           No sales recorded in this period.
-                        </Text>
-                      )}
-                    </View>
-                  </>
-                )}
-              </View>
-            )}
-
-            {activeTab === 'incentives' && (
-              <View>
-                <View style={styles.periodPickerBar}>
-                  <TouchableOpacity
-                    style={styles.periodArrowBtn}
-                    onPress={() => {
-                      if (incMonth === 1) {
-                        setIncMonth(12)
-                        setIncYear((y) => y - 1)
-                      } else {
-                        setIncMonth((m) => m - 1)
-                      }
-                    }}
-                  >
-                    <Ionicons name="chevron-back" size={16} color={tokens.colors.onSurface} />
-                  </TouchableOpacity>
-                  <Text style={styles.periodPickerTitle}>
-                    Month {incMonth} / {incYear}
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.periodArrowBtn}
-                    onPress={() => {
-                      if (incMonth === 12) {
-                        setIncMonth(1)
-                        setIncYear((y) => y + 1)
-                      } else {
-                        setIncMonth((m) => m + 1)
-                      }
-                    }}
-                  >
-                    <Ionicons name="chevron-forward" size={16} color={tokens.colors.onSurface} />
-                  </TouchableOpacity>
-                </View>
-
-                {incLoading ? (
-                  <View style={styles.loadingBox}>
-                    <ActivityIndicator size="small" color={tokens.colors.primaryContainer} />
-                    <Text style={styles.loadingText}>Calculating commissions...</Text>
-                  </View>
-                ) : (
-                  <>
-                    <View style={styles.incentiveSummaryBanner}>
-                      <View style={{ flex: 1 }}>
-                         <Text style={styles.incentiveBannerLabel}>TOTAL COMMISSION EARNED</Text>
-                         <Text style={styles.incentiveBannerAmount}>
-                          +{formatCurrency(incData?.summary?.total_incentive ?? (incData as any)?.total_incentive)}
-                        </Text>
-                      </View>
-                      <View style={{ alignItems: 'flex-end' }}>
-                        <Text style={{ fontSize: 12, fontWeight: '700', color: tokens.colors.onSurface }}>
-                          {incData?.summary?.total_orders ?? (incData as any)?.total_orders ?? 0} Orders
-                        </Text>
-                        <Text style={{ fontSize: 11, color: tokens.colors.secondary }}>
-                          Sales: {formatCurrency(incData?.summary?.total_sales ?? (incData as any)?.total_sales)}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <View style={styles.tierInfoCard}>
-                      <Text style={styles.tierInfoTitle}>COMMISSION TIER RATES PER COMPLETED ORDER</Text>
-                      <Text style={styles.tierInfoText}>
-                        $1–30: $0.25 • $30–50: $0.50 • $50–60: $0.75 • $60–80: $1.00 • &gt;$80: $2.00
-                      </Text>
-                    </View>
-
-                    <View style={[styles.sectionCard, { marginTop: 14 }]}>
-                      <Text style={styles.cardSectionTitle}>DAILY COMMISSION BREAKDOWN</Text>
-                      {incData?.daily_breakdown && incData.daily_breakdown.length > 0 ? (
-                        incData.daily_breakdown.map((day) => {
-                          const isExpanded = expandedDates.has(day.date)
-                          return (
-                            <View key={day.date} style={styles.dayGroupContainer}>
-                              <TouchableOpacity
-                                style={styles.dayGroupHeader}
-                                onPress={() => toggleDateExpanded(day.date)}
-                                activeOpacity={0.7}
-                              >
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                                  <Ionicons
-                                    name={isExpanded ? 'chevron-down' : 'chevron-forward'}
-                                    size={14}
-                                    color={tokens.colors.secondary}
-                                  />
-                                  <Text style={{ fontSize: 13, fontWeight: '700', color: tokens.colors.onSurface }}>
-                                    {new Date(day.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
-                                  </Text>
-                                  <View style={styles.orderCountBadge}>
-                                    <Text style={styles.orderCountBadgeText}>{day.order_count} orders</Text>
-                                  </View>
-                                </View>
-                                <Text style={{ fontSize: 13, fontWeight: '800', color: tokens.colors.statusSuccess }}>
-                                  +{formatCurrency(day.total_incentive)}
-                                </Text>
-                              </TouchableOpacity>
-
-                              {Boolean(isExpanded) && (
-                                <View style={styles.dayOrdersList}>
-                                  {day.orders.map((ord) => (
-                                    <View key={ord.id} style={styles.orderItemRow}>
-                                      <View style={{ flex: 1 }}>
-                                        <Text style={{ fontSize: 12, fontWeight: '700', color: tokens.colors.onSurface }}>
-                                          #{ord.order_number} • {ord.customer_name}
-                                        </Text>
-                                        <Text style={{ fontSize: 10.5, color: tokens.colors.secondary }}>
-                                          {ord.channel_name} • Order: {formatCurrency(ord.total_amount)}
-                                        </Text>
-                                      </View>
-                                      <View style={{ alignItems: 'flex-end' }}>
-                                        <Text style={{ fontSize: 12, fontWeight: '800', color: tokens.colors.statusSuccess }}>
-                                          +{formatCurrency(ord.incentive)}
-                                        </Text>
-                                      </View>
-                                    </View>
-                                  ))}
-                                </View>
-                              )}
-                            </View>
-                          )
-                        })
-                      ) : (
-                        <Text style={{ fontSize: 12.5, color: tokens.colors.secondary, paddingVertical: 8 }}>
-                          No commission earned in this month.
                         </Text>
                       )}
                     </View>

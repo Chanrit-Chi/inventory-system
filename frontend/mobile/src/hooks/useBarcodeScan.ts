@@ -55,6 +55,7 @@ export function useBarcodeScan(options: UseBarcodeScanOptions = {}) {
   const [lastFeedback, setLastFeedback] = useState<ScanFeedback | null>(null)
   const lastScannedCode = useRef<string>('')
   const lastScannedTime = useRef<number>(0)
+  const openedPickerFromScannerRef = useRef<boolean>(false)
 
   useEffect(() => {
     preloadScannerSounds()
@@ -97,9 +98,16 @@ export function useBarcodeScan(options: UseBarcodeScanOptions = {}) {
   }, [clearSuggestions])
 
   const closePicker = useCallback(() => {
+    openedPickerFromScannerRef.current = false
     setPickerOpen(false)
     setPickerProduct(null)
     setPickerVariants([])
+  }, [])
+
+  const consumePickerFromScanner = useCallback(() => {
+    const wasFromScanner = openedPickerFromScannerRef.current
+    openedPickerFromScannerRef.current = false
+    return wasFromScanner
   }, [])
 
   const clearFeedback = useCallback(() => {
@@ -253,6 +261,7 @@ export function useBarcodeScan(options: UseBarcodeScanOptions = {}) {
 
       setPickerProduct(item.product)
       setPickerVariants(sortedVariants)
+      openedPickerFromScannerRef.current = true
       setScannerOpen(false)
       setPickerOpen(true)
 
@@ -344,6 +353,7 @@ export function useBarcodeScan(options: UseBarcodeScanOptions = {}) {
 
           setPickerProduct(result.product)
           setPickerVariants(sortedVariants)
+          openedPickerFromScannerRef.current = true
           setScannerOpen(false)
           setPickerOpen(true)
 
@@ -428,6 +438,7 @@ export function useBarcodeScan(options: UseBarcodeScanOptions = {}) {
     pickerVariants,
     setPickerVariants,
     closePicker,
+    consumePickerFromScanner,
     suggestions,
     suggestionsQuery,
     selectSuggestion,

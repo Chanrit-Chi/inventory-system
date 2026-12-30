@@ -44,7 +44,7 @@ export const StaffPerformanceCard: React.FC<StaffPerformanceCardProps> = ({
   const periodLabel =
     period === 'today' ? "Today's Shift" : period === '7d' ? 'Last 7 Days' : 'This Month'
 
-  const displaySubtitle = subtitle || `${periodLabel} • Sales, Orders & Commission`
+  const displaySubtitle = subtitle || `${periodLabel} • Sales & Orders`
 
   const salesRevenue = performance
     ? (performance.summary?.total_revenue ?? performance.total_revenue ?? (performance as any)?.total_sales ?? 0)
@@ -130,7 +130,7 @@ export const StaffPerformanceCard: React.FC<StaffPerformanceCardProps> = ({
         })}
       </View>
 
-      {/* 4. 3-Column Metrics (Sales, Orders, Commission) */}
+      {/* 4. 2-Column Metrics (Sales, Orders) */}
       <View style={styles.metricsContainer}>
         <View style={styles.metricCol}>
           <Text style={styles.metricLabel} numberOfLines={1}>
@@ -159,22 +159,6 @@ export const StaffPerformanceCard: React.FC<StaffPerformanceCardProps> = ({
             minimumFontScale={0.75}
           >
             {ordersCount}
-          </Text>
-        </View>
-
-        <View style={styles.metricDivider} />
-
-        <View style={styles.metricCol}>
-          <Text style={styles.metricLabel} numberOfLines={1}>
-            {commissionLabel}
-          </Text>
-          <Text
-            style={[styles.metricValue, styles.commissionValue]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.75}
-          >
-            +${incentiveAmount.toFixed(2)}
           </Text>
         </View>
       </View>

@@ -43,6 +43,10 @@ jest.mock('expo-clipboard', () => ({
   setStringAsync: jest.fn().mockResolvedValue(true),
 }))
 
+jest.mock('expo-image', () => ({
+  Image: (props: any) => ({ type: 'Image', props }),
+}))
+
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: (props: any) => ({ type: 'SafeAreaView', props }),
 }))
