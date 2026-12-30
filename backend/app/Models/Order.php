@@ -183,6 +183,11 @@ class Order extends Model
         return $this->hasMany(Payment::class, 'order_id');
     }
 
+    public function returns(): HasMany
+    {
+        return $this->hasMany(OrderReturn::class, 'order_id')->orderBy('created_at', 'desc');
+    }
+
     public function scopeByStatus($query, string $status)
     {
         return $query->where('status', $status);

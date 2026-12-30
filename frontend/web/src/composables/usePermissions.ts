@@ -177,6 +177,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
   ],
   SELLER: [
     'pos:checkout',
+    'orders:cancel',
     'inventory:scan',
     'quotations:create',
     'invoices:view',

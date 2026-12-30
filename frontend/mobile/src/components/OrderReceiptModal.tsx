@@ -29,6 +29,10 @@ import { PrinterPickerModal } from './PrinterPickerModal'
 import { SellerPickerModal } from './pos/SellerPickerModal'
 import { useToast } from '../context/ToastContext'
 import { useAuth } from '../context/AuthContext'
+import { usePermissions } from '../hooks/usePermissions'
+import { useQueryClient } from '@tanstack/react-query'
+import { queryKeys } from '../api/queryKeys'
+import { PartialCancelModal } from './order/PartialCancelModal'
 import ViewShot, { captureRef } from 'react-native-view-shot'
 import * as Sharing from 'expo-sharing'
 
@@ -75,9 +79,13 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
 }) => {
   const { showToast } = useToast()
   const { currentUser } = useAuth()
+  const { can } = usePermissions()
+  const queryClient = useQueryClient()
+  const canCancelOrder = can('orders:cancel')
   const canReassignSeller = ['ADMIN', 'SUPER_ADMIN'].includes(
     String(currentUser?.role || '').trim().toUpperCase()
   )
+  const [showPartialCancelModal, setShowPartialCancelModal] = useState(false)
   const bounceAnim = useRef(new Animated.Value(0)).current
   const [localOrder, setLocalOrder] = useState<Order | null>(order)
   const [isUpdating, setIsUpdating] = useState(false)
@@ -623,19 +631,35 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
                         </>
                       )}
                     </TouchableOpacity>
-                  ) : !isCancelled ? (
-                    <TouchableOpacity
-                      style={styles.cancelOrderOutlineBtn}
-                      onPress={handleOpenCancelModal}
-                      disabled={isUpdating}
-                      activeOpacity={0.7}
-                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                      accessibilityRole="button"
-                      accessibilityLabel="Cancel Order"
-                    >
-                      <Ionicons name="close-circle-outline" size={13} color={tokens.colors.statusError} />
-                      <Text style={styles.cancelOrderText}>Cancel</Text>
-                    </TouchableOpacity>
+                  ) : !isCancelled && canCancelOrder ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                      {items.length > 0 && (
+                        <TouchableOpacity
+                          testID="btn-partial-cancel-order"
+                          style={styles.partialCancelOutlineBtn}
+                          onPress={() => setShowPartialCancelModal(true)}
+                          disabled={isUpdating}
+                          activeOpacity={0.7}
+                          accessibilityRole="button"
+                          accessibilityLabel="Partial Cancel Order"
+                        >
+                          <Ionicons name="return-up-back-outline" size={13} color="#B45309" />
+                          <Text style={styles.partialCancelText}>Partial</Text>
+                        </TouchableOpacity>
+                      )}
+                      <TouchableOpacity
+                        style={styles.cancelOrderOutlineBtn}
+                        onPress={handleOpenCancelModal}
+                        disabled={isUpdating}
+                        activeOpacity={0.7}
+                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                        accessibilityRole="button"
+                        accessibilityLabel="Cancel Order"
+                      >
+                        <Ionicons name="close-circle-outline" size={13} color={tokens.colors.statusError} />
+                        <Text style={styles.cancelOrderText}>Cancel</Text>
+                      </TouchableOpacity>
+                    </View>
                   ) : null}
                 </View>
               </View>
@@ -665,6 +689,35 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
               sellerName={activeOrder.seller?.name}
               cashierName={activeOrder.user?.name}
             />
+
+            {/* Returned Items Audit Section */}
+            {Boolean(activeOrder.returns && activeOrder.returns.length > 0) && (
+              <View style={styles.returnedSectionCard}>
+                <View style={styles.returnedSectionHeader}>
+                  <Ionicons name="return-up-back-outline" size={15} color="#B45309" />
+                  <Text style={styles.returnedSectionTitle}>
+                    Returned Items ({activeOrder.returns?.length})
+                  </Text>
+                </View>
+                {(activeOrder.returns || []).map((ret) => (
+                  <View key={ret.id} style={styles.returnedRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.returnedItemTitle}>
+                        {ret.quantity_returned}× {ret.product_name}
+                        {ret.variant_label ? ` (${ret.variant_label})` : ret.sku ? ` (${ret.sku})` : ''}
+                      </Text>
+                      <Text style={styles.returnedItemMeta}>
+                        {ret.reason}
+                        {ret.cancelled_by_user?.name ? ` • by ${ret.cancelled_by_user.name}` : ''}
+                      </Text>
+                    </View>
+                    <Text style={styles.returnedItemAmount}>
+                      -${Number(ret.line_refund || 0).toFixed(2)}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
 
             {/* Secondary Actions: Print & Share (Outside the receipt capture) */}
             {Boolean(!isCapturing) && (
@@ -1130,6 +1183,22 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
         </View>
       </SafeAreaView>
 
+      {/* Partial Cancel / Return Modal */}
+      <PartialCancelModal
+        visible={showPartialCancelModal}
+        order={activeOrder}
+        onClose={() => setShowPartialCancelModal(false)}
+        onSuccess={(updatedOrder, message) => {
+          setLocalOrder(updatedOrder)
+          showToast(message || 'Partial cancellation saved and stock restored.', 'success')
+          queryClient.invalidateQueries({ queryKey: queryKeys.orders.all })
+          queryClient.invalidateQueries({ queryKey: queryKeys.products.all })
+          queryClient.invalidateQueries({ queryKey: queryKeys.inventory.all })
+          queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all })
+        }}
+        onError={(msg) => showToast(msg, 'error')}
+      />
+
       {/* Seller Picker for Editing Order (Admin / Super Admin Only) */}
       {Boolean(canReassignSeller) && (
         <SellerPickerModal
@@ -1343,6 +1412,68 @@ const styles = StyleSheet.create({
     color: tokens.colors.statusError,
     fontSize: 11,
     fontWeight: '700',
+  },
+  partialCancelOutlineBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: tokens.borderRadius.pill,
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+  },
+  partialCancelText: {
+    color: '#B45309',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  returnedSectionCard: {
+    marginTop: 12,
+    marginHorizontal: 14,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    gap: 8,
+  },
+  returnedSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  returnedSectionTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#92400E',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  returnedRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: '#FEF3C7',
+  },
+  returnedItemTitle: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: tokens.colors.onBackground,
+  },
+  returnedItemMeta: {
+    fontSize: 11,
+    color: '#92400E',
+    marginTop: 1,
+  },
+  returnedItemAmount: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: tokens.colors.statusError,
   },
   voidOrderOutlineBtn: {
     flexDirection: 'row',

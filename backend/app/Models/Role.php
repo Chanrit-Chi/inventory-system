@@ -92,6 +92,7 @@ class Role extends Model
         ],
         'SELLER' => [
             'pos:checkout',
+            'orders:cancel',
             'inventory:scan',
             'quotations:create',
             'invoices:view',

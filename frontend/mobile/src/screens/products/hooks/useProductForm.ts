@@ -601,6 +601,52 @@ export function useProductForm({
     )
   }
 
+  // Batch copy base cost & selling price to all configured variants
+  const handleBatchApplyBasePricesToAll = () => {
+    if (variantsFields.length === 0) {
+      Alert.alert('No Variants', 'Please generate or add variants first.')
+      return
+    }
+    const rawBuy = parseFloat(String(getValues('purchase_price') || ''))
+    const rawSell = parseFloat(String(getValues('selling_price') || ''))
+    if (isNaN(rawSell) || rawSell <= 0) {
+      Alert.alert('Invalid Base Price', 'Please enter a Base Price greater than $0.00 first.')
+      return
+    }
+    const hasValidCost = !isNaN(rawBuy) && rawBuy >= 0
+    const sellStr = rawSell.toFixed(2)
+    const costStr = hasValidCost ? rawBuy.toFixed(2) : ''
+
+    const message = hasValidCost
+      ? `Set selling price to $${sellStr} and cost to $${costStr} for all ${variantsFields.length} variants?`
+      : `Set selling price to $${sellStr} for all ${variantsFields.length} variants?`
+
+    Alert.alert(
+      'Apply Base Price to All Variants?',
+      message,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Apply to All',
+          onPress: () => {
+            variantsFields.forEach((_, idx) => {
+              setValue(`variantsList.${idx}.priceOverride`, sellStr)
+              if (hasValidCost) {
+                setValue(`variantsList.${idx}.costOverride`, costStr)
+              }
+            })
+            Alert.alert(
+              'Prices Updated',
+              hasValidCost
+                ? `Applied cost ($${costStr}) & price ($${sellStr}) to all ${variantsFields.length} variants.`
+                : `Applied price ($${sellStr}) to all ${variantsFields.length} variants.`
+            )
+          },
+        },
+      ]
+    )
+  }
+
   const handleConfirmRemoveVariant = (vIdx: number) => {
     if (vIdx < 0 || vIdx >= variantsFields.length) return
     const target = variantsFields[vIdx]
@@ -1008,6 +1054,7 @@ export function useProductForm({
     handleRemoveValueFromAttribute,
     handleGenerateMatrix,
     handleBatchApplyStockToAll,
+    handleBatchApplyBasePricesToAll,
     variantScannerOpen,
     setVariantScannerOpen,
     simpleBarcodeScannerOpen,

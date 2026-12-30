@@ -114,6 +114,7 @@ export function ProductFormModal({
     removeVariant,
     handleConfirmRemoveVariant,
     handleBatchApplyStockToAll,
+    handleBatchApplyBasePricesToAll,
   } = form
   const { height: windowHeight } = useWindowDimensions()
   const sheetHeight = Math.round(windowHeight * 0.90)
@@ -683,30 +684,55 @@ export function ProductFormModal({
                   {/* Variant Matrix Table */}
                   {Boolean(variantsFields.length > 0) && (
                     <View style={styles.matrixContainer}>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                        <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 6 }}>
+                        <View style={{ flexShrink: 1 }}>
                           <Text style={styles.matrixTitle}>Variants ({variantsFields.length})</Text>
                         </View>
-                        <TouchableOpacity
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            gap: 4,
-                            backgroundColor: '#EFF6FF',
-                            borderColor: '#BFDBFE',
-                            borderWidth: 1,
-                            paddingHorizontal: 8,
-                            paddingVertical: 5,
-                            borderRadius: 6,
-                          }}
-                          onPress={handleBatchApplyStockToAll}
-                          activeOpacity={0.7}
-                        >
-                          <Ionicons name="copy-outline" size={12} color="#2563EB" />
-                          <Text style={{ fontSize: 11, fontWeight: '700', color: '#2563EB' }}>
-                            Apply to All
-                          </Text>
-                        </TouchableOpacity>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          {Boolean(handleBatchApplyBasePricesToAll) && (
+                            <TouchableOpacity
+                              testID="btn-apply-base-price-all"
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 4,
+                                backgroundColor: '#FFF7ED',
+                                borderColor: '#FDBA74',
+                                borderWidth: 1,
+                                paddingHorizontal: 8,
+                                paddingVertical: 5,
+                                borderRadius: 6,
+                              }}
+                              onPress={handleBatchApplyBasePricesToAll}
+                              activeOpacity={0.7}
+                            >
+                              <Ionicons name="sync-outline" size={12} color="#C2410C" />
+                              <Text style={{ fontSize: 11, fontWeight: '700', color: '#C2410C' }}>
+                                Sync Base Price
+                              </Text>
+                            </TouchableOpacity>
+                          )}
+                          <TouchableOpacity
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 4,
+                              backgroundColor: '#EFF6FF',
+                              borderColor: '#BFDBFE',
+                              borderWidth: 1,
+                              paddingHorizontal: 8,
+                              paddingVertical: 5,
+                              borderRadius: 6,
+                            }}
+                            onPress={handleBatchApplyStockToAll}
+                            activeOpacity={0.7}
+                          >
+                            <Ionicons name="copy-outline" size={12} color="#2563EB" />
+                            <Text style={{ fontSize: 11, fontWeight: '700', color: '#2563EB' }}>
+                              Apply Stock
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
                       </View>
 
                       {variantsFields.map((v, vIdx) => (

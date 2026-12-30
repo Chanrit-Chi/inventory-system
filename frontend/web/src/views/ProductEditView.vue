@@ -18,6 +18,7 @@ import {
   Info,
   Loader2,
   AlertTriangle,
+  RefreshCw,
 } from 'lucide-vue-next'
 import {
   Button,
@@ -26,6 +27,12 @@ import {
   Switch,
   Card,
   ImageUploader,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
 } from '@/components/ui'
 import ProductOptionsEditor, { type ProductOptionItem } from '@/components/products/ProductOptionsEditor.vue'
 import { sortAttributeValues, sortVariants } from '@/utils/variantSort'
@@ -54,6 +61,11 @@ const form = ref({
 
 const customOptions = ref<ProductOptionItem[]>([])
 const batchStockValue = ref<number>(0)
+const originalBaseCost = ref<number | null>(null)
+const originalBasePrice = ref<number | null>(null)
+const showSyncPriceDialog = ref(false)
+const syncPromptNeedsCost = ref(false)
+const syncPromptNeedsPrice = ref(false)
 
 function getSortedAttrValues(attr: Attribute) {
   return sortAttributeValues(attr.values as any[], attr.name)
@@ -66,6 +78,59 @@ function applyBatchStockToAll() {
     quantity_on_hand: qty,
   }))
   toast.success(`Applied stock (${qty}) to all ${variantRows.value.length} variation(s).`)
+}
+
+function applyBaseCostToAll(silent = false) {
+  const cost = parseFloat(form.value.purchase_price)
+  if (isNaN(cost) || cost < 0) {
+    if (!silent) toast.error('Enter a valid Base Cost first.')
+    return
+  }
+  const formatted = Number(cost.toFixed(2))
+  variantRows.value = variantRows.value.map(v => ({
+    ...v,
+    cost_price: formatted,
+  }))
+  if (!silent) {
+    toast.success(`Applied base cost ($${formatted.toFixed(2)}) to all ${variantRows.value.length} variation(s).`)
+  }
+}
+
+function applyBasePriceToAll(silent = false) {
+  const price = parseFloat(form.value.selling_price)
+  if (isNaN(price) || price <= 0) {
+    if (!silent) toast.error('Enter a valid Base Selling Price greater than $0.00 first.')
+    return
+  }
+  const formatted = Number(price.toFixed(2))
+  variantRows.value = variantRows.value.map(v => ({
+    ...v,
+    selling_price: formatted,
+  }))
+  if (!silent) {
+    toast.success(`Applied base price ($${formatted.toFixed(2)}) to all ${variantRows.value.length} variation(s).`)
+  }
+}
+
+function applyBasePricesToAll() {
+  const cost = parseFloat(form.value.purchase_price)
+  const price = parseFloat(form.value.selling_price)
+  if (isNaN(cost) || cost < 0) {
+    toast.error('Enter a valid Base Cost first.')
+    return
+  }
+  if (isNaN(price) || price <= 0) {
+    toast.error('Enter a valid Base Selling Price greater than $0.00 first.')
+    return
+  }
+  const fCost = Number(cost.toFixed(2))
+  const fPrice = Number(price.toFixed(2))
+  variantRows.value = variantRows.value.map(v => ({
+    ...v,
+    cost_price: fCost,
+    selling_price: fPrice,
+  }))
+  toast.success(`Applied base cost ($${fCost.toFixed(2)}) & price ($${fPrice.toFixed(2)}) to all ${variantRows.value.length} variation(s).`)
 }
 
 const grossProfit = computed(() => {
@@ -475,6 +540,8 @@ async function loadProduct() {
         description: prod.description || '',
         is_active: prod.is_active ?? true,
       }
+      originalBaseCost.value = prod.purchase_price !== undefined ? (parseFloat(String(prod.purchase_price)) || 0) : null
+      originalBasePrice.value = prod.selling_price !== undefined ? (parseFloat(String(prod.selling_price)) || 0) : null
 
       // Hydrate custom_options (supports array or object map)
       const rawOpts = (prod as any).custom_options
@@ -531,6 +598,41 @@ async function save() {
     toast.error('Selling price must be greater than $0.00.')
     return
   }
+
+  // Smart safety net: if base cost/price changed and all variants still match old base value, ask to replicate
+  if (form.value.product_type === 'VARIABLE' && variantRows.value.length > 0) {
+    const costChangedAndSynced =
+      originalBaseCost.value !== null &&
+      Math.abs(pPrice - originalBaseCost.value) > 0.005 &&
+      variantRows.value.every(v => Math.abs((parseFloat(String(v.cost_price)) || 0) - originalBaseCost.value!) <= 0.005)
+    const priceChangedAndSynced =
+      originalBasePrice.value !== null &&
+      Math.abs(sPrice - originalBasePrice.value) > 0.005 &&
+      variantRows.value.every(v => Math.abs((parseFloat(String(v.selling_price)) || 0) - originalBasePrice.value!) <= 0.005)
+
+    if (costChangedAndSynced || priceChangedAndSynced) {
+      syncPromptNeedsCost.value = costChangedAndSynced
+      syncPromptNeedsPrice.value = priceChangedAndSynced
+      showSyncPriceDialog.value = true
+      return
+    }
+  }
+
+  await executeSave()
+}
+
+async function confirmSyncAndSave(applySync: boolean) {
+  showSyncPriceDialog.value = false
+  if (applySync) {
+    if (syncPromptNeedsCost.value) applyBaseCostToAll(true)
+    if (syncPromptNeedsPrice.value) applyBasePriceToAll(true)
+  }
+  await executeSave()
+}
+
+async function executeSave() {
+  const pPrice = parseFloat(form.value.purchase_price)
+  const sPrice = parseFloat(form.value.selling_price)
 
   const payload: any = {
     name: form.value.name.trim(),
@@ -1120,6 +1222,18 @@ defineExpose({
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
+            <Button
+              v-if="variantRows.length > 0"
+              id="btn-apply-base-prices"
+              type="button"
+              variant="outline"
+              size="sm"
+              class="h-7.5 px-2.5 text-xs gap-1.5 border-cta/50 text-primary hover:bg-cta-muted"
+              @click="applyBasePricesToAll"
+            >
+              <RefreshCw :size="12" />
+              <span>Apply Base Cost &amp; Price</span>
+            </Button>
             <div v-if="variantRows.length > 0" class="flex items-center gap-1.5 pr-2 border-r border-border">
               <span class="text-xs text-muted-foreground whitespace-nowrap">Batch Stock:</span>
               <Input
@@ -1207,8 +1321,34 @@ defineExpose({
                   <th class="px-2.5 py-2 min-w-[110px]">Variant</th>
                   <th class="px-2.5 py-2 min-w-[140px]">SKU</th>
                   <th class="px-2.5 py-2 min-w-[180px]">Barcode *</th>
-                  <th class="px-2.5 py-2 text-right w-24 font-mono">Cost ($)</th>
-                  <th class="px-2.5 py-2 text-right w-24 font-mono">Price ($)</th>
+                  <th class="px-2.5 py-2 text-right w-28 font-mono">
+                    <div class="flex flex-col items-end gap-0.5">
+                      <span>Cost ($)</span>
+                      <button
+                        type="button"
+                        class="inline-flex items-center gap-0.5 text-[10px] font-sans font-semibold text-primary hover:underline cursor-pointer"
+                        title="Apply Base Cost to all variants"
+                        @click="applyBaseCostToAll()"
+                      >
+                        <RefreshCw :size="9" />
+                        <span>Apply all</span>
+                      </button>
+                    </div>
+                  </th>
+                  <th class="px-2.5 py-2 text-right w-28 font-mono">
+                    <div class="flex flex-col items-end gap-0.5">
+                      <span>Price ($)</span>
+                      <button
+                        type="button"
+                        class="inline-flex items-center gap-0.5 text-[10px] font-sans font-semibold text-primary hover:underline cursor-pointer"
+                        title="Apply Base Selling Price to all variants"
+                        @click="applyBasePriceToAll()"
+                      >
+                        <RefreshCw :size="9" />
+                        <span>Apply all</span>
+                      </button>
+                    </div>
+                  </th>
                   <th class="px-2.5 py-2 text-right w-20 font-mono">Stock</th>
                   <th class="px-2.5 py-2 text-right w-20 font-mono">Reorder</th>
                   <th class="px-2.5 py-2 text-center w-24">Status</th>
@@ -1383,5 +1523,35 @@ defineExpose({
         </Button>
       </div>
     </template>
+
+    <!-- Smart Base Price Replication Prompt -->
+    <Dialog :open="showSyncPriceDialog" @update:open="(val) => { showSyncPriceDialog = val }">
+      <DialogContent class="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle class="font-display flex items-center gap-2">
+            <RefreshCw :size="17" class="text-primary" />
+            <span>Update All Variant Prices?</span>
+          </DialogTitle>
+          <DialogDescription class="text-xs">
+            You changed the base
+            <strong v-if="syncPromptNeedsCost && syncPromptNeedsPrice">cost (${{ (parseFloat(form.purchase_price) || 0).toFixed(2) }}) and price (${{ (parseFloat(form.selling_price) || 0).toFixed(2) }})</strong>
+            <strong v-else-if="syncPromptNeedsPrice">selling price (${{ (parseFloat(form.selling_price) || 0).toFixed(2) }})</strong>
+            <strong v-else>cost (${{ (parseFloat(form.purchase_price) || 0).toFixed(2) }})</strong>,
+            and all {{ variantRows.length }} variants still match the previous base value. Apply to all variants too?
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter class="gap-2 sm:gap-2 mt-2">
+          <Button variant="outline" size="sm" @click="showSyncPriceDialog = false">
+            Cancel
+          </Button>
+          <Button variant="secondary" size="sm" @click="confirmSyncAndSave(false)">
+            Keep Variant Prices
+          </Button>
+          <Button variant="primary" size="sm" @click="confirmSyncAndSave(true)">
+            Apply to All &amp; Save
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>
 </template>

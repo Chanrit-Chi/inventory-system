@@ -48,6 +48,37 @@ export interface SalesChannel {
   is_active: boolean
 }
 
+export interface OrderReturn {
+  id: string
+  order_id: string
+  order_item_id?: string | null
+  product_id?: string | null
+  variant_id?: string | null
+  product_name: string
+  sku?: string | null
+  variant_label?: string | null
+  quantity_returned: number
+  unit_price: number | string
+  line_refund: number | string
+  order_refund_total: number | string
+  discount_before?: number | string
+  discount_after?: number | string
+  delivery_refunded?: number | string
+  tax_refunded?: number | string
+  reason: string
+  cancelled_by?: string | null
+  cancelled_by_user?: { id: string; name: string; role?: string } | null
+  created_at: string
+}
+
+export interface PartialCancelPayload {
+  items: Array<{ order_item_id: string; quantity: number }>
+  discount_mode: 'prorate' | 'remove' | 'keep' | 'manual'
+  new_discount?: number
+  refund_delivery: boolean
+  reason: string
+}
+
 export interface Order {
   id: string
   order_number: string
@@ -56,6 +87,8 @@ export interface Order {
   status: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'CANCELLED' | string
   subtotal: number | string
   discount: number | string
+  tax_rate?: number | string
+  tax_amount?: number | string
   delivery_cost: number | string
   total_amount: number | string
   notes?: string | null
@@ -69,6 +102,7 @@ export interface Order {
     address?: string | null
   } | null
   items?: OrderItem[]
+  returns?: OrderReturn[]
   payments?: Payment[]
   user?: { id: string; name: string } | null
   seller?: { id: string; name: string } | null
@@ -192,6 +226,32 @@ export const useOrderStore = defineStore('orders', () => {
     }
   }
 
+  async function partialCancelOrder(id: string, payload: PartialCancelPayload) {
+    detailLoading.value = true
+    error.value = null
+    try {
+      const res = await api.post(`/orders/${id}/partial-cancel`, payload)
+      const updated = res.data.data
+      if (selectedOrder.value && selectedOrder.value.id === id) {
+        selectedOrder.value = updated
+      }
+      const idx = orders.value.findIndex(o => o.id === id)
+      if (idx !== -1) {
+        orders.value[idx] = updated
+      }
+      return { data: updated as Order, message: String(res.data.message || '') }
+    } catch (e: unknown) {
+      if (e instanceof ApiError) {
+        error.value = e.message
+      } else {
+        error.value = e instanceof Error ? e.message : 'Failed to partially cancel order.'
+      }
+      throw e
+    } finally {
+      detailLoading.value = false
+    }
+  }
+
   function clearSelectedOrder() {
     selectedOrder.value = null
   }
@@ -209,6 +269,7 @@ export const useOrderStore = defineStore('orders', () => {
     fetchOrders,
     fetchOrder,
     updateOrderStatus,
+    partialCancelOrder,
     clearSelectedOrder,
   }
 })

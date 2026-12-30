@@ -4,20 +4,25 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Api\BaseApiController;
 use App\Http\Requests\Api\V1\CheckoutRequest;
+use App\Enums\MovementType;
 use App\Models\Order;
+use App\Models\OrderReturn;
 use App\Models\Payment;
 use App\Services\CheckoutService;
+use App\Services\TelegramNotificationService;
 use App\Models\StockMovement;
 use App\Models\Customer;
 use App\Models\StoreSetting;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class OrderController extends BaseApiController
 {
     public function __construct(
-        private readonly CheckoutService $checkoutService
+        private readonly CheckoutService $checkoutService,
+        private readonly TelegramNotificationService $telegramService
     ) {}
 
     /**
@@ -25,7 +30,15 @@ class OrderController extends BaseApiController
      */
     public function index(Request $request): JsonResponse
     {
-        $query = Order::with(['customer', 'channel', 'items.product', 'items.variant.attributeValues.attribute', 'user:id,name', 'seller:id,name'])
+        $query = Order::with([
+            'customer',
+            'channel',
+            'items.product',
+            'items.variant.attributeValues.attribute',
+            'returns.cancelledByUser:id,name,role',
+            'user:id,name',
+            'seller:id,name',
+        ])
             ->whereNull('deleted_at');
 
         if ($request->filled('status')) {
@@ -114,9 +127,12 @@ class OrderController extends BaseApiController
         $order = Order::with([
             'customer',
             'channel',
+            'items.product',
             'items.variant.attributeValues.attribute',
+            'returns.cancelledByUser:id,name,role',
             'payments',
             'user:id,name',
+            'seller:id,name,role',
         ])->findOrFail($id);
 
         return $this->successResponse($order);
@@ -134,6 +150,7 @@ class OrderController extends BaseApiController
             'channel',
             'items.product',
             'items.variant.attributeValues.attribute',
+            'returns.cancelledByUser:id,name,role',
             'payments',
             'user:id,name',
             'seller:id,name',
@@ -393,9 +410,335 @@ class OrderController extends BaseApiController
         $order->save();
 
         return $this->successResponse(
-            $order->loadMissing(['customer', 'channel', 'items.variant.attributeValues.attribute', 'payments', 'user:id,name', 'seller:id,name,role']),
+            $order->loadMissing(['customer', 'channel', 'items.product', 'items.variant.attributeValues.attribute', 'returns.cancelledByUser:id,name,role', 'payments', 'user:id,name', 'seller:id,name,role']),
             'Order updated successfully.'
         );
+    }
+
+    /**
+     * POST /api/v1/orders/{id}/partial-cancel
+     * Return/cancel selected line items (full or partial qty) on a COMPLETED or PENDING order.
+     * Restores stock directly via RETURN movements, updates order totals/payments cleanly,
+     * deletes fully-returned order_items rows while archiving immutable records in order_returns,
+     * and sends 1 Telegram notification.
+     */
+    public function partialCancel(Request $request, string $id): JsonResponse
+    {
+        $user = $request->user();
+        $canCancel = $user && (
+            strtoupper(trim((string) $user->role)) === 'SUPER_ADMIN'
+            || (method_exists($user, 'hasPermission') && (
+                $user->hasPermission('orders:cancel')
+                || $user->hasPermission('orders:*')
+                || $user->hasPermission('sales:*')
+                || $user->hasPermission('*')
+            ))
+        );
+
+        if (!$canCancel) {
+            return $this->errorResponse(
+                'Unauthorized to cancel order items. orders:cancel permission required.',
+                null,
+                403
+            );
+        }
+
+        $validated = $request->validate([
+            'items'                 => ['required', 'array', 'min:1'],
+            'items.*.order_item_id' => ['required', 'string', 'uuid', 'distinct'],
+            'items.*.quantity'      => ['required', 'integer', 'min:1'],
+            'discount_mode'         => ['nullable', 'string', 'in:prorate,remove,keep,manual'],
+            'new_discount'          => ['nullable', 'numeric', 'min:0'],
+            'refund_delivery'       => ['nullable', 'boolean'],
+            'reason'                => ['required', 'string', 'max:500'],
+        ]);
+
+        $reason = trim((string) $validated['reason']);
+        if ($reason === '') {
+            return $this->errorResponse('A cancellation reason is required.', null, 422);
+        }
+
+        $telegramData = null;
+
+        $result = DB::transaction(function () use ($validated, $reason, $user, $id, &$telegramData) {
+            $order = Order::where('id', $id)
+                ->lockForUpdate()
+                ->with(['items.product', 'items.variant.attributeValues.attribute', 'payments', 'customer', 'channel', 'seller:id,name,role', 'user:id,name'])
+                ->findOrFail($id);
+
+            $currentStatus = strtolower($order->status instanceof \App\Enums\OrderStatus ? $order->status->value : (string) $order->status);
+            if (!in_array($currentStatus, ['completed', 'pending'], true)) {
+                return $this->errorResponse(
+                    "Cannot partially cancel an order with status '{$currentStatus}'.",
+                    null,
+                    422
+                );
+            }
+
+            $itemsById = $order->items->keyBy('id');
+            $returnRequests = [];
+            foreach ($validated['items'] as $reqItem) {
+                $itemId = $reqItem['order_item_id'];
+                if (!$itemsById->has($itemId)) {
+                    return $this->errorResponse(
+                        'One or more selected items do not belong to this order.',
+                        null,
+                        422
+                    );
+                }
+                $orderItem = $itemsById->get($itemId);
+                $qty = (int) $reqItem['quantity'];
+                if ($qty > (int) $orderItem->quantity) {
+                    return $this->errorResponse(
+                        "Cannot return {$qty} units when only {$orderItem->quantity} remain on line item.",
+                        null,
+                        422
+                    );
+                }
+                $returnRequests[$itemId] = $qty;
+            }
+
+            $oldSubtotal  = round((float) $order->items->sum(fn ($it) => (float) $it->unit_price * (int) $it->quantity), 2);
+            $oldDiscount  = round((float) ($order->discount ?? $order->discount_amount ?? 0), 2);
+            $oldDelivery  = round((float) ($order->delivery_cost ?? 0), 2);
+            $oldTaxRate   = (float) ($order->tax_rate ?? 0);
+            $oldTaxAmount = round((float) ($order->tax_amount ?? 0), 2);
+            $oldTotal     = round((float) ($order->total_amount ?? $order->final_amount ?? 0), 2);
+
+            $totalOriginalUnits = (int) $order->items->sum('quantity');
+            $totalReturnedUnits = (int) array_sum($returnRequests);
+            $remainingUnits     = max(0, $totalOriginalUnits - $totalReturnedUnits);
+            $allReturned        = $remainingUnits === 0;
+
+            $returnedSubtotal = 0.0;
+            foreach ($returnRequests as $itemId => $qty) {
+                $returnedSubtotal += (float) $itemsById->get($itemId)->unit_price * $qty;
+            }
+            $returnedSubtotal  = round($returnedSubtotal, 2);
+            $remainingSubtotal = max(0.0, round($oldSubtotal - $returnedSubtotal, 2));
+
+            $discountMode   = strtolower((string) ($validated['discount_mode'] ?? 'prorate'));
+            $refundDelivery = (bool) ($validated['refund_delivery'] ?? false);
+
+            if ($allReturned) {
+                $newDiscount      = 0.0;
+                $newTaxAmount     = 0.0;
+                $deliveryRefunded = $oldDelivery;
+                $newDelivery      = 0.0;
+                $newTotal         = 0.0;
+                $refundTotal      = $oldTotal;
+            } else {
+                $newDiscount = match ($discountMode) {
+                    'remove' => 0.0,
+                    'keep'   => min($oldDiscount, $remainingSubtotal),
+                    'manual' => round(min(max((float) ($validated['new_discount'] ?? 0), 0.0), $remainingSubtotal), 2),
+                    default  => $oldSubtotal > 0
+                        ? round(min($oldDiscount * ($remainingSubtotal / $oldSubtotal), $remainingSubtotal), 2)
+                        : 0.0,
+                };
+
+                $deliveryRefunded = $refundDelivery ? $oldDelivery : 0.0;
+                $newDelivery      = max(0.0, round($oldDelivery - $deliveryRefunded, 2));
+                $newTaxable       = max(0.0, round($remainingSubtotal - $newDiscount, 2));
+                $newTaxAmount     = $oldTaxRate > 0
+                    ? round($newTaxable * ($oldTaxRate / 100), 2)
+                    : ($oldTaxAmount > 0 && $oldSubtotal > 0
+                        ? round($oldTaxAmount * ($remainingSubtotal / $oldSubtotal), 2)
+                        : 0.0);
+                $newTotal    = max(0.0, round($newTaxable + $newTaxAmount + $newDelivery, 2));
+                $refundTotal = max(0.0, round($oldTotal - $newTotal, 2));
+            }
+
+            $taxRefunded = max(0.0, round($oldTaxAmount - $newTaxAmount, 2));
+
+            $returnedItemsSummary = [];
+            foreach ($returnRequests as $itemId => $qty) {
+                $orderItem = $itemsById->get($itemId);
+                $variant   = $orderItem->variant;
+                $unitPrice = round((float) $orderItem->unit_price, 2);
+                $lineRefund = round($unitPrice * $qty, 2);
+
+                $prodName = $orderItem->product?->name
+                    ?? $variant?->product?->name
+                    ?? $orderItem->product_name
+                    ?? 'Product';
+                $sku = $variant?->sku ?? $orderItem->sku ?? null;
+
+                $variantAttrs = [];
+                if ($variant && $variant->relationLoaded('attributeValues') && $variant->attributeValues->isNotEmpty()) {
+                    foreach ($variant->attributeValues as $av) {
+                        if ($av->value_name) {
+                            $variantAttrs[] = $av->value_name;
+                        }
+                    }
+                }
+                if (is_array($orderItem->options)) {
+                    foreach ($orderItem->options as $k => $v) {
+                        if ($v) {
+                            $variantAttrs[] = "{$k}: {$v}";
+                        }
+                    }
+                }
+                $variantLabel = !empty($variantAttrs) ? implode(' / ', $variantAttrs) : ($variant?->name ?? null);
+
+                OrderReturn::create([
+                    'order_id'           => $order->id,
+                    'order_item_id'      => $orderItem->id,
+                    'product_id'         => $orderItem->product_id ?? $variant?->product_id,
+                    'variant_id'         => $orderItem->variant_id,
+                    'product_name'       => $prodName,
+                    'sku'                => $sku,
+                    'variant_label'      => $variantLabel,
+                    'quantity_returned'  => $qty,
+                    'unit_price'         => $unitPrice,
+                    'line_refund'        => $lineRefund,
+                    'order_refund_total' => $refundTotal,
+                    'discount_before'    => $oldDiscount,
+                    'discount_after'     => $newDiscount,
+                    'delivery_refunded'  => $deliveryRefunded,
+                    'tax_refunded'       => $taxRefunded,
+                    'reason'             => $reason,
+                    'cancelled_by'       => $user?->id,
+                    'created_at'         => now(),
+                ]);
+
+                if ($variant) {
+                    $qtyBefore = (int) $variant->quantity_on_hand;
+                    $qtyAfter  = $qtyBefore + $qty;
+                    $variant->increment('quantity_on_hand', $qty);
+
+                    StockMovement::create([
+                        'variant_id'      => $variant->id,
+                        'product_id'      => $variant->product_id,
+                        'movement_type'   => $allReturned ? 'CANCELLATION_REVERSAL' : MovementType::RETURN->value,
+                        'quantity_change' => +$qty,
+                        'quantity_before' => $qtyBefore,
+                        'quantity_after'  => $qtyAfter,
+                        'reference_id'    => $order->order_number,
+                        'notes'           => ($allReturned ? 'Full cancel' : 'Partial cancel') . " — {$qty}× {$prodName} ({$order->order_number}): {$reason}",
+                        'user_id'         => $user?->id,
+                    ]);
+                }
+
+                $returnedItemsSummary[] = [
+                    'product_name'      => $prodName,
+                    'sku'               => $sku,
+                    'variant_label'     => $variantLabel,
+                    'quantity_returned' => $qty,
+                    'line_refund'       => $lineRefund,
+                ];
+
+                $remainingQty = (int) $orderItem->quantity - $qty;
+                if ($remainingQty <= 0) {
+                    $orderItem->delete();
+                } else {
+                    $newLineTotal = round($unitPrice * $remainingQty, 2);
+                    $orderItem->update([
+                        'quantity'     => $remainingQty,
+                        'total_price'  => $newLineTotal,
+                        'subtotal'     => $newLineTotal,
+                        'final_amount' => $newLineTotal,
+                    ]);
+                }
+            }
+
+            if ($allReturned) {
+                $order->status         = 'CANCELLED';
+                $order->payment_status = 'CANCELLED';
+                $order->notes          = $reason;
+            } else {
+                $order->subtotal        = $remainingSubtotal;
+                $order->discount        = $newDiscount;
+                $order->discount_amount = $newDiscount;
+                $order->delivery_cost   = $newDelivery;
+                $order->tax_amount      = $newTaxAmount;
+                $order->total_amount    = $newTotal;
+                $order->final_amount    = $newTotal;
+
+                if ($order->payments->isNotEmpty()) {
+                    $firstPayment = $order->payments->first();
+                    if ($firstPayment instanceof Payment) {
+                        $firstPayment->update(['amount' => $newTotal]);
+                    }
+                    if ($order->payments->count() > 1) {
+                        $order->payments->slice(1)->each(function ($p) {
+                            $p->update(['amount' => 0]);
+                        });
+                    }
+                }
+            }
+            $order->save();
+
+            if ($order->customer_id && $refundTotal > 0) {
+                $customer = Customer::find($order->customer_id);
+                if ($customer) {
+                    $updates = [
+                        'total_spent' => max(0.0, round((float) $customer->total_spent - $refundTotal, 2)),
+                    ];
+                    if ($allReturned) {
+                        $updates['total_purchased'] = max(0, (int) $customer->total_purchased - 1);
+                    }
+                    $customer->update($updates);
+                }
+            }
+
+            if ($allReturned) {
+                \App\Events\OrderStatusChanged::dispatch($order, $currentStatus, 'cancelled');
+                \App\Events\OrderCancelled::dispatch($order, $reason, $user?->id);
+            } else {
+                $telegramData = [
+                    'order'            => $order,
+                    'returned_items'   => $returnedItemsSummary,
+                    'old_total'        => $oldTotal,
+                    'new_total'        => $newTotal,
+                    'refund_total'     => $refundTotal,
+                    'discount_before'  => $oldDiscount,
+                    'discount_after'   => $newDiscount,
+                    'delivery_refunded' => $deliveryRefunded,
+                    'actor_name'       => $user?->name,
+                    'reason'           => $reason,
+                ];
+            }
+
+            $fresh = Order::with([
+                'customer',
+                'channel',
+                'items.product',
+                'items.variant.attributeValues.attribute',
+                'returns.cancelledByUser:id,name,role',
+                'payments',
+                'user:id,name',
+                'seller:id,name,role',
+            ])->findOrFail($order->id);
+
+            return $this->successResponse(
+                $fresh,
+                $allReturned
+                    ? "All items returned — order #{$fresh->order_number} cancelled."
+                    : 'Partial cancellation processed. Refund: $' . number_format($refundTotal, 2),
+            );
+        });
+
+        if ($telegramData !== null) {
+            try {
+                $this->telegramService->notifyPartialOrderCancelled(
+                    $telegramData['order'],
+                    $telegramData['returned_items'],
+                    $telegramData['old_total'],
+                    $telegramData['new_total'],
+                    $telegramData['refund_total'],
+                    $telegramData['discount_before'],
+                    $telegramData['discount_after'],
+                    $telegramData['delivery_refunded'],
+                    $telegramData['actor_name'],
+                    $telegramData['reason']
+                );
+            } catch (\Throwable $e) {
+                Log::warning('[OrderController] Partial cancel Telegram alert failed: ' . $e->getMessage());
+            }
+        }
+
+        return $result;
     }
 }
 

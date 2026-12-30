@@ -997,6 +997,84 @@ class TelegramNotificationService
     }
 
     /**
+     * Notify about a partial order cancellation / return.
+     * Targets: SUPER_ADMIN, ADMIN, MANAGER, plus the order's assigned SELLER.
+     *
+     * @param  array<int, array{product_name: string, sku: ?string, variant_label: ?string, quantity_returned: int, line_refund: float}>  $returnedItems
+     * @return array{sent: int, failed: int}
+     */
+    public function notifyPartialOrderCancelled(
+        Order $order,
+        array $returnedItems,
+        float $oldTotal,
+        float $newTotal,
+        float $refundTotal,
+        float $discountBefore,
+        float $discountAfter,
+        float $deliveryRefunded,
+        ?string $actorName,
+        string $reason
+    ): array {
+        $num = $order->order_number ?? substr((string) $order->id, 0, 8);
+        $customerName = $order->relationLoaded('customer') && $order->customer ? $order->customer->name : null;
+        $sellerId = $order->seller_id ?? ($order->user_id ?? ($order->created_by ?? null));
+
+        $lines = [
+            '↩️ <b>Partial Cancel — Order #' . $this->esc($num) . '</b>',
+            '',
+        ];
+        if ($customerName) {
+            $lines[] = '👤 <b>Customer:</b> ' . $this->esc($customerName);
+        }
+        if ($actorName) {
+            $lines[] = '🧑‍💼 <b>Cancelled by:</b> ' . $this->esc($actorName);
+        }
+        $lines[] = '';
+        $lines[] = '📦 <b>Returned Items:</b>';
+        foreach ($returnedItems as $item) {
+            $label = $item['product_name'];
+            if (!empty($item['variant_label'])) {
+                $label .= " ({$item['variant_label']})";
+            } elseif (!empty($item['sku'])) {
+                $label .= " ({$item['sku']})";
+            }
+            $lineAmt = number_format((float) $item['line_refund'], 2);
+            $lines[] = '• ' . $item['quantity_returned'] . '× ' . $this->esc($label) . " — \${$lineAmt}";
+        }
+        $lines[] = '';
+        if (abs($discountBefore - $discountAfter) > 0.001) {
+            $lines[] = '🏷 <b>Discount:</b> $' . number_format($discountBefore, 2) . ' → $' . number_format($discountAfter, 2);
+        }
+        if ($deliveryRefunded > 0) {
+            $lines[] = '🚚 <b>Delivery Refunded:</b> $' . number_format($deliveryRefunded, 2);
+        }
+        $lines[] = '💵 <b>Refund Total:</b> $' . number_format($refundTotal, 2);
+        $lines[] = '💰 <b>Order Total:</b> $' . number_format($oldTotal, 2) . ' → <b>$' . number_format($newTotal, 2) . '</b>';
+        $lines[] = '📝 <b>Reason:</b> ' . $this->esc($reason);
+        $lines[] = '🕒 ' . $this->formatCambodiaTime();
+
+        $userFilter = function (User $user) use ($sellerId) {
+            $role = strtoupper(trim((string) $user->role));
+            if ($role === 'CASHIER') {
+                $role = 'SELLER';
+            }
+            if (in_array($role, ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], true)) {
+                return true;
+            }
+            return $role === 'SELLER' && $sellerId !== null && (string) $user->id === (string) $sellerId;
+        };
+
+        $payload = [
+            'title' => "Partial Cancel — Order #{$num}",
+            'body'  => 'Refunded $' . number_format($refundTotal, 2) . '. New total: $' . number_format($newTotal, 2) . '.',
+            'html'  => implode("\n", $lines),
+            'data'  => ['type' => 'order_partial_cancel', 'order_id' => $order->id, 'to' => '/orders'],
+        ];
+
+        return $this->sendToRoles(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'SELLER'], $payload, $userFilter);
+    }
+
+    /**
      * Notify about an invoice payment being recorded.
      * Targets: SUPER_ADMIN, ADMIN, MANAGER
      *

@@ -211,6 +211,7 @@ export const DEFAULT_ROLES: RoleItem[] = [
     description: 'Cashier & floor sales associate with POS and catalog access',
     permissions: [
       'pos:checkout',
+      'orders:cancel',
       'inventory:scan',
       'quotations:create',
       'invoices:view',

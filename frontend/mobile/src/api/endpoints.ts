@@ -653,6 +653,18 @@ export async function updateOrder(
 }
 
 /**
+ * Partially cancel / return selected items from an order
+ * POST /api/v1/orders/{id}/partial-cancel
+ */
+export async function partialCancelOrder(
+  id: string,
+  payload: import('../types').PartialCancelPayload
+): Promise<{ data: Order; message?: string }> {
+  const response = await apiClient.post<ApiResponse<Order>>(`/orders/${id}/partial-cancel`, payload)
+  return { data: response.data.data, message: response.data.message }
+}
+
+/**
  * Fetch paginated product catalog with category and search filters
  * GET /api/v1/products
  */

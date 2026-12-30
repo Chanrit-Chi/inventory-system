@@ -121,6 +121,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/orders',               [OrderController::class, 'index']);
         Route::get('/orders/{id}',          [OrderController::class, 'show']);
         Route::patch('/orders/{id}/status', [OrderController::class, 'updateStatus']);
+        Route::post('/orders/{id}/partial-cancel', [OrderController::class, 'partialCancel']);
         Route::match(['put', 'patch'], '/orders/{id}', [OrderController::class, 'update']);
         Route::get('/customers',            [CustomerController::class, 'index']);
         Route::get('/customers/{id}',       [CustomerController::class, 'show']);

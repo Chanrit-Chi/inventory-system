@@ -377,6 +377,37 @@ export interface OrderPayment {
   transaction_ref?: string | null
 }
 
+export interface OrderReturn {
+  id: string
+  order_id: string
+  order_item_id?: string | null
+  product_id?: string | null
+  variant_id?: string | null
+  product_name: string
+  sku?: string | null
+  variant_label?: string | null
+  quantity_returned: number
+  unit_price: string | number
+  line_refund: string | number
+  order_refund_total: string | number
+  discount_before?: string | number
+  discount_after?: string | number
+  delivery_refunded?: string | number
+  tax_refunded?: string | number
+  reason: string
+  cancelled_by?: string | null
+  cancelled_by_user?: { id: string; name: string; role?: string } | null
+  created_at: string
+}
+
+export interface PartialCancelPayload {
+  items: Array<{ order_item_id: string; quantity: number }>
+  discount_mode: 'prorate' | 'remove' | 'keep' | 'manual'
+  new_discount?: number
+  refund_delivery: boolean
+  reason: string
+}
+
 export interface Order {
   id: string
   order_number: string
@@ -404,6 +435,7 @@ export interface Order {
   note?: string
   notes?: string
   items?: OrderItem[]
+  returns?: OrderReturn[]
   payments?: OrderPayment[]
   created_at: string
   updated_at?: string

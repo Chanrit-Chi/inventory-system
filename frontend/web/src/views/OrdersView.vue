@@ -4,6 +4,8 @@ import { useOrderStore } from '@/stores/orderStore'
 import { getOrderStatus } from '@/utils/orderStatus'
 import { usePrintStore } from '@/stores/printStore'
 import { useToast } from '@/composables/useToast'
+import { usePermissions } from '@/composables/usePermissions'
+import PartialCancelOrderDialog from '@/components/orders/PartialCancelOrderDialog.vue'
 import api from '@/api/axios'
 import {
   Receipt,
@@ -16,6 +18,7 @@ import {
   Calendar,
   AlertCircle,
   Ban,
+  RotateCcw,
   Loader2,
   Phone,
   Mail,
@@ -49,6 +52,20 @@ defineOptions({ name: 'OrdersView' })
 const orderStore = useOrderStore()
 const printStore = usePrintStore()
 const toast = useToast()
+const { can } = usePermissions()
+const canCancelOrder = computed(() => can('orders:cancel'))
+const isPartialCancelModalOpen = ref(false)
+
+async function handlePartialCancelSuccess() {
+  await orderStore.fetchOrders({
+    page: page.value,
+    status: selectedStatus.value,
+    channel_id: selectedChannel.value,
+    date_from: dateFrom.value,
+    date_to: dateTo.value,
+    search: search.value,
+  })
+}
 
 const search = ref('')
 const selectedChannel = ref('')
@@ -649,6 +666,42 @@ defineExpose({
             </div>
           </div>
 
+          <!-- Returned Items History (Partial Cancellations) -->
+          <div v-if="orderStore.selectedOrder.returns && orderStore.selectedOrder.returns.length > 0" class="py-2">
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300 mb-2 flex items-center gap-1.5">
+              <RotateCcw :size="13" />
+              <span>Returned Items ({{ orderStore.selectedOrder.returns.length }})</span>
+            </h4>
+            <div class="border border-amber-500/30 bg-amber-500/5 rounded-lg overflow-hidden">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="bg-amber-500/10 text-amber-900 dark:text-amber-200 border-b border-amber-500/20">
+                    <th class="py-2 px-3">Item</th>
+                    <th class="py-2 px-3">Reason / By</th>
+                    <th class="py-2 px-3 text-center font-mono">Qty</th>
+                    <th class="py-2 px-3 text-right font-mono">Line Refund</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-amber-500/15">
+                  <tr v-for="ret in orderStore.selectedOrder.returns" :key="ret.id">
+                    <td class="py-2 px-3">
+                      <div class="font-semibold text-foreground">{{ ret.product_name }}</div>
+                      <span class="font-mono text-xs text-muted-foreground">
+                        {{ ret.variant_label || ret.sku || '—' }}
+                      </span>
+                    </td>
+                    <td class="py-2 px-3 text-muted-foreground">
+                      <div class="text-foreground">{{ ret.reason }}</div>
+                      <div v-if="ret.cancelled_by_user?.name" class="text-xs">by {{ ret.cancelled_by_user.name }}</div>
+                    </td>
+                    <td class="py-2 px-3 font-mono text-center font-bold text-foreground">{{ ret.quantity_returned }}</td>
+                    <td class="py-2 px-3 font-mono text-right font-bold text-destructive">-{{ fmtMoney(ret.line_refund) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
           <!-- Payment & Financial Totals -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 py-2">
             <div class="p-3 rounded-lg border border-border/80 bg-surface-subtle/40 text-xs">
@@ -696,9 +749,20 @@ defineExpose({
           </div>
 
           <DialogFooter class="px-5 py-3.5 bg-background border-t border-border mt-auto flex-row items-center justify-between gap-2 shrink-0">
-            <div>
+            <div class="flex items-center gap-2 flex-wrap">
               <Button
-                v-if="orderStore.selectedOrder.status !== 'CANCELLED'"
+                v-if="canCancelOrder && orderStore.selectedOrder.status !== 'CANCELLED' && (orderStore.selectedOrder.items?.length || 0) > 0"
+                id="btn-partial-cancel-order"
+                variant="outline"
+                size="sm"
+                class="gap-1.5 text-xs border-amber-500/50 text-amber-800 dark:text-amber-300 hover:bg-amber-500/10"
+                @click="isPartialCancelModalOpen = true"
+              >
+                <RotateCcw :size="14" />
+                <span>Partial Cancel</span>
+              </Button>
+              <Button
+                v-if="canCancelOrder && orderStore.selectedOrder.status !== 'CANCELLED'"
                 id="btn-cancel-order"
                 variant="destructive"
                 size="sm"
@@ -729,6 +793,13 @@ defineExpose({
         </template>
       </SheetContent>
     </Dialog>
+
+    <!-- Partial Cancel / Return Modal -->
+    <PartialCancelOrderDialog
+      v-model:open="isPartialCancelModalOpen"
+      :order="orderStore.selectedOrder"
+      @success="handlePartialCancelSuccess"
+    />
 
     <!-- Order Cancellation Confirmation Modal -->
     <Dialog :open="isCancelModalOpen" @update:open="(val) => { isCancelModalOpen = val }">
