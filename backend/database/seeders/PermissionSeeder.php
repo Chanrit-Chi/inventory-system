@@ -350,6 +350,12 @@ class PermissionSeeder extends Seeder
                 'module'      => 'reports',
                 'description' => 'Export sales, inventory, and expense ledgers to Excel / PDF',
             ],
+            [
+                'name'        => 'Product Analytics & Restock Planner',
+                'slug'        => 'reports:products',
+                'module'      => 'reports',
+                'description' => 'View top selling, trending products, profit margins, and per-size restock planner (Admin only)',
+            ],
 
             // Users & Security
             [

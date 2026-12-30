@@ -405,7 +405,7 @@ describe('System Permissions & RBAC Module', () => {
       })
       await flushPromises()
 
-      expect(wrapper.text()).toContain('Executive Dashboard')
+      expect(wrapper.text()).toContain('Overview')
       expect(wrapper.text()).toContain('Daily Revenue Target')
     })
   })

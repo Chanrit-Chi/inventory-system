@@ -138,6 +138,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
     'payroll:*',
     'reports:view',
     'reports:export',
+    'reports:products',
     'users:*',
     'users:view',
     'users:manage',

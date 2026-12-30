@@ -47,6 +47,12 @@ import SellerDailySummaryModal from '@/components/seller/SellerDailySummaryModal
 import StockAdjustmentModal from '@/components/inventory/StockAdjustmentModal.vue'
 
 const { can } = usePermissions()
+const canSeeProductAnalytics = computed(() => {
+  const role = (authStore.user?.role || '').toUpperCase()
+  return role === 'ADMIN' || role === 'SUPER_ADMIN' || can('reports:products')
+})
+const orderSoonCount = ref<number>(0)
+const orderNowCount = ref<number>(0)
 const isExecutive = computed(() => {
   if (authStore.user && !can('reports:view')) {
     return false
@@ -418,6 +424,19 @@ async function loadStats() {
       // Graceful fallback
     }
 
+    if (canSeeProductAnalytics.value) {
+      try {
+        const repRes = await api.get('/reports/products', { params: { period: '30d', lead_days: 7, cover_days: 21 } })
+        const repSummary = repRes.data?.data?.summary
+        if (repSummary) {
+          orderNowCount.value = Number(repSummary.order_now_count || 0)
+          orderSoonCount.value = Number(repSummary.order_soon_count || 0)
+        }
+      } catch {
+        // Optional shortcut
+      }
+    }
+
     const now = new Date()
     lastRefreshed.value = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
   } catch {
@@ -508,6 +527,15 @@ onMounted(loadStats)
         </div>
 
         <div class="flex items-center gap-2 flex-wrap">
+          <RouterLink
+            v-if="canSeeProductAnalytics && (orderNowCount + orderSoonCount) > 0"
+            to="/reports?tab=products&sub=restock"
+          >
+            <Button variant="secondary" size="sm" class="gap-1.5 border-warning-border bg-warning-bg/60 text-warning-text hover:bg-warning-bg">
+              <AlertTriangle :size="14" />
+              <span class="tabular-nums">Order Soon ({{ orderNowCount + orderSoonCount }})</span>
+            </Button>
+          </RouterLink>
           <Button
             variant="secondary"
             size="sm"

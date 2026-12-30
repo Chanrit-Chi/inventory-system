@@ -53,6 +53,7 @@ class Role extends Model
             'payroll:*',
             'reports:view',
             'reports:export',
+            'reports:products',
             'users:*',
             'users:view',
             'users:manage',
