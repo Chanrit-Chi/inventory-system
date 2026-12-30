@@ -487,20 +487,6 @@ defineExpose({
           </p>
         </div>
       </div>
-
-      <div class="flex items-center gap-2">
-        <RouterLink to="/products">
-          <Button variant="ghost" size="sm">Discard</Button>
-        </RouterLink>
-        <Button
-          variant="primary"
-          size="sm"
-          :disabled="productStore.mutating"
-          @click="submit"
-        >
-          {{ productStore.mutating ? 'Saving…' : 'Save Product' }}
-        </Button>
-      </div>
     </div>
 
     <!-- Product Details & Attributes Grid -->

@@ -703,26 +703,6 @@ defineExpose({
           </div>
         </div>
       </div>
-
-      <div class="flex items-center gap-2 shrink-0">
-        <RouterLink to="/products">
-          <Button variant="ghost" size="sm">
-            Discard
-          </Button>
-        </RouterLink>
-        <Button
-          id="btn-save-product"
-          variant="primary"
-          size="sm"
-          class="gap-1.5"
-          :disabled="productStore.mutating || !productStore.selectedProduct"
-          @click="save"
-        >
-          <Loader2 v-if="productStore.mutating" :size="14" class="animate-spin" />
-          <Save v-else :size="14" />
-          <span>{{ productStore.mutating ? 'Saving…' : 'Save Changes' }}</span>
-        </Button>
-      </div>
     </div>
 
     <div v-if="productStore.loading" class="p-6 space-y-3">
@@ -1396,6 +1376,7 @@ defineExpose({
           </Button>
         </RouterLink>
         <Button
+          id="btn-save-product"
           variant="primary"
           size="sm"
           class="h-9 px-5 text-xs gap-1.5 font-semibold"
