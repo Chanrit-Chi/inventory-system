@@ -93,14 +93,31 @@ class BackupController extends BaseApiController
         $password = (string) ($cfg['password'] ?? '');
         $sslmode = (string) ($cfg['sslmode'] ?? 'require');
 
+        // DATABASE_URL takes precedence over Laravel's default DB_* fallback values.
         if (!empty($cfg['url'])) {
             $parts = parse_url((string) $cfg['url']);
             if (is_array($parts)) {
-                $host = $host ?: (string) ($parts['host'] ?? '');
-                $port = (int) ($parts['port'] ?? $port);
-                $database = $database ?: ltrim((string) ($parts['path'] ?? ''), '/');
-                $username = $username ?: urldecode((string) ($parts['user'] ?? ''));
-                $password = $password ?: urldecode((string) ($parts['pass'] ?? ''));
+                if (!empty($parts['host'])) {
+                    $host = (string) $parts['host'];
+                }
+                if (!empty($parts['port'])) {
+                    $port = (int) $parts['port'];
+                }
+                if (!empty($parts['path']) && ltrim((string) $parts['path'], '/') !== '') {
+                    $database = ltrim((string) $parts['path'], '/');
+                }
+                if (isset($parts['user']) && $parts['user'] !== '') {
+                    $username = urldecode((string) $parts['user']);
+                }
+                if (isset($parts['pass']) && $parts['pass'] !== '') {
+                    $password = urldecode((string) $parts['pass']);
+                }
+                if (!empty($parts['query'])) {
+                    parse_str((string) $parts['query'], $query);
+                    if (!empty($query['sslmode'])) {
+                        $sslmode = (string) $query['sslmode'];
+                    }
+                }
             }
         }
 
@@ -145,6 +162,7 @@ class BackupController extends BaseApiController
             ],
             null,
             [
+                'PATH' => getenv('PATH') ?: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
                 'PGPASSWORD' => $password,
                 'PGSSLMODE' => in_array($host, ['127.0.0.1', 'localhost'], true) ? 'prefer' : $sslmode,
             ],
