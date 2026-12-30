@@ -8,6 +8,7 @@ import {
   Platform,
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { tokens } from '../theme/tokens'
 import type { TabType } from '../types'
 import { usePermissions } from '../hooks/usePermissions'
@@ -137,6 +138,7 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
   pendingSyncCount = 0,
 }) => {
   const { canAccessTab } = usePermissions()
+  const insets = useSafeAreaInsets()
 
   const allTabs: TabItemConfig[] = [
     {
@@ -176,7 +178,17 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
   const tabs = allTabs.filter(t => canAccessTab(t.key))
 
   return (
-    <View style={styles.outerContainer}>
+    <View
+      style={[
+        styles.outerContainer,
+        {
+          paddingBottom: Math.max(
+            insets.bottom,
+            Platform.OS === 'ios' ? tokens.spacing.sm + 4 : tokens.spacing.xs + 2
+          ),
+        },
+      ]}
+    >
       <View style={styles.barContainer}>
         {tabs.map((tab) => (
           <AnimatedTabButton
@@ -209,7 +221,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: tokens.borderRadius.navBar,
     paddingHorizontal: tokens.spacing.xs,
     paddingTop: tokens.spacing.xs + 2,
-    paddingBottom: Platform.OS === 'ios' ? tokens.spacing.sm + 4 : tokens.spacing.xs + 2,
+    paddingBottom: tokens.spacing.xs + 2,
     minHeight: 60,
   },
   tabButton: {
