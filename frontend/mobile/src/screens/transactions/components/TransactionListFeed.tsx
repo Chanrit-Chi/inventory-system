@@ -99,32 +99,25 @@ export const TransactionListFeed: React.FC<TransactionListFeedProps> = ({
             </View>
           )}
 
-          {/* Cash, ABA & Bank Totals (Whole Store) */}
+          {/* Combined Revenue + Cash, ABA & Bank Totals (Whole Store) */}
           <PaymentBreakdownCard
-            title="Cash, ABA & Bank Totals"
+            title="Revenue & Payment Totals"
             subtitle={paymentSummarySubtitle || 'Whole Store • Today'}
+            metaLine={
+              paymentSummary
+                ? `${paymentSummary.total_orders} paid • $${(
+                    paymentSummary.total_orders > 0
+                      ? paymentSummary.total_amount / paymentSummary.total_orders
+                      : 0
+                  ).toFixed(2)} avg`
+                : `${summary.completedCount} paid • $${summary.avgBasket.toFixed(2)} avg`
+            }
             methods={paymentSummary?.methods || []}
-            totalAmount={paymentSummary?.total_amount ?? 0}
+            totalAmount={paymentSummary ? paymentSummary.total_amount : summary.totalSales}
             loading={Boolean(paymentSummaryLoading)}
             collapsible
             defaultExpanded={false}
           />
-
-          {/* Glanceable Summary Banner */}
-          <View style={styles.summaryBanner}>
-            <View style={styles.summaryItem}>
-              <Text style={styles.summaryLabel}>TOTAL REVENUE</Text>
-              <Text style={styles.summaryValue}>${summary.totalSales.toFixed(2)}</Text>
-            </View>
-            <View style={styles.summaryItem}>
-              <Text style={styles.summaryLabel}>PAID ORDERS</Text>
-              <Text style={styles.summaryValue}>{summary.completedCount}</Text>
-            </View>
-            <View style={styles.summaryItem}>
-              <Text style={styles.summaryLabel}>AVG. BASKET</Text>
-              <Text style={styles.summaryValue}>${summary.avgBasket.toFixed(2)}</Text>
-            </View>
-          </View>
 
           {/* Section Header */}
           <View style={styles.listSectionHeader}>

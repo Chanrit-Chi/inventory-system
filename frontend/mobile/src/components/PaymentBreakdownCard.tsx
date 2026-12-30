@@ -7,11 +7,29 @@ import type { PaymentBreakdownItem } from '../types'
 export interface PaymentBreakdownCardProps {
   title?: string
   subtitle?: string
+  metaLine?: string
   methods: PaymentBreakdownItem[]
   totalAmount?: number
   loading?: boolean
   collapsible?: boolean
   defaultExpanded?: boolean
+}
+
+const DEFAULT_METHODS: PaymentBreakdownItem[] = [
+  { method: 'Cash', count: 0, total: 0, percentage: 0 },
+  { method: 'ABA QR', count: 0, total: 0, percentage: 0 },
+  { method: 'ACLEDA', count: 0, total: 0, percentage: 0 },
+  { method: 'Wing', count: 0, total: 0, percentage: 0 },
+  { method: 'Card', count: 0, total: 0, percentage: 0 },
+]
+
+function isCashMethod(method: string): boolean {
+  return method.toLowerCase().includes('cash')
+}
+
+function isAbaMethod(method: string): boolean {
+  const m = method.toLowerCase()
+  return m.includes('aba') || m.includes('khqr')
 }
 
 function getMethodVisuals(method: string): {
@@ -41,6 +59,7 @@ function getMethodVisuals(method: string): {
 export const PaymentBreakdownCard: React.FC<PaymentBreakdownCardProps> = ({
   title = 'Cash, ABA & Bank Totals',
   subtitle = 'Whole Store',
+  metaLine,
   methods,
   totalAmount,
   loading = false,
@@ -48,18 +67,69 @@ export const PaymentBreakdownCard: React.FC<PaymentBreakdownCardProps> = ({
   defaultExpanded = true,
 }) => {
   const [expanded, setExpanded] = useState(collapsible ? defaultExpanded : true)
+
+  // Always include Cash, ABA QR, ACLEDA, Wing, Card + every configured bank / method returned by API
+  const mergedMethods: PaymentBreakdownItem[] = (() => {
+    const byKey = new Map<string, PaymentBreakdownItem>()
+    for (const def of DEFAULT_METHODS) {
+      byKey.set(def.method.toLowerCase(), { ...def })
+    }
+    for (const item of methods || []) {
+      if (!item?.method) continue
+      byKey.set(item.method.toLowerCase(), item)
+    }
+    return Array.from(byKey.values())
+  })()
+
   const computedTotal =
     totalAmount !== undefined
       ? totalAmount
-      : methods.reduce((sum, m) => sum + (Number(m.total) || 0), 0)
+      : mergedMethods.reduce((sum, m) => sum + (Number(m.total) || 0), 0)
 
-  const cashSum = methods
-    .filter((m) => m.method.toLowerCase().includes('cash'))
-    .reduce((sum, m) => sum + (Number(m.total) || 0), 0)
-  const abaSum = methods
-    .filter((m) => m.method.toLowerCase().includes('aba') || m.method.toLowerCase().includes('khqr'))
-    .reduce((sum, m) => sum + (Number(m.total) || 0), 0)
-  const otherSum = Math.max(0, Math.round((computedTotal - cashSum - abaSum) * 100) / 100)
+  const cashMethods = mergedMethods.filter((m) => isCashMethod(m.method))
+  const abaMethods = mergedMethods.filter((m) => isAbaMethod(m.method))
+  const otherMethods = mergedMethods.filter(
+    (m) => !isCashMethod(m.method) && !isAbaMethod(m.method)
+  )
+
+  const cashSum = cashMethods.reduce((sum, m) => sum + (Number(m.total) || 0), 0)
+  const abaSum = abaMethods.reduce((sum, m) => sum + (Number(m.total) || 0), 0)
+  const otherSum = otherMethods.reduce((sum, m) => sum + (Number(m.total) || 0), 0)
+
+  const renderMethodRow = (item: PaymentBreakdownItem) => {
+    const vis = getMethodVisuals(item.method)
+    const amt = Number(item.total || 0)
+    const pct =
+      item.percentage !== undefined && item.percentage > 0
+        ? Math.min(100, Math.max(0, Number(item.percentage)))
+        : computedTotal > 0
+        ? Math.min(100, Math.max(0, (amt / computedTotal) * 100))
+        : 0
+    const isZero = amt <= 0 && (item.count || 0) === 0
+    return (
+      <View key={item.method} style={[styles.methodRow, isZero && { opacity: 0.7 }]}>
+        <View style={styles.methodTop}>
+          <View style={styles.methodLeft}>
+            <View style={[styles.methodIcon, { backgroundColor: vis.bg }]}>
+              <Ionicons name={vis.icon} size={13} color={vis.color} />
+            </View>
+            <View>
+              <Text style={styles.methodName}>{item.method}</Text>
+              <Text style={styles.methodCount}>
+                {item.count} {item.count === 1 ? 'payment' : 'payments'} • {pct.toFixed(1)}%
+              </Text>
+            </View>
+          </View>
+          <Text style={[styles.methodAmount, isZero && { color: tokens.colors.secondary }]}>
+            ${amt.toFixed(2)}
+          </Text>
+        </View>
+        <View style={styles.barTrack}>
+          <View style={[styles.barFill, { width: `${pct}%`, backgroundColor: vis.color }]} />
+        </View>
+      </View>
+    )
+  }
 
   return (
     <View style={styles.card}>
@@ -79,6 +149,7 @@ export const PaymentBreakdownCard: React.FC<PaymentBreakdownCardProps> = ({
             </Text>
             <Text style={styles.subtitle} numberOfLines={1}>
               {subtitle}
+              {metaLine ? ` • ${metaLine}` : ''}
             </Text>
           </View>
         </View>
@@ -100,55 +171,30 @@ export const PaymentBreakdownCard: React.FC<PaymentBreakdownCardProps> = ({
       </TouchableOpacity>
 
       {/* Always-visible compact Cash / ABA / Other Banks strip */}
-      {!expanded && (
-        <View style={styles.quickStrip}>
-          <View style={[styles.quickChip, { backgroundColor: '#DCFCE7' }]}>
-            <Text style={[styles.quickChipLabel, { color: '#166534' }]}>Cash</Text>
-            <Text style={[styles.quickChipValue, { color: '#14532D' }]}>${cashSum.toFixed(2)}</Text>
-          </View>
-          <View style={[styles.quickChip, { backgroundColor: '#E0F2FE' }]}>
-            <Text style={[styles.quickChipLabel, { color: '#075985' }]}>ABA</Text>
-            <Text style={[styles.quickChipValue, { color: '#0C4A6E' }]}>${abaSum.toFixed(2)}</Text>
-          </View>
-          <View style={[styles.quickChip, { backgroundColor: tokens.colors.surfaceAlt }]}>
-            <Text style={[styles.quickChipLabel, { color: tokens.colors.secondary }]}>Other Banks</Text>
-            <Text style={[styles.quickChipValue, { color: tokens.colors.onBackground }]}>${otherSum.toFixed(2)}</Text>
-          </View>
+      <View style={styles.quickStrip}>
+        <View style={[styles.quickChip, { backgroundColor: '#DCFCE7' }]}>
+          <Text style={[styles.quickChipLabel, { color: '#166534' }]}>Cash</Text>
+          <Text style={[styles.quickChipValue, { color: '#14532D' }]}>${cashSum.toFixed(2)}</Text>
         </View>
-      )}
+        <View style={[styles.quickChip, { backgroundColor: '#E0F2FE' }]}>
+          <Text style={[styles.quickChipLabel, { color: '#075985' }]}>ABA</Text>
+          <Text style={[styles.quickChipValue, { color: '#0C4A6E' }]}>${abaSum.toFixed(2)}</Text>
+        </View>
+        <View style={[styles.quickChip, { backgroundColor: tokens.colors.surfaceAlt }]}>
+          <Text style={[styles.quickChipLabel, { color: tokens.colors.secondary }]}>Other Banks</Text>
+          <Text style={[styles.quickChipValue, { color: tokens.colors.onBackground }]}>${otherSum.toFixed(2)}</Text>
+        </View>
+      </View>
 
       {expanded && (
         <View style={styles.body}>
-          {loading && methods.length === 0 ? (
-            <Text style={styles.emptyText}>Loading payment totals...</Text>
-          ) : methods.length === 0 ? (
-            <Text style={styles.emptyText}>No payments recorded for this period.</Text>
-          ) : (
-            methods.map((item) => {
-              const vis = getMethodVisuals(item.method)
-              const pct = Math.min(100, Math.max(0, Number(item.percentage || 0)))
-              return (
-                <View key={item.method} style={styles.methodRow}>
-                  <View style={styles.methodTop}>
-                    <View style={styles.methodLeft}>
-                      <View style={[styles.methodIcon, { backgroundColor: vis.bg }]}>
-                        <Ionicons name={vis.icon} size={13} color={vis.color} />
-                      </View>
-                      <View>
-                        <Text style={styles.methodName}>{item.method}</Text>
-                        <Text style={styles.methodCount}>
-                          {item.count} {item.count === 1 ? 'payment' : 'payments'} • {pct.toFixed(1)}%
-                        </Text>
-                      </View>
-                    </View>
-                    <Text style={styles.methodAmount}>${Number(item.total || 0).toFixed(2)}</Text>
-                  </View>
-                  <View style={styles.barTrack}>
-                    <View style={[styles.barFill, { width: `${pct}%`, backgroundColor: vis.color }]} />
-                  </View>
-                </View>
-              )
-            })
+          {[...cashMethods, ...abaMethods].map(renderMethodRow)}
+
+          {otherMethods.length > 0 && (
+            <View style={styles.otherSection}>
+              <Text style={styles.otherSectionLabel}>Other Banks & Methods</Text>
+              {otherMethods.map(renderMethodRow)}
+            </View>
           )}
         </View>
       )}
@@ -237,11 +283,19 @@ const styles = StyleSheet.create({
     borderTopColor: tokens.colors.borderSubtle,
     gap: 9,
   },
-  emptyText: {
-    fontSize: 12,
+  otherSection: {
+    marginTop: 4,
+    paddingTop: 9,
+    borderTopWidth: 1,
+    borderTopColor: tokens.colors.borderSubtle,
+    gap: 9,
+  },
+  otherSectionLabel: {
+    fontSize: 10.5,
+    fontWeight: '700',
     color: tokens.colors.secondary,
-    textAlign: 'center',
-    paddingVertical: 6,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
   },
   methodRow: {
     gap: 4,

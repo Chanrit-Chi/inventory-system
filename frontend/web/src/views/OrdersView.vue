@@ -27,6 +27,9 @@ import {
   Loader2,
   Phone,
   Mail,
+  Wallet,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-vue-next'
 import {
   Button,
@@ -146,6 +149,7 @@ async function savePaymentMethod() {
     })
     toast.success(`Payment method updated for Order #${orderStore.selectedOrder.order_number}.`)
     isPaymentMethodModalOpen.value = false
+    loadPaymentSummary()
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Failed to update payment method.'
     paymentMethodError.value = msg
@@ -223,6 +227,7 @@ async function saveOrderDiscount() {
     })
     toast.success(`Discount updated for Order #${orderStore.selectedOrder.order_number}.`)
     isDiscountModalOpen.value = false
+    loadPaymentSummary()
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Failed to update discount.'
     editDiscountError.value = msg
@@ -233,14 +238,100 @@ async function saveOrderDiscount() {
 }
 
 async function handlePartialCancelSuccess() {
-  await orderStore.fetchOrders({
-    page: page.value,
-    status: selectedStatus.value,
-    channel_id: selectedChannel.value,
-    date_from: dateFrom.value,
-    date_to: dateTo.value,
-    search: search.value,
+  await Promise.allSettled([
+    orderStore.fetchOrders({
+      page: page.value,
+      status: selectedStatus.value,
+      channel_id: selectedChannel.value,
+      date_from: dateFrom.value,
+      date_to: dateTo.value,
+      search: search.value,
+    }),
+    loadPaymentSummary(),
+  ])
+}
+
+interface PaymentSummaryMethod {
+  method: string
+  count: number
+  total: number
+  percentage: number
+}
+const paymentSummary = ref<{
+  date_from: string
+  date_to: string
+  is_today: boolean
+  total_orders: number
+  total_amount: number
+  methods: PaymentSummaryMethod[]
+} | null>(null)
+const paymentSummaryLoading = ref(false)
+const paymentSummaryExpanded = ref(false)
+
+const DEFAULT_PAYMENT_METHODS: PaymentSummaryMethod[] = [
+  { method: 'Cash', count: 0, total: 0, percentage: 0 },
+  { method: 'ABA QR', count: 0, total: 0, percentage: 0 },
+  { method: 'ACLEDA', count: 0, total: 0, percentage: 0 },
+  { method: 'Wing', count: 0, total: 0, percentage: 0 },
+  { method: 'Card', count: 0, total: 0, percentage: 0 },
+]
+
+const mergedPaymentMethods = computed<PaymentSummaryMethod[]>(() => {
+  const byKey = new Map<string, PaymentSummaryMethod>()
+  for (const def of DEFAULT_PAYMENT_METHODS) {
+    byKey.set(def.method.toLowerCase(), { ...def })
+  }
+  for (const item of paymentSummary.value?.methods || []) {
+    if (!item?.method) continue
+    byKey.set(item.method.toLowerCase(), item)
+  }
+  return Array.from(byKey.values())
+})
+
+const cashPaymentTotal = computed(() =>
+  mergedPaymentMethods.value
+    .filter((m) => m.method.toLowerCase().includes('cash'))
+    .reduce((sum, m) => sum + (Number(m.total) || 0), 0)
+)
+const abaPaymentTotal = computed(() =>
+  mergedPaymentMethods.value
+    .filter((m) => {
+      const k = m.method.toLowerCase()
+      return k.includes('aba') || k.includes('khqr')
+    })
+    .reduce((sum, m) => sum + (Number(m.total) || 0), 0)
+)
+const otherBankMethods = computed(() =>
+  mergedPaymentMethods.value.filter((m) => {
+    const k = m.method.toLowerCase()
+    return !k.includes('cash') && !k.includes('aba') && !k.includes('khqr')
   })
+)
+const otherBanksTotal = computed(() =>
+  otherBankMethods.value.reduce((sum, m) => sum + (Number(m.total) || 0), 0)
+)
+const paymentSummaryLabel = computed(() => {
+  if (dateFrom.value || dateTo.value) {
+    const from = dateFrom.value || dateTo.value
+    const to = dateTo.value || dateFrom.value
+    return from === to ? `Whole Store • ${from}` : `Whole Store • ${from} → ${to}`
+  }
+  return 'Whole Store • Today'
+})
+
+async function loadPaymentSummary() {
+  paymentSummaryLoading.value = true
+  try {
+    const params: Record<string, string> = {}
+    if (dateFrom.value) params.date_from = dateFrom.value
+    if (dateTo.value) params.date_to = dateTo.value
+    const res = await api.get('/orders/daily-payment-summary', { params })
+    paymentSummary.value = res.data?.data ?? null
+  } catch {
+    // Keep prior summary silently if transient error
+  } finally {
+    paymentSummaryLoading.value = false
+  }
 }
 
 const search = ref('')
@@ -316,6 +407,7 @@ function handleLoadMore() {
 function onRefresh() {
   page.value = 1
   loadOrders(false)
+  loadPaymentSummary()
 }
 
 let searchTimer: ReturnType<typeof setTimeout> | null = null
@@ -330,6 +422,7 @@ function onSearchInput() {
 function onFilterChange() {
   page.value = 1
   loadOrders(false)
+  loadPaymentSummary()
 }
 
 function resetFilters() {
@@ -340,6 +433,7 @@ function resetFilters() {
   dateTo.value = ''
   page.value = 1
   loadOrders(false)
+  loadPaymentSummary()
 }
 
 function openOrderDetails(orderId: string) {
@@ -480,6 +574,7 @@ let savedScrollY = 0
 onMounted(() => {
   orderStore.fetchChannels()
   if (orderStore.orders.length === 0) loadOrders()
+  loadPaymentSummary()
 })
 
 onDeactivated(() => {
@@ -489,6 +584,9 @@ onDeactivated(() => {
 onActivated(() => {
   if (orderStore.orders.length === 0) {
     loadOrders()
+  }
+  if (!paymentSummary.value) {
+    loadPaymentSummary()
   } else {
     nextTick(() => window.scrollTo(0, savedScrollY))
   }
@@ -560,6 +658,69 @@ defineExpose({
         <div class="lg:pl-5">
           <div class="text-xs text-muted-foreground">Pending / Open</div>
           <div class="text-xl font-bold tracking-[-0.02em] tabular-nums text-warning-text mt-0.5">{{ pendingOrdersCount }}</div>
+        </div>
+      </div>
+
+      <!-- Whole-Store Cash, ABA & Other Banks Summary Strip -->
+      <div class="border-t border-border py-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2 min-w-0">
+            <Wallet :size="14" class="text-primary shrink-0" />
+            <span class="text-xs font-semibold text-foreground whitespace-nowrap">Cash, ABA &amp; Banks</span>
+            <span class="text-[11px] text-muted-foreground whitespace-nowrap">
+              {{ paymentSummaryLabel }}
+              <template v-if="paymentSummary"> · {{ paymentSummary.total_orders }} paid</template>
+            </span>
+          </div>
+
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-mono tabular-nums">
+              <span class="font-sans font-semibold text-[11px]">Cash</span>
+              <strong>{{ fmtMoney(cashPaymentTotal) }}</strong>
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border bg-sky-500/10 border-sky-500/25 text-sky-700 dark:text-sky-300 font-mono tabular-nums">
+              <span class="font-sans font-semibold text-[11px]">ABA</span>
+              <strong>{{ fmtMoney(abaPaymentTotal) }}</strong>
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border bg-muted/60 border-border text-foreground font-mono tabular-nums">
+              <span class="font-sans font-semibold text-[11px] text-muted-foreground">Other Banks</span>
+              <strong>{{ fmtMoney(otherBanksTotal) }}</strong>
+            </span>
+            <span class="inline-flex items-center px-2 py-1 text-xs font-mono font-bold text-primary tabular-nums">
+              {{ fmtMoney(paymentSummary?.total_amount ?? 0) }}
+            </span>
+            <button
+              id="btn-toggle-payment-summary"
+              type="button"
+              class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-surface-subtle border border-border cursor-pointer"
+              @click="paymentSummaryExpanded = !paymentSummaryExpanded"
+            >
+              <span>{{ paymentSummaryExpanded ? 'Hide' : 'Details' }}</span>
+              <ChevronUp v-if="paymentSummaryExpanded" :size="13" />
+              <ChevronDown v-else :size="13" />
+            </button>
+          </div>
+        </div>
+
+        <div v-if="paymentSummaryExpanded" class="mt-2.5 pt-2.5 border-t border-border/70">
+          <div v-if="paymentSummaryLoading && !paymentSummary" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+            <Skeleton v-for="i in 5" :key="i" class="h-14 w-full rounded-lg" />
+          </div>
+          <div v-else class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+            <div
+              v-for="m in mergedPaymentMethods"
+              :key="m.method"
+              class="p-2.5 rounded-lg border border-border bg-surface-subtle/50 space-y-1"
+              :class="{ 'opacity-65': m.total <= 0 && m.count === 0 }"
+            >
+              <div class="flex items-center justify-between gap-1.5">
+                <span class="text-xs font-semibold text-foreground truncate">{{ m.method }}</span>
+                <span class="text-[10px] font-mono text-muted-foreground">{{ Number(m.percentage || 0).toFixed(0) }}%</span>
+              </div>
+              <div class="font-mono font-bold text-sm text-foreground tabular-nums">{{ fmtMoney(m.total) }}</div>
+              <div class="text-[10px] text-muted-foreground">{{ m.count }} {{ m.count === 1 ? 'payment' : 'payments' }}</div>
+            </div>
+          </div>
         </div>
       </div>
 

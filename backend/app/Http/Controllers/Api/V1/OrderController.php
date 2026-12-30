@@ -172,6 +172,24 @@ class OrderController extends BaseApiController
     public static function computePaymentBreakdown($orders): array
     {
         $buckets = [];
+        foreach (['Cash', 'ABA QR', 'ACLEDA', 'Wing', 'Card'] as $baseMethod) {
+            $baseKey = strtolower($baseMethod);
+            $buckets[$baseKey] = ['method' => $baseMethod, 'count' => 0, 'total' => 0.0];
+        }
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('bank_accounts')) {
+                $configuredBanks = \App\Models\BankAccount::where('is_active', true)->pluck('bank_name');
+                foreach ($configuredBanks as $bankName) {
+                    $label = self::normalizePaymentLabel((string) $bankName);
+                    $key = strtolower($label);
+                    if ($key !== '' && !isset($buckets[$key])) {
+                        $buckets[$key] = ['method' => $label, 'count' => 0, 'total' => 0.0];
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            // Keep baseline methods if bank_accounts table is unavailable
+        }
         $grandTotal = 0.0;
 
         foreach ($orders as $order) {
