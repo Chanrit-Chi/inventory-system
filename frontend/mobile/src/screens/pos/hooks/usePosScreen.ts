@@ -828,10 +828,16 @@ export function usePosScreen({
         unit_price: item.unitPrice,
         options: item.selectedOptions,
       })),
-      payment_method:
-        activePaymentMethod === 'Bank'
-          ? `${selectedBank?.bankName || 'Bank'} Transfer`
-          : 'Cash',
+      payment_method: (() => {
+        if (activePaymentMethod !== 'Bank') return 'Cash'
+        const raw = String(selectedBank?.bankName || '').trim()
+        const lower = raw.toLowerCase()
+        if (lower.includes('aba') || lower.includes('khqr')) return 'ABA QR'
+        if (lower.includes('acleda')) return 'ACLEDA'
+        if (lower.includes('wing')) return 'Wing'
+        if (lower.includes('card')) return 'Card'
+        return raw ? `${raw} Transfer` : 'Bank Transfer'
+      })(),
       payment_amount: finalTotal,
       customer: phone.trim()
         ? {
