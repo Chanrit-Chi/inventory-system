@@ -490,7 +490,7 @@ defineExpose({
     </div>
 
     <!-- Product Details & Attributes Grid -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
       <!-- Left: Product Details Form -->
       <Card class="p-5 flex flex-col gap-4 bg-background/40 shadow-none">
         <div class="flex items-center justify-between pb-2 border-b border-border/60">
@@ -699,7 +699,8 @@ defineExpose({
         </div>
       </Card>
 
-      <!-- Right: Variant Attributes Selector (Visible for all, disabled if SIMPLE) -->
+      <!-- Right: Variant Attributes + Product Options -->
+      <div class="flex flex-col gap-6">
       <Card
         class="p-5 flex flex-col gap-4 bg-card border-border shadow-2xs rounded-xl transition-all"
         :class="form.product_type === 'SIMPLE' ? 'opacity-55 select-none bg-surface-subtle/40' : ''"
@@ -830,15 +831,16 @@ defineExpose({
           </div>
         </div>
       </Card>
-    </div>
 
-    <!-- Dynamic Non-Stock Product Options (Color, Material, Fit, etc.) -->
-    <Card class="p-5 bg-card border-border shadow-2xs rounded-xl">
-      <ProductOptionsEditor
-        v-model="customOptions"
-        :attributes="attrStore.attributes"
-      />
-    </Card>
+      <!-- Dynamic Non-Stock Product Options (Color, Material, Fit, etc.) -->
+      <Card class="p-5 bg-card border-border shadow-2xs rounded-xl">
+        <ProductOptionsEditor
+          v-model="customOptions"
+          :attributes="attrStore.attributes"
+        />
+      </Card>
+      </div>
+    </div>
 
     <!-- Step 3: Live Cartesian Matrix Preview Table -->
     <Card class="p-5 flex flex-col gap-4 bg-card border-border shadow-2xs rounded-xl">
