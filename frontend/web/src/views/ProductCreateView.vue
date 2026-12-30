@@ -446,19 +446,19 @@ defineExpose({
 
 <template>
   <div class="flex flex-col gap-5 max-w-6xl mx-auto w-full">
-    <!-- Sticky Top Action Bar (Always reachable without scrolling) -->
-    <div class="sticky top-14 z-20 -mx-2 px-2 py-2.5 bg-background/95 backdrop-blur-sm border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <!-- Sticky Top Action Bar (aligned to 48px sheet header) -->
+    <div class="sticky top-12 z-20 -mx-1 px-1 py-2.5 bg-card/95 backdrop-blur-sm border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div class="flex items-center gap-3">
         <RouterLink to="/products">
-          <Button variant="outline" size="sm" class="h-8 px-2.5 gap-1 text-xs">
+          <Button variant="secondary" size="sm" class="gap-1">
             <ArrowLeft :size="14" />
             <span>Products</span>
           </Button>
         </RouterLink>
         <div>
           <div class="flex items-center gap-2">
-            <h1 class="text-lg font-display font-bold text-foreground tracking-tight">New Product</h1>
-            <Badge v-if="matrixPreview.length > 0" variant="success" class="font-mono text-xs px-2 py-0.5 tabular-nums">
+            <h1 class="text-lg font-display font-bold text-foreground tracking-[-0.02em]">New Product</h1>
+            <Badge v-if="matrixPreview.length > 0" variant="success" class="font-mono text-xs tabular-nums">
               {{ matrixPreview.length }} SKUs
             </Badge>
           </div>
@@ -470,12 +470,11 @@ defineExpose({
 
       <div class="flex items-center gap-2">
         <RouterLink to="/products">
-          <Button variant="outline" size="sm" class="h-8 px-3 text-xs">Discard</Button>
+          <Button variant="ghost" size="sm">Discard</Button>
         </RouterLink>
         <Button
           variant="primary"
           size="sm"
-          class="h-8 px-4 text-xs font-semibold"
           :disabled="productStore.mutating"
           @click="submit"
         >
@@ -485,9 +484,9 @@ defineExpose({
     </div>
 
     <!-- Product Details & Attributes Grid -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <!-- Left: Product Details Form -->
-      <Card class="p-5 flex flex-col gap-4">
+      <Card class="p-5 flex flex-col gap-4 bg-background/40 shadow-none">
         <div class="flex items-center justify-between pb-2 border-b border-border/60">
           <div class="flex items-center gap-2">
             <div class="w-5 h-5 rounded-md bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold tabular-nums">1</div>

@@ -505,60 +505,62 @@ onBeforeRouteLeave(() => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-5 max-w-7xl mx-auto w-full">
-    <!-- Header & Actions -->
-    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-      <div>
-        <h1 class="text-xl sm:text-2xl font-display font-bold text-foreground tracking-[-0.025em]">Stock Ledger</h1>
-        <p class="text-xs text-muted-foreground mt-0.5">
-          Live inventory across {{ totalProductsCount }} products and {{ totalSkus }} tracked SKUs.
-        </p>
-      </div>
+  <div class="flex flex-col w-full">
+    <!-- Flat Header + Inline KPI Strip -->
+    <div class="border-b border-border">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-3.5">
+        <div>
+          <h1 class="text-xl font-display font-bold text-foreground tracking-[-0.025em]">Stock Ledger</h1>
+          <p class="text-xs text-muted-foreground mt-0.5">
+            Live inventory across {{ totalProductsCount }} products and {{ totalSkus }} tracked SKUs.
+          </p>
+        </div>
 
-      <div class="flex items-center gap-2 flex-wrap">
-        <Button variant="secondary" size="sm" class="gap-1.5" @click="showAuditLegend = true">
-          <Info :size="14" />
-          <span>Audit Guide</span>
-        </Button>
-        <Button variant="secondary" size="sm" class="gap-1.5" :disabled="loading" @click="onRefresh">
-          <RefreshCw :size="14" :class="{ 'animate-spin': loading }" />
-          <span>Refresh</span>
-        </Button>
-        <RouterLink to="/restock">
-          <Button variant="primary" size="sm" class="gap-1.5">
-            <ArrowDownToLine :size="14" />
-            <span>Restock Intake</span>
+        <div class="flex items-center gap-2 flex-wrap">
+          <Button variant="secondary" size="sm" class="gap-1.5" @click="showAuditLegend = true">
+            <Info :size="14" />
+            <span>Audit Guide</span>
           </Button>
-        </RouterLink>
+          <Button variant="secondary" size="sm" class="gap-1.5" :disabled="loading" @click="onRefresh">
+            <RefreshCw :size="14" :class="{ 'animate-spin': loading }" />
+            <span>Refresh</span>
+          </Button>
+          <RouterLink to="/restock">
+            <Button variant="primary" size="sm" class="gap-1.5">
+              <ArrowDownToLine :size="14" />
+              <span>Restock Intake</span>
+            </Button>
+          </RouterLink>
+        </div>
       </div>
-    </div>
 
-    <!-- Unified Hairline KPI Strip -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 bg-card border border-border rounded-[10px] overflow-hidden shadow-[0_1px_2px_rgba(15,23,22,0.04)]">
-      <div class="px-4 py-3.5 border-b lg:border-b-0 border-r border-border">
-        <div class="text-xs font-medium text-muted-foreground">Tracked SKUs</div>
-        <div class="text-[22px] font-bold tracking-[-0.025em] tabular-nums text-foreground mt-1 leading-tight">{{ totalSkus }}</div>
-        <div class="text-xs text-muted-foreground mt-0.5 tabular-nums">{{ totalInventoryUnits.toLocaleString() }} units · {{ totalProductsCount }} products</div>
-      </div>
-      <div class="px-4 py-3.5 border-b lg:border-b-0 lg:border-r border-border">
-        <div class="text-xs font-medium text-muted-foreground">Low Stock</div>
-        <div class="text-[22px] font-bold tracking-[-0.025em] tabular-nums text-foreground mt-1 leading-tight">{{ lowStockCount }}</div>
-        <div class="text-xs font-medium text-warning-text mt-0.5">At or below reorder</div>
-      </div>
-      <div class="px-4 py-3.5 border-r border-border">
-        <div class="text-xs font-medium text-muted-foreground">Out of Stock</div>
-        <div class="text-[22px] font-bold tracking-[-0.025em] tabular-nums text-foreground mt-1 leading-tight">{{ outOfStockCount }}</div>
-        <div class="text-xs font-medium text-error-text mt-0.5">Unavailable in POS</div>
-      </div>
-      <div class="px-4 py-3.5">
-        <div class="text-xs font-medium text-muted-foreground">Cost Valuation</div>
-        <div class="text-[22px] font-bold tracking-[-0.025em] tabular-nums text-foreground mt-1 leading-tight">{{ fmtMoney(estimatedStockCost) }}</div>
-        <div class="text-xs font-medium text-success-text mt-0.5">Wholesale basis</div>
+      <!-- Unified Flat Hairline KPI Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 border-t border-border py-3 gap-y-3">
+        <div class="pr-4 lg:border-r border-border">
+          <div class="text-xs text-muted-foreground">Tracked SKUs</div>
+          <div class="text-xl font-bold tracking-[-0.02em] tabular-nums text-foreground mt-0.5">{{ totalSkus }}</div>
+          <div class="text-xs text-muted-foreground tabular-nums">{{ totalInventoryUnits.toLocaleString() }} units · {{ totalProductsCount }} products</div>
+        </div>
+        <div class="lg:px-5 lg:border-r border-border">
+          <div class="text-xs text-muted-foreground">Low Stock</div>
+          <div class="text-xl font-bold tracking-[-0.02em] tabular-nums text-warning-text mt-0.5">{{ lowStockCount }}</div>
+          <div class="text-xs text-muted-foreground">At or below reorder</div>
+        </div>
+        <div class="pr-4 lg:px-5 lg:border-r border-border">
+          <div class="text-xs text-muted-foreground">Out of Stock</div>
+          <div class="text-xl font-bold tracking-[-0.02em] tabular-nums text-error-text mt-0.5">{{ outOfStockCount }}</div>
+          <div class="text-xs text-muted-foreground">Unavailable in POS</div>
+        </div>
+        <div class="lg:pl-5">
+          <div class="text-xs text-muted-foreground">Cost Valuation</div>
+          <div class="text-xl font-bold tracking-[-0.02em] tabular-nums text-foreground mt-0.5">{{ fmtMoney(estimatedStockCost) }}</div>
+          <div class="text-xs text-success-text font-medium">Wholesale basis</div>
+        </div>
       </div>
     </div>
 
     <!-- Error Alert -->
-    <Alert v-if="error" variant="error" class="flex items-center justify-between">
+    <Alert v-if="error" variant="error" class="mt-3 flex items-center justify-between">
       <div class="flex items-center gap-2">
         <AlertCircle :size="16" />
         <span>{{ error }}</span>
@@ -566,10 +568,10 @@ onBeforeRouteLeave(() => {
       <Button variant="ghost" size="sm" @click="onRefresh">Retry</Button>
     </Alert>
 
-    <!-- Seamless Table Container with Integrated Toolbar -->
-    <div class="rounded-[10px] border border-border bg-card shadow-[0_1px_2px_rgba(15,23,22,0.04)] overflow-hidden">
-      <!-- Integrated Toolbar -->
-      <div class="px-3.5 py-2.5 border-b border-border flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+    <!-- Full-Bleed Hairline Table Area (No Nested Box Wrapper!) -->
+    <div class="overflow-hidden">
+      <!-- Borderless Inline Toolbar -->
+      <div class="py-3 border-b border-border flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
         <div class="flex-1 max-w-sm">
           <Input
             id="inventory-search"

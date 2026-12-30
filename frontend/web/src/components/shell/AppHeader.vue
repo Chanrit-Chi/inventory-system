@@ -283,18 +283,26 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- Right Zone: Search, Channel Selector, Notifications, User Menu -->
+    <!-- Right Zone: Quick POS, Theme, Notifications, User Menu -->
     <div class="header-right">
-      <!-- Search Palette Trigger Button -->
+      <!-- Quick POS Link (Hidden when already on POS) -->
+      <RouterLink
+        v-if="route.path !== '/pos' && can('pos:checkout')"
+        to="/pos"
+        class="hidden sm:inline-flex items-center gap-1.5 h-7.5 px-2.5 rounded-lg border border-border bg-background hover:bg-cta-muted hover:border-primary/40 text-xs font-medium text-foreground hover:text-primary transition-colors no-underline"
+      >
+        <CreditCard :size="13" />
+        <span>POS</span>
+      </RouterLink>
+
+      <!-- Compact Mobile Search Trigger -->
       <button
         type="button"
-        class="header-search-btn"
-        title="Open Command Palette (Ctrl+K or /)"
+        class="header-icon-btn lg:hidden"
+        title="Quick Search (⌘K)"
         @click="emit('open-search')"
       >
-        <Search :size="14" class="header-search-icon" />
-        <span class="header-search-placeholder">Quick search or commands...</span>
-        <kbd class="header-search-kbd">⌘K</kbd>
+        <Search :size="15" />
       </button>
 
       <!-- Theme Switcher Dropdown -->
@@ -471,50 +479,52 @@ onUnmounted(() => {
 
 <style scoped>
 .app-header {
-  height: 56px;
-  background: var(--color-card, #FFFFFF);
-  border-bottom: 1px solid var(--color-border, #E8E2D9);
-  padding: 0 24px;
+  height: 48px;
+  background: color-mix(in srgb, var(--color-card, #FFFFFF) 94%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--color-border, #E2E8E7);
+  padding: 0 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   position: sticky;
   top: 0;
-  z-index: 50;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+  z-index: 30;
+  box-shadow: none;
+  border-top-left-radius: 14px;
+  border-top-right-radius: 14px;
 }
 
 .app-header--pos-mode {
-  border-bottom-color: var(--color-border, #FFDCC4);
-  background: linear-gradient(180deg, var(--color-card, #FFFFFF) 0%, var(--color-surface-subtle, #FFFDF8) 100%);
+  border-bottom-color: var(--color-border, #E2E8E7);
+  background: var(--color-card, #FFFFFF);
 }
 
 .header-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
 }
 
 .header-sidebar-toggle-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  border: 1px solid var(--color-border, #E8E2D9);
-  background: var(--color-surface-subtle, #F6F8F9);
-  color: var(--color-muted-foreground, #6B6358);
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-muted-foreground, #4B5D5A);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 150ms ease;
+  transition: background-color 120ms ease, color 120ms ease;
   flex-shrink: 0;
 }
 
 .header-sidebar-toggle-btn:hover {
-  background: var(--color-accent, #FFF3E0);
-  color: var(--color-primary, #0F766E);
-  border-color: var(--color-border-strong, #FFDCC4);
+  background: var(--color-muted, #F1F5F4);
+  color: var(--color-foreground, #0F1716);
 }
 
 .header-breadcrumbs {

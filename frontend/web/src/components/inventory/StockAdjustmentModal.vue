@@ -10,7 +10,7 @@ import {
   Button,
   Input,
   Dialog,
-  DialogContent,
+  SheetContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
@@ -117,59 +117,61 @@ async function handleSaveAdjustment() {
 
 <template>
   <Dialog :open="open" @update:open="(val) => emit('update:open', val)">
-    <DialogContent class="sm:max-w-md">
-      <DialogHeader>
-        <div class="flex items-center gap-2">
-          <div class="p-2 rounded-lg bg-primary/10 text-primary">
-            <SlidersHorizontal class="w-4 h-4" />
+    <SheetContent class="sm:max-w-md p-0">
+      <div class="px-5 py-4 border-b border-border pr-12">
+        <DialogHeader class="border-b-0 pb-0 pr-0">
+          <div class="flex items-center gap-2.5">
+            <div class="p-1.5 rounded-lg bg-cta-muted text-primary">
+              <SlidersHorizontal class="w-4 h-4" />
+            </div>
+            <div>
+              <DialogTitle class="font-display">Adjust Stock</DialogTitle>
+              <DialogDescription class="text-xs">
+                Update physical count and log a ledger movement.
+              </DialogDescription>
+            </div>
           </div>
-          <div>
-            <DialogTitle class="font-display">Adjust Stock Quantity</DialogTitle>
-            <DialogDescription>
-              Record physical inventory count adjustments & ledger movements.
-            </DialogDescription>
-          </div>
-        </div>
-      </DialogHeader>
+        </DialogHeader>
+      </div>
 
-      <div v-if="variant" class="space-y-4 py-2">
-        <!-- Target SKU Info Banner -->
-        <div class="p-3 bg-muted/30 rounded-xl border border-border flex items-center justify-between">
-          <div>
-            <span class="text-xs font-bold text-foreground block">
+      <div v-if="variant" class="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+        <!-- Target SKU Summary Strip -->
+        <div class="p-3.5 bg-background rounded-lg border border-border flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <span class="text-[13px] font-semibold text-foreground block truncate">
               {{ productName || variant.product_name || 'Product Variant' }}
             </span>
             <span class="text-xs text-muted-foreground font-mono">
-              SKU: {{ variant.sku }} <span v-if="variant.name">({{ variant.name }})</span>
+              {{ variant.sku }}<span v-if="variant.name"> · {{ variant.name }}</span>
             </span>
           </div>
 
-          <div class="text-right">
-            <span class="text-xs uppercase font-bold text-muted-foreground block">Current Stock</span>
-            <span class="text-base font-black font-mono text-foreground">{{ currentQty }} units</span>
+          <div class="text-right shrink-0">
+            <span class="text-xs text-muted-foreground block">Current</span>
+            <span class="text-base font-bold font-mono text-foreground tabular-nums">{{ currentQty }}</span>
           </div>
         </div>
 
         <!-- New Quantity Input & Delta Calculation -->
         <div class="grid grid-cols-2 gap-3 items-end">
           <div>
-            <label class="block text-xs font-semibold text-foreground mb-1">New Physical Count *</label>
+            <label class="block text-xs font-medium text-foreground mb-1.5">New Count</label>
             <Input
               v-model.number="newQuantity"
               type="number"
               min="0"
-              class="h-10 text-sm font-mono font-bold bg-surface"
+              class="h-10 text-sm font-mono font-semibold"
               placeholder="0"
             />
           </div>
 
           <div>
-            <label class="block text-2xs font-semibold text-muted-foreground mb-1">Inventory Delta</label>
-            <div class="h-10 px-3 rounded-lg border border-border bg-card flex items-center justify-between font-mono font-bold text-xs">
-              <span class="text-muted-foreground">Variance:</span>
+            <label class="block text-xs font-medium text-muted-foreground mb-1.5">Change</label>
+            <div class="h-10 px-3 rounded-lg border border-border bg-background flex items-center justify-between font-mono font-semibold text-xs tabular-nums">
+              <span class="text-muted-foreground">Delta</span>
               <span
                 :class="[
-                  difference > 0 ? 'text-emerald-600' : difference < 0 ? 'text-destructive' : 'text-foreground'
+                  difference > 0 ? 'text-success-text' : difference < 0 ? 'text-error-text' : 'text-foreground'
                 ]"
               >
                 {{ difference > 0 ? `+${difference}` : difference }} units
@@ -180,47 +182,47 @@ async function handleSaveAdjustment() {
 
         <!-- Adjustment Reason Selector -->
         <div>
-          <label class="block text-xs font-semibold text-foreground mb-1.5">Adjustment Reason *</label>
-          <div class="grid grid-cols-1 gap-1.5">
+          <label class="block text-xs font-medium text-foreground mb-2">Reason</label>
+          <div class="border border-border rounded-lg divide-y divide-border overflow-hidden">
             <label
               v-for="r in reasons"
               :key="r.key"
               :class="[
-                'p-2 rounded-lg border text-xs flex items-center justify-between cursor-pointer transition-all',
+                'px-3 py-2.5 text-xs flex items-center justify-between gap-2 cursor-pointer transition-colors',
                 selectedReason === r.key
-                  ? 'bg-primary/10 border-primary text-foreground font-semibold ring-1 ring-primary/30'
-                  : 'bg-card border-border text-muted-foreground hover:text-foreground hover:bg-muted/20'
+                  ? 'bg-cta-muted text-foreground font-medium'
+                  : 'bg-card text-muted-foreground hover:text-foreground hover:bg-background/60'
               ]"
             >
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
                 <input
                   type="radio"
                   name="adj_reason"
                   :value="r.key"
                   v-model="selectedReason"
-                  class="text-primary focus:ring-primary h-3.5 w-3.5"
+                  class="accent-[#0F766E] h-3.5 w-3.5 shrink-0"
                 />
-                <span>{{ r.label }}</span>
+                <span class="text-foreground">{{ r.label }}</span>
               </div>
-              <span class="text-xs text-muted-foreground">{{ r.desc }}</span>
+              <span class="text-xs text-muted-foreground truncate hidden sm:inline">{{ r.desc }}</span>
             </label>
           </div>
         </div>
 
         <!-- Optional Notes -->
         <div>
-          <label class="block text-xs font-semibold text-foreground mb-1">Audit / Inspection Notes</label>
-          <input
+          <label class="block text-xs font-medium text-foreground mb-1.5">Notes (Optional)</label>
+          <Input
             v-model="notes"
             type="text"
-            placeholder="e.g. Broken in storage bay B2 during restocking..."
-            class="w-full h-9 px-3 text-xs bg-surface border border-border rounded-lg text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
+            placeholder="e.g. Damaged during restock bay B2…"
+            class="text-xs"
           />
         </div>
       </div>
 
-      <DialogFooter class="flex items-center justify-between border-t border-border pt-3">
-        <Button variant="outline" size="sm" @click="emit('update:open', false)">
+      <DialogFooter class="px-5 py-3.5 bg-background border-t border-border mt-auto flex-row items-center justify-end gap-2">
+        <Button variant="secondary" size="sm" @click="emit('update:open', false)">
           Cancel
         </Button>
         <Button
@@ -230,11 +232,11 @@ async function handleSaveAdjustment() {
           :disabled="loading || difference === 0"
           @click="handleSaveAdjustment"
         >
-          <div v-if="loading" class="w-3.5 h-3.5 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" />
-          <CheckCircle2 v-else class="w-4 h-4" />
-          <span>Save Adjustment</span>
+          <div v-if="loading" class="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+          <CheckCircle2 v-else class="w-3.5 h-3.5" />
+          <span>Apply Adjustment</span>
         </Button>
       </DialogFooter>
-    </DialogContent>
+    </SheetContent>
   </Dialog>
 </template>

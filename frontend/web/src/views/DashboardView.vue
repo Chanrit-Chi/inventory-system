@@ -28,7 +28,6 @@ import {
   Button,
   Badge,
   Input,
-  StatCard,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -487,77 +486,100 @@ onMounted(loadStats)
 </script>
 
 <template>
-  <div class="flex flex-col gap-6 max-w-7xl mx-auto w-full">
+  <div class="flex flex-col gap-5 w-full">
     <!-- 1. Executive Dashboard (Admin / Manager Only) -->
     <template v-if="isExecutive">
-      <!-- Executive Dashboard Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <!-- Flat Command Header -->
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-border">
         <div>
-          <div class="flex items-center gap-3">
-            <h1 class="text-2xl sm:text-3xl font-display font-bold text-foreground tracking-tight">Executive Dashboard</h1>
-          <Badge variant="success" class="flex items-center gap-1.5 px-2.5 py-0.5 font-medium">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Operational</span>
-          </Badge>
+          <div class="flex items-center gap-2.5">
+            <h1 class="text-xl font-display font-bold text-foreground tracking-[-0.025em]">Overview</h1>
+            <span class="inline-flex items-center gap-1.5 text-xs font-medium text-success-text">
+              <span class="w-1.5 h-1.5 rounded-full bg-success" />
+              Live
+            </span>
+          </div>
+          <p class="text-muted-foreground text-xs mt-0.5">
+            Sales progress, stock health, and recent register activity.
+            <span v-if="lastRefreshed" class="ml-1.5 font-mono text-muted-foreground/80">
+              Updated {{ lastRefreshed }}
+            </span>
+          </p>
         </div>
-        <p class="text-muted-foreground text-sm mt-1">
-          Real-time omnichannel POS registers, stock movements, and operational metrics.
-          <span v-if="lastRefreshed" class="ml-2 font-mono text-xs text-muted-foreground/80">
-            (Synced: {{ lastRefreshed }})
-          </span>
-        </p>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <Button
+            variant="secondary"
+            size="sm"
+            :disabled="loading"
+            @click="loadStats"
+            class="gap-1.5"
+          >
+            <RefreshCw :size="14" :class="{ 'animate-spin': loading }" />
+            <span>{{ loading ? 'Updating…' : 'Refresh' }}</span>
+          </Button>
+          <RouterLink to="/products/create">
+            <Button variant="secondary" size="sm" class="gap-1.5">
+              <Plus :size="14" />
+              <span>New Product</span>
+            </Button>
+          </RouterLink>
+          <RouterLink to="/pos">
+            <Button variant="primary" size="sm" class="gap-1.5">
+              <ShoppingBag :size="14" />
+              <span>Open POS</span>
+            </Button>
+          </RouterLink>
+        </div>
       </div>
 
-      <div class="flex items-center gap-2.5 flex-wrap">
-        <Button
-          variant="outline"
-          size="sm"
-          :disabled="loading"
-          @click="loadStats"
-          class="h-9 px-3.5 bg-surface border-border text-foreground hover:bg-surface-subtle"
-        >
-          <RefreshCw :size="15" :class="{ 'animate-spin': loading }" class="mr-1.5" />
-          <span>{{ loading ? 'Updating…' : 'Refresh' }}</span>
-        </Button>
-        <RouterLink to="/pos">
-          <Button variant="cta" size="sm" class="h-9 px-3.5 gap-1.5">
-            <ShoppingBag :size="15" />
-            <span>Open POS Terminal</span>
-          </Button>
-        </RouterLink>
-        <RouterLink to="/products/create">
-          <Button variant="primary" size="sm" class="h-9 px-3.5 gap-1.5">
-            <Plus :size="15" />
-            <span>New Product</span>
-          </Button>
-        </RouterLink>
-      </div>
-    </div>
-
-    <!-- Hero Section: Daily Revenue Target Gauge & Personal Shift Performance -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <!-- 1. Daily Sales Target Hero Card -->
-      <div class="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs flex flex-col justify-between relative overflow-hidden">
-        <div class="absolute -right-6 -top-6 w-32 h-32 bg-cta/10 rounded-full blur-2xl pointer-events-none" />
-
-        <div>
-          <div class="flex items-center justify-between pb-3 border-b border-border/60">
-            <div class="flex items-center gap-2.5">
-              <div class="p-2 rounded-xl bg-cta-muted text-primary border border-border-strong shadow-2xs">
-                <Target :size="18" />
-              </div>
-              <div>
-                <h3 class="font-display font-bold text-base text-foreground">Daily Revenue Target</h3>
-                <p class="text-xs text-muted-foreground">Store sales progress towards today's goal</p>
-              </div>
+      <!-- Unified Flat Hairline KPI Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 border border-border rounded-[10px] overflow-hidden bg-background/40">
+        <template v-if="loading">
+          <div v-for="i in 4" :key="i" class="px-4 py-3.5 border-r last:border-r-0 border-border space-y-2">
+            <div class="w-20 h-3 rounded bg-muted animate-pulse" />
+            <div class="w-16 h-6 rounded bg-muted animate-pulse" />
+          </div>
+        </template>
+        <template v-else>
+          <div
+            v-for="(s, idx) in stats"
+            :key="s.id"
+            class="px-4 py-3.5"
+            :class="[
+              idx < 2 ? 'border-b lg:border-b-0' : '',
+              idx % 2 === 0 ? 'border-r' : 'lg:border-r',
+              idx === 3 ? 'lg:border-r-0' : '',
+              'border-border',
+            ]"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-medium text-muted-foreground">{{ s.label }}</span>
+              <component :is="s.icon" :size="14" class="text-muted-foreground/60 shrink-0" />
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              class="h-7 px-2.5 text-xs font-semibold gap-1 bg-card border-border hover:bg-surface-subtle"
-              @click="isTargetModalOpen = true"
-            >
-              <Edit3 :size="12" />
+            <div class="text-[22px] font-bold tracking-[-0.025em] tabular-nums text-foreground mt-1 leading-tight">{{ s.value }}</div>
+            <div class="text-xs text-muted-foreground mt-0.5">{{ s.trend }}</div>
+          </div>
+        </template>
+      </div>
+
+      <!-- Bento Row: Daily Revenue Target & Personal Shift Performance -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- 1. Daily Sales Target Tile -->
+        <div class="rounded-[10px] border border-border bg-background/40 p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between pb-3 border-b border-border">
+              <div>
+                <h3 class="font-display font-semibold text-sm text-foreground">Daily Revenue Target</h3>
+                <p class="text-xs text-muted-foreground">Store progress toward today's goal</p>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                class="h-7 px-2 text-xs gap-1"
+                @click="isTargetModalOpen = true"
+              >
+                <Edit3 :size="12" />
               <span>Edit Goal</span>
             </Button>
           </div>
@@ -607,21 +629,16 @@ onMounted(loadStats)
         </div>
       </div>
 
-      <!-- 2. Personal Shift Sales & Performance Card -->
-      <div class="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs flex flex-col justify-between relative overflow-hidden">
+      <!-- 2. Personal Shift Sales & Performance Tile -->
+      <div class="rounded-[10px] border border-border bg-background/40 p-5 flex flex-col justify-between">
         <div>
-          <div class="flex items-center justify-between pb-3 border-b border-border/60">
-            <div class="flex items-center gap-2.5">
-              <div class="p-2 rounded-xl bg-success-bg text-success-text border border-success-border shadow-2xs">
-                <DollarSign :size="18" />
-              </div>
-              <div>
-                <h3 class="font-display font-bold text-base text-foreground">My Shift Performance</h3>
-                <p class="text-xs text-muted-foreground">{{ authStore.user?.name || 'Active Cashier' }} • Today's Shift</p>
-              </div>
+          <div class="flex items-center justify-between pb-3 border-b border-border">
+            <div>
+              <h3 class="font-display font-semibold text-sm text-foreground">My Shift Performance</h3>
+              <p class="text-xs text-muted-foreground">{{ authStore.user?.name || 'Active Cashier' }} · Today's shift</p>
             </div>
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
               class="h-7 px-2.5 text-xs font-semibold gap-1 bg-card border-border-strong text-primary hover:bg-surface-subtle"
               @click="showShiftSummaryModal = true"
@@ -699,34 +716,6 @@ onMounted(loadStats)
           </Button>
         </RouterLink>
       </div>
-    </div>
-
-    <!-- 4 High-Impact KPI Stat Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <template v-if="loading">
-        <div v-for="i in 4" :key="i" class="rounded-xl border border-border bg-card p-5 shadow-xs flex flex-col gap-3">
-          <div class="flex items-center justify-between">
-            <div class="w-10 h-10 rounded-lg bg-muted/60 animate-pulse" />
-            <div class="w-16 h-5 rounded-full bg-muted/60 animate-pulse" />
-          </div>
-          <div class="w-1/2 h-8 rounded bg-muted/60 animate-pulse" />
-          <div class="w-3/4 h-4 rounded bg-muted/60 animate-pulse" />
-        </div>
-      </template>
-
-      <template v-else>
-        <StatCard
-          v-for="s in stats"
-          :key="s.id"
-          :label="s.label"
-          :value="s.value"
-          :sub="s.sub"
-          :icon="s.icon"
-          :icon-variant="s.id === 'orders' ? 'primary' : s.id === 'customers' ? 'success' : s.id === 'products' ? 'warning' : 'purple'"
-          :trend="s.trend"
-          :trend-variant="s.trendClass === 'up' ? 'up' : s.trendClass === 'down' ? 'down' : 'neutral'"
-        />
-      </template>
     </div>
 
     <!-- Middle Split: Recent Orders Table & Low Stock Alerts -->

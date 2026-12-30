@@ -313,153 +313,156 @@ onBeforeRouteLeave(() => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4 max-w-7xl mx-auto w-full">
-    <!-- Compact Header & Inline Stats -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div>
-        <div class="flex items-center gap-2.5 flex-wrap">
-          <h1 class="text-xl sm:text-2xl font-display font-bold text-foreground tracking-tight">Products</h1>
-          <span class="text-xs text-muted-foreground tabular-nums">
-            {{ totalProductsCount }} total · {{ activeProductsCount }} active · {{ totalVariantsCount }} SKUs
-          </span>
+  <div class="flex flex-col w-full">
+    <!-- Flat Integrated Header + Underline Status Tabs (Linear / Polaris Style) -->
+    <div class="border-b border-border pb-0">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-3.5">
+        <div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h1 class="text-xl font-display font-bold text-foreground tracking-[-0.025em]">Products</h1>
+            <span class="text-xs text-muted-foreground tabular-nums">
+              {{ totalProductsCount }} total · {{ activeProductsCount }} active · {{ totalVariantsCount }} SKUs
+            </span>
+          </div>
+          <p class="text-muted-foreground text-xs mt-0.5">
+            Catalog items, factory barcodes, stock levels, and pricing.
+          </p>
         </div>
-        <p class="text-muted-foreground text-xs mt-0.5">
-          Manage products, factory barcodes, stock levels, and pricing. In-stock items appear first.
-        </p>
-      </div>
 
-      <div class="flex items-center gap-2 flex-wrap">
-        <Button
-          id="btn-refresh-products"
-          variant="outline"
-          size="sm"
-          class="h-9 px-3 gap-1.5 text-xs"
-          :disabled="productStore.loading"
-          @click="onRefresh"
-        >
-          <RefreshCw :size="14" :class="{ 'animate-spin': productStore.loading }" />
-          <span>Refresh</span>
-        </Button>
-
-        <RouterLink v-if="canCreateProduct" to="/products/create">
-          <Button variant="primary" size="sm" class="h-9 px-3.5 gap-1.5 font-semibold">
-            <Plus :size="15" />
-            <span>New Product</span>
+        <div class="flex items-center gap-2 flex-wrap">
+          <Button
+            id="btn-refresh-products"
+            variant="secondary"
+            size="sm"
+            class="gap-1.5"
+            :disabled="productStore.loading"
+            @click="onRefresh"
+          >
+            <RefreshCw :size="14" :class="{ 'animate-spin': productStore.loading }" />
+            <span>Refresh</span>
           </Button>
-        </RouterLink>
-      </div>
-    </div>
 
-    <!-- Category Filter Pills Carousel / Bar -->
-    <div v-if="categories.length > 0" class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-      <button
-        type="button"
-        @click="categoryFilter = 'all'; onFilterChange(activeFilter)"
-        :class="[
-          'px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all border cursor-pointer',
-          categoryFilter === 'all'
-            ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-            : 'bg-card text-muted-foreground border-border hover:text-foreground hover:bg-surface-subtle'
-        ]"
-      >
-        All Categories
-      </button>
-      <button
-        v-for="cat in categories"
-        :key="cat.id"
-        type="button"
-        @click="categoryFilter = cat.id; onFilterChange(activeFilter)"
-        :class="[
-          'px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all border cursor-pointer',
-          categoryFilter === cat.id
-            ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-            : 'bg-card text-muted-foreground border-border hover:text-foreground hover:bg-surface-subtle'
-        ]"
-      >
-        {{ cat.name }}
-      </button>
-    </div>
-
-    <!-- Filter & Search Controls -->
-    <div class="rounded-xl border border-border bg-card p-3.5 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-      <div class="flex-1 max-w-md">
-        <Input
-          id="product-search-input"
-          v-model="search"
-          type="text"
-          placeholder="Search by product name, barcode, or SKU…"
-          class="bg-surface"
-          @input="onSearchInput"
-        >
-          <template #prefix>
-            <Search :size="16" />
-          </template>
-        </Input>
+          <RouterLink v-if="canCreateProduct" to="/products/create">
+            <Button variant="primary" size="sm" class="gap-1.5">
+              <Plus :size="14" />
+              <span>New Product</span>
+            </Button>
+          </RouterLink>
+        </div>
       </div>
 
-      <div class="flex items-center gap-2.5 flex-wrap">
-        <!-- Status Filter Segmented Control -->
-        <div class="inline-flex h-9 items-center rounded-lg border border-border bg-surface p-0.5">
+      <!-- Underline Status Tabs -->
+      <div class="flex items-center justify-between gap-4 -mb-px">
+        <div class="flex items-center gap-5 overflow-x-auto no-scrollbar">
           <button
             v-for="filter in [
-              { label: 'All', val: 'all' },
               { label: 'Active', val: 'active' },
-              { label: 'Inactive', val: 'inactive' }
+              { label: 'Inactive', val: 'inactive' },
+              { label: 'All Products', val: 'all' }
             ]"
             :key="filter.val"
-            class="h-7.5 px-3 flex items-center rounded-md text-xs font-medium transition-colors cursor-pointer"
-            :class="activeFilter === filter.val ? 'bg-card text-foreground font-semibold shadow-xs' : 'text-muted-foreground hover:text-foreground'"
+            type="button"
+            class="pb-2.5 text-[13px] border-b-2 transition-colors whitespace-nowrap cursor-pointer"
+            :class="activeFilter === filter.val ? 'border-primary text-foreground font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground font-medium'"
             @click="onFilterChange(filter.val)"
           >
             {{ filter.label }}
           </button>
         </div>
 
-        <!-- Sort Dropdown -->
-        <SelectField
-          id="product-sort-select"
-          v-model="currentSort"
-          :options="sortOptions"
-          placeholder="Sort By"
-          class="h-9 w-44 bg-surface text-xs"
-          @change="onSortChange"
-        />
-
-        <!-- View Mode Segmented Control -->
-        <div class="inline-flex h-9 items-center rounded-lg border border-border bg-surface p-0.5">
+        <!-- View Switcher sitting flush right -->
+        <div class="hidden sm:inline-flex items-center gap-0.5 pb-1.5">
           <button
-            class="h-7.5 flex items-center gap-1.5 px-3 rounded-md text-xs font-medium transition-colors cursor-pointer"
-            :class="viewMode === 'table' ? 'bg-card text-foreground shadow-xs font-semibold' : 'text-muted-foreground hover:text-foreground'"
+            class="h-7 px-2.5 flex items-center gap-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer"
+            :class="viewMode === 'table' ? 'bg-muted text-foreground font-semibold' : 'text-muted-foreground hover:text-foreground'"
             @click="viewMode = 'table'"
             title="Table View"
           >
-            <List :size="14" />
+            <List :size="13" />
             <span>Table</span>
           </button>
           <button
-            class="h-7.5 flex items-center gap-1.5 px-3 rounded-md text-xs font-medium transition-colors cursor-pointer"
-            :class="viewMode === 'grid' ? 'bg-card text-foreground shadow-xs font-semibold' : 'text-muted-foreground hover:text-foreground'"
+            class="h-7 px-2.5 flex items-center gap-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer"
+            :class="viewMode === 'grid' ? 'bg-muted text-foreground font-semibold' : 'text-muted-foreground hover:text-foreground'"
             @click="viewMode = 'grid'"
             title="Cards View"
           >
-            <LayoutGrid :size="14" />
+            <LayoutGrid :size="13" />
             <span>Cards</span>
           </button>
         </div>
       </div>
     </div>
 
+    <!-- Borderless Inline Filter Toolbar -->
+    <div class="py-3 border-b border-border flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2 flex-1 min-w-0 flex-wrap">
+        <div class="w-full sm:w-72">
+          <Input
+            id="product-search-input"
+            v-model="search"
+            type="text"
+            placeholder="Search name, barcode, or SKU…"
+            class="h-8 text-xs"
+            @input="onSearchInput"
+          >
+            <template #prefix>
+              <Search :size="14" />
+            </template>
+          </Input>
+        </div>
+
+        <div v-if="categories.length > 0" class="flex items-center gap-1 overflow-x-auto no-scrollbar">
+          <button
+            type="button"
+            @click="categoryFilter = 'all'; onFilterChange(activeFilter)"
+            :class="[
+              'h-7 px-2.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer',
+              categoryFilter === 'all'
+                ? 'bg-cta-muted text-primary font-semibold'
+                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+            ]"
+          >
+            All Categories
+          </button>
+          <button
+            v-for="cat in categories"
+            :key="cat.id"
+            type="button"
+            @click="categoryFilter = cat.id; onFilterChange(activeFilter)"
+            :class="[
+              'h-7 px-2.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer',
+              categoryFilter === cat.id
+                ? 'bg-cta-muted text-primary font-semibold'
+                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+            ]"
+          >
+            {{ cat.name }}
+          </button>
+        </div>
+      </div>
+
+      <SelectField
+        id="product-sort-select"
+        v-model="currentSort"
+        :options="sortOptions"
+        placeholder="Sort By"
+        class="h-8 w-44 text-xs shrink-0"
+        @change="onSortChange"
+      />
+    </div>
+
     <!-- Error Alert -->
-    <Alert v-if="productStore.error" variant="error" class="flex items-center justify-between">
+    <Alert v-if="productStore.error" variant="error" class="mt-3 flex items-center justify-between">
       <div class="flex items-center gap-2">
         <AlertCircle :size="16" />
         <span>{{ productStore.error }}</span>
       </div>
-      <Button variant="ghost" size="sm" class="text-xs h-7" @click="onRefresh">Retry</Button>
+      <Button variant="ghost" size="sm" @click="onRefresh">Retry</Button>
     </Alert>
 
-    <!-- Main Content Container -->
-    <div class="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
+    <!-- Full-Bleed Hairline Content Area (No Nested Box Wrapper!) -->
+    <div class="overflow-hidden">
       <!-- Loading Skeleton (only on initial load when empty) -->
       <div v-if="productStore.loading && productStore.products.length === 0" class="p-6 space-y-3">
         <Skeleton v-for="i in 5" :key="i" class="h-12 w-full" />

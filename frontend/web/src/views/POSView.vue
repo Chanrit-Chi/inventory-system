@@ -1480,7 +1480,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="pos-screen w-full h-[calc(100vh-56px)] flex bg-background text-foreground overflow-hidden select-none font-sans">
+  <div class="pos-screen w-full h-full flex bg-background text-foreground overflow-hidden select-none font-sans">
     <!-- ======================================================================
          LEFT ZONE: Product Catalog & Fast Filter Matrix
          ====================================================================== -->

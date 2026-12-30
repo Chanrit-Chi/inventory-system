@@ -50,6 +50,7 @@ export { default as DialogFooter } from './DialogFooter.vue'
 export { default as DialogTitle } from './DialogTitle.vue'
 export { default as DialogDescription } from './DialogDescription.vue'
 export { default as DialogClose } from './DialogClose.vue'
+export { default as SheetContent } from './SheetContent.vue'
 
 // Radix Select
 export { default as Select } from './Select.vue'

@@ -109,6 +109,7 @@ onUnmounted(() => {
       :collapsed="isSidebarCollapsed"
       :branding="branding"
       @close="isSidebarCollapsed = true"
+      @open-search="openCommandPalette"
       @logout="handleLogout"
     />
 
@@ -162,9 +163,13 @@ onUnmounted(() => {
 .app-layout {
   display: flex;
   min-height: 100vh;
-  background-color: var(--color-background, #F6F8F9);
-  color: var(--color-foreground, #0F172A);
+  background-color: #ECEFED;
+  color: var(--color-foreground, #0F1716);
   position: relative;
+}
+
+:global(.dark) .app-layout {
+  background-color: #080B0A;
 }
 
 .app-main-wrapper {
@@ -172,20 +177,29 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  margin-left: 240px;
-  min-height: 100vh;
-  transition: margin-left 220ms cubic-bezier(0.4, 0, 0.2, 1);
-  background-color: var(--color-background, #F6F8F9);
+  margin: 8px 8px 8px 232px;
+  min-height: calc(100vh - 16px);
+  border-radius: 14px;
+  border: 1px solid var(--color-border, #E2E8E7);
+  background-color: var(--color-card, #FFFFFF);
+  box-shadow: 0 1px 3px rgba(15, 23, 22, 0.04);
+  transition: margin-left 200ms cubic-bezier(0.4, 0, 0.2, 1);
+  overflow-x: clip;
 }
 
 .app-main-wrapper--collapsed {
-  margin-left: 72px;
+  margin-left: 68px;
+}
+
+.app-main-wrapper--pos {
+  overflow: hidden;
+  height: calc(100vh - 16px);
 }
 
 .app-main-content {
   flex: 1;
-  padding: 20px 24px 56px;
-  max-width: 1440px;
+  padding: 20px 28px 48px;
+  max-width: 1400px;
   width: 100%;
   margin: 0 auto;
   box-sizing: border-box;
@@ -196,17 +210,26 @@ onUnmounted(() => {
   padding: 0;
   max-width: none;
   width: 100%;
-  height: calc(100vh - 64px);
+  height: calc(100vh - 66px);
   overflow: hidden;
 }
 
 @media (max-width: 1023px) {
   .app-main-wrapper,
   .app-main-wrapper--collapsed {
-    margin-left: 0;
+    margin: 0;
+    min-height: 100vh;
+    border-radius: 0;
+    border: 0;
+  }
+  .app-main-wrapper--pos {
+    height: 100vh;
   }
   .app-main-content {
     padding: 16px 16px 48px;
+  }
+  .app-main-content--pos {
+    height: calc(100vh - 48px);
   }
 }
 </style>

@@ -651,23 +651,28 @@ defineExpose({
 
 <template>
   <div class="flex flex-col gap-5 max-w-6xl mx-auto w-full">
-    <!-- Sticky Top Action Bar -->
-    <div class="sticky top-14 z-20 -mx-1 px-1 py-2.5 bg-background/95 backdrop-blur border-b border-border flex flex-wrap items-center justify-between gap-3">
+    <!-- Sticky Top Action Bar (aligned to 48px sheet header) -->
+    <div class="sticky top-12 z-20 -mx-1 px-1 py-2.5 bg-card/95 backdrop-blur-sm border-b border-border flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
         <RouterLink to="/products">
-          <Button variant="outline" size="sm" class="h-8.5 px-2.5 gap-1.5 text-xs">
+          <Button variant="secondary" size="sm" class="gap-1.5">
             <ArrowLeft :size="14" />
             <span>Products</span>
           </Button>
         </RouterLink>
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
-            <h1 class="text-lg sm:text-xl font-display font-bold text-foreground tracking-tight truncate">
+            <h1 class="text-lg font-display font-bold text-foreground tracking-[-0.02em] truncate">
               {{ productStore.selectedProduct?.name || 'Edit Product' }}
             </h1>
-            <Badge v-if="productStore.selectedProduct" :variant="form.is_active ? 'success' : 'neutral'" class="text-xs px-2 py-0.5">
+            <span
+              v-if="productStore.selectedProduct"
+              class="inline-flex items-center gap-1.5 text-xs font-medium"
+              :class="form.is_active ? 'text-success-text' : 'text-muted-foreground'"
+            >
+              <span class="w-1.5 h-1.5 rounded-full" :class="form.is_active ? 'bg-success' : 'bg-muted-foreground'" />
               {{ form.is_active ? 'Active' : 'Inactive' }}
-            </Badge>
+            </span>
           </div>
           <div v-if="productStore.selectedProduct" class="flex items-center gap-2 text-xs text-muted-foreground tabular-nums flex-wrap">
             <span>{{ form.product_type === 'VARIABLE' ? `${variantRows.length} variants` : 'Single SKU' }}</span>
@@ -681,7 +686,7 @@ defineExpose({
 
       <div class="flex items-center gap-2 shrink-0">
         <RouterLink to="/products">
-          <Button variant="outline" size="sm" class="h-8.5 px-3 text-xs font-medium">
+          <Button variant="ghost" size="sm">
             Discard
           </Button>
         </RouterLink>
@@ -689,7 +694,7 @@ defineExpose({
           id="btn-save-product"
           variant="primary"
           size="sm"
-          class="h-8.5 px-4 text-xs gap-1.5 font-semibold"
+          class="gap-1.5"
           :disabled="productStore.mutating || !productStore.selectedProduct"
           @click="save"
         >
@@ -700,15 +705,15 @@ defineExpose({
       </div>
     </div>
 
-    <div v-if="productStore.loading" class="rounded-xl border border-border bg-card p-6 shadow-xs space-y-3">
+    <div v-if="productStore.loading" class="p-6 space-y-3">
       <div v-for="i in 4" :key="i" class="h-12 rounded-md bg-muted/50 animate-pulse" />
     </div>
 
     <template v-else-if="productStore.selectedProduct">
       <!-- Step 1 & 2 Grid Section -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <!-- Edit Form Card -->
-        <Card class="p-5 flex flex-col gap-4">
+        <Card class="p-5 flex flex-col gap-4 bg-background/40 shadow-none">
         <div class="flex items-center justify-between pb-2 border-b border-border/60">
           <h2 class="font-display font-bold text-base text-foreground">Product Details</h2>
           <span class="text-xs text-muted-foreground">Syncs with POS</span>

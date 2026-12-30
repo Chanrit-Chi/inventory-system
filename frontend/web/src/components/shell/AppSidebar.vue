@@ -31,6 +31,7 @@ import {
   ShieldCheck,
   Upload,
   X,
+  Search,
 } from 'lucide-vue-next'
 
 import { usePermissions } from '@/composables/usePermissions'
@@ -76,6 +77,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'logout'): void
   (e: 'close'): void
+  (e: 'open-search'): void
 }>()
 
 function handleNavClick() {
@@ -411,6 +413,31 @@ function handleLogout() {
       </button>
     </div>
 
+    <!-- Inline Command Search Pill (Linear / Attio Pattern) -->
+    <div v-if="!collapsed" class="px-3 pb-2.5">
+      <button
+        type="button"
+        class="w-full h-8 px-2.5 rounded-lg bg-card border border-border/90 hover:border-border-strong text-muted-foreground hover:text-foreground flex items-center justify-between text-xs transition-colors cursor-pointer shadow-[0_1px_2px_rgba(15,23,22,0.03)]"
+        @click="emit('open-search')"
+      >
+        <span class="flex items-center gap-2">
+          <Search :size="13" class="opacity-75" />
+          <span>Search…</span>
+        </span>
+        <kbd class="font-mono text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground leading-none">⌘K</kbd>
+      </button>
+    </div>
+    <div v-else class="px-2 pb-2 flex justify-center">
+      <button
+        type="button"
+        class="w-9 h-9 rounded-lg bg-card border border-border hover:border-border-strong text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors cursor-pointer"
+        title="Quick Search (⌘K)"
+        @click="emit('open-search')"
+      >
+        <Search :size="15" />
+      </button>
+    </div>
+
     <!-- Navigation Scroll Container -->
     <nav class="sidebar-nav-scroll">
       <div v-for="group in visibleNavGroups" :key="group.id" class="sidebar-nav-group">
@@ -507,32 +534,44 @@ function handleLogout() {
 
 <style scoped>
 .app-sidebar {
-  width: 240px;
-  background-color: var(--color-card, #FFFFFF);
-  border-right: 1px solid var(--color-border, #E8E2D9);
+  width: 232px;
+  background-color: #ECEFED;
+  border-right: none;
   display: flex;
   flex-direction: column;
   position: fixed;
   inset-block: 0;
   left: 0;
   z-index: 40;
-  transition: width 220ms cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 2px 0 12px rgba(0, 0, 0, 0.05);
+  transition: width 200ms cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: none;
+}
+
+:global(.dark) .app-sidebar {
+  background-color: #080B0A;
 }
 
 .app-sidebar--collapsed {
-  width: 72px;
+  width: 68px;
+}
+
+@media (max-width: 1023px) {
+  .app-sidebar {
+    background-color: var(--color-card, #FFFFFF);
+    border-right: 1px solid var(--color-border, #E2E8E7);
+    box-shadow: 4px 0 24px rgba(15, 23, 22, 0.14);
+  }
 }
 
 /* Brand Header */
 .sidebar-brand-container {
-  height: 56px;
-  padding: 0 16px;
+  height: 54px;
+  padding: 0 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--color-border, #E8E2D9);
-  background: linear-gradient(180deg, var(--color-card, #FFFFFF) 0%, var(--color-surface-subtle, #F6F8F9) 100%);
+  border-bottom: none;
+  background: transparent;
   flex-shrink: 0;
 }
 
@@ -615,11 +654,10 @@ function handleLogout() {
 }
 
 .sidebar-group-header {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--color-muted-foreground, #8C8275);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--color-muted-foreground, #4B5D5A);
   padding: 4px 10px;
   margin-bottom: 2px;
   white-space: nowrap;
@@ -629,61 +667,66 @@ function handleLogout() {
 
 .sidebar-group-divider {
   height: 1px;
-  background-color: var(--color-border, #E8E2D9);
+  background-color: var(--color-border, #E2E8E7);
   margin: 6px 8px;
 }
 
 .sidebar-group-items {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
-/* Nav Link */
+/* Nav Link — Flat Linear/Attio Pill Style */
 .sidebar-nav-link {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  color: var(--color-secondary-foreground, #574335);
+  gap: 9px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  color: var(--color-secondary-foreground, #2D3C3A);
   text-decoration: none;
   font-weight: 500;
   font-size: 13px;
-  transition: all 140ms ease;
+  transition: background-color 120ms ease, color 120ms ease;
   position: relative;
   white-space: nowrap;
 }
 
 .sidebar-nav-link:hover {
-  background-color: var(--color-muted, #F6F8F9);
-  color: var(--color-foreground, #1A1C1C);
+  background-color: rgba(15, 23, 22, 0.045);
+  color: var(--color-foreground, #0F1716);
+}
+
+:global(.dark) .sidebar-nav-link:hover {
+  background-color: rgba(255, 255, 255, 0.055);
 }
 
 .sidebar-nav-link--highlight {
-  background-color: var(--color-accent, #FFF9F2);
   color: var(--color-primary, #0F766E);
   font-weight: 600;
 }
 
 .sidebar-nav-link--active {
-  background-color: var(--color-cta-muted, #FFF3E0);
-  color: var(--color-primary, #0F766E);
+  background-color: var(--color-card, #FFFFFF);
+  border-color: var(--color-border, #E2E8E7);
+  color: var(--color-foreground, #0F1716);
   font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 22, 0.05);
+}
+
+.sidebar-nav-link--active .sidebar-nav-icon-wrap {
+  color: var(--color-primary, #0F766E);
 }
 
 .sidebar-nav-link--active:hover {
-  background-color: var(--color-accent, #FFEADB);
+  background-color: var(--color-card, #FFFFFF);
 }
 
 .sidebar-active-indicator {
-  position: absolute;
-  left: 0;
-  top: 6px;
-  bottom: 6px;
-  width: 3.5px;
-  border-radius: 0 4px 4px 0;
-  background-color: var(--color-cta, #0F766E);
+  display: none;
 }
 
 .sidebar-nav-icon-wrap {
@@ -781,25 +824,38 @@ function handleLogout() {
   left: calc(100% + 10px);
 }
 
-/* Footer & User Profile */
+/* Footer & User Profile — Seamless Rail Strip */
 .sidebar-footer {
-  padding: 10px;
-  border-top: 1px solid var(--color-border, #E8E2D9);
-  background: var(--color-surface-subtle, #F6F8F9);
+  padding: 10px 10px 12px;
+  border-top: 1px solid rgba(15, 23, 22, 0.06);
+  background: transparent;
   display: flex;
   flex-direction: column;
   gap: 6px;
   flex-shrink: 0;
 }
 
+:global(.dark) .sidebar-footer {
+  border-top-color: rgba(255, 255, 255, 0.07);
+}
+
 .sidebar-user-card {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   padding: 6px 8px;
-  border-radius: 10px;
-  background: var(--color-card, #FFFFFF);
-  border: 1px solid var(--color-border, #E8E2D9);
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  transition: background-color 120ms ease;
+}
+
+.sidebar-user-card:hover {
+  background: rgba(15, 23, 22, 0.045);
+}
+
+:global(.dark) .sidebar-user-card:hover {
+  background: rgba(255, 255, 255, 0.05);
 }
 
 .sidebar-user-card--collapsed {

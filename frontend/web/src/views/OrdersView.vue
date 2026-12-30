@@ -10,9 +10,6 @@ import {
   Search,
   RefreshCw,
   Printer,
-  DollarSign,
-  CheckCircle2,
-  Clock,
   Copy,
   Check,
   User,
@@ -29,11 +26,11 @@ import {
   Input,
   Dialog,
   DialogContent,
+  SheetContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
   DialogFooter,
-  StatCard,
   Alert,
   Table,
   TableHeader,
@@ -313,146 +310,132 @@ defineExpose({
 </script>
 
 <template>
-  <div class="flex flex-col gap-4 max-w-7xl mx-auto w-full">
-    <!-- Header -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div>
-        <div class="flex items-center gap-2.5 flex-wrap">
-          <h1 class="text-xl sm:text-2xl font-display font-bold text-foreground tracking-tight">Orders &amp; Sales</h1>
-          <Badge variant="info" class="font-mono text-xs px-2 py-0.5 tabular-nums">
-            {{ totalOrdersCount }} Orders
-          </Badge>
+  <div class="flex flex-col w-full">
+    <!-- Flat Integrated Header + Underline Status Tabs -->
+    <div class="border-b border-border">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-3.5">
+        <div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h1 class="text-xl font-display font-bold text-foreground tracking-[-0.025em]">Orders &amp; Sales</h1>
+            <span class="text-xs text-muted-foreground tabular-nums">{{ totalOrdersCount }} total</span>
+          </div>
+          <p class="text-xs text-muted-foreground mt-0.5">
+            Transactions across POS checkouts, payments, and fulfillment channels.
+          </p>
         </div>
-        <p class="text-xs text-muted-foreground mt-0.5">
-          Track POS checkouts, payments, and order fulfillment across channels.
-        </p>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <Button
+            id="btn-refresh-orders"
+            variant="secondary"
+            size="sm"
+            class="gap-1.5"
+            :disabled="orderStore.loading"
+            @click="onRefresh"
+          >
+            <RefreshCw :size="14" :class="{ 'animate-spin': orderStore.loading }" />
+            <span>Refresh</span>
+          </Button>
+
+          <Button
+            v-if="orderStore.orders.length > 0"
+            variant="primary"
+            size="sm"
+            class="gap-1.5"
+            @click="printReceiptForSelected"
+          >
+            <Printer :size="14" />
+            <span>Print Receipt</span>
+          </Button>
+        </div>
       </div>
 
-      <div class="flex items-center gap-2 flex-wrap">
-        <Button
-          id="btn-refresh-orders"
-          variant="outline"
-          size="sm"
-          class="h-9 px-3 gap-1.5 text-xs"
-          :disabled="orderStore.loading"
-          @click="onRefresh"
-        >
-          <RefreshCw :size="14" :class="{ 'animate-spin': orderStore.loading }" />
-          <span>Refresh</span>
-        </Button>
+      <!-- Unified Inline Hairline Metrics Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 border-t border-border py-3 gap-y-3">
+        <div class="pr-4 lg:border-r border-border">
+          <div class="text-xs text-muted-foreground">Transactions</div>
+          <div class="text-xl font-bold tracking-[-0.02em] tabular-nums text-foreground mt-0.5">{{ totalOrdersCount }}</div>
+        </div>
+        <div class="lg:px-5 lg:border-r border-border">
+          <div class="text-xs text-muted-foreground">Gross Sales</div>
+          <div class="text-xl font-bold tracking-[-0.02em] tabular-nums text-foreground mt-0.5">{{ fmtMoney(totalGrossSales) }}</div>
+        </div>
+        <div class="pr-4 lg:px-5 lg:border-r border-border">
+          <div class="text-xs text-muted-foreground">Completed</div>
+          <div class="text-xl font-bold tracking-[-0.02em] tabular-nums text-success-text mt-0.5">{{ completedOrdersCount }}</div>
+        </div>
+        <div class="lg:pl-5">
+          <div class="text-xs text-muted-foreground">Pending / Open</div>
+          <div class="text-xl font-bold tracking-[-0.02em] tabular-nums text-warning-text mt-0.5">{{ pendingOrdersCount }}</div>
+        </div>
+      </div>
 
-        <Button
-          v-if="orderStore.orders.length > 0"
-          variant="primary"
-          size="sm"
-          class="h-9 px-3.5 gap-1.5"
-          @click="printReceiptForSelected"
+      <!-- Underline Status Tabs -->
+      <div class="flex items-center gap-5 -mb-px border-t border-border pt-2.5 overflow-x-auto no-scrollbar">
+        <button
+          v-for="tab in statusOptions"
+          :key="tab.value || 'ALL'"
+          type="button"
+          class="pb-2.5 text-[13px] border-b-2 transition-colors whitespace-nowrap cursor-pointer"
+          :class="selectedStatus === tab.value ? 'border-primary text-foreground font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground font-medium'"
+          @click="selectedStatus = tab.value; onFilterChange()"
         >
-          <Printer :size="15" />
-          <span>Print Receipt</span>
-        </Button>
+          {{ tab.value ? tab.label.charAt(0) + tab.label.slice(1).toLowerCase() : 'All Orders' }}
+        </button>
       </div>
     </div>
 
-    <!-- KPI Summary Stat Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <StatCard
-        label="Total Transactions"
-        :value="totalOrdersCount"
-        sub="Across all registers"
-        :icon="Receipt"
-        icon-variant="primary"
-      />
-      <StatCard
-        label="Gross Sales"
-        :value="fmtMoney(totalGrossSales)"
-        sub="Completed revenue"
-        :icon="DollarSign"
-        icon-variant="success"
-      />
-      <StatCard
-        label="Completed Orders"
-        :value="completedOrdersCount"
-        sub="Settled & fulfilled"
-        :icon="CheckCircle2"
-        icon-variant="warning"
-      />
-      <StatCard
-        label="Pending / Open"
-        :value="pendingOrdersCount"
-        sub="Awaiting fulfillment"
-        :icon="Clock"
-        icon-variant="purple"
-      />
-    </div>
-
-    <!-- Filter & Search Toolbar -->
-    <div class="rounded-xl border border-border bg-card p-3.5 shadow-xs flex flex-col gap-3">
-      <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-        <div class="flex-1 max-w-md">
+    <!-- Borderless Inline Filter Toolbar -->
+    <div class="py-3 border-b border-border flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2 flex-1 flex-wrap">
+        <div class="w-full sm:w-64">
           <Input
             id="order-search-input"
             v-model="search"
             type="text"
             placeholder="Search order # or customer…"
-            class="bg-surface font-mono"
+            class="h-8 text-xs font-mono"
             @input="onSearchInput"
           >
             <template #prefix>
-              <Search :size="16" />
+              <Search :size="14" />
             </template>
           </Input>
         </div>
 
-        <div class="flex items-center gap-2.5 flex-wrap">
-          <SelectField
-            id="order-channel-filter"
-            v-model="selectedChannel"
-            :options="channelOptions"
-            placeholder="All Channels"
-            class="h-9 w-40 bg-surface text-xs"
-            @change="onFilterChange"
-          />
+        <SelectField
+          id="order-channel-filter"
+          v-model="selectedChannel"
+          :options="channelOptions"
+          placeholder="All Channels"
+          class="h-8 w-36 text-xs"
+          @change="onFilterChange"
+        />
 
-          <SelectField
-            id="order-status-filter"
-            v-model="selectedStatus"
-            :options="statusOptions"
-            placeholder="All Statuses"
-            class="h-9 w-40 bg-surface text-xs"
-            @change="onFilterChange"
-          />
-
-          <Button id="btn-reset-orders" variant="outline" size="sm" class="h-9 text-xs px-3" @click="resetFilters">
-            Reset Filters
-          </Button>
+        <div class="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Calendar :size="13" />
+          <DatePicker id="order-date-from" v-model="dateFrom" placeholder="From" class="h-8 w-32 text-xs" @change="onFilterChange" />
+          <span>–</span>
+          <DatePicker id="order-date-to" v-model="dateTo" placeholder="To" class="h-8 w-32 text-xs" @change="onFilterChange" />
         </div>
       </div>
 
-      <div class="flex items-center gap-3 pt-2 border-t border-border/50 flex-wrap text-xs">
-        <div class="flex items-center gap-1.5 text-muted-foreground">
-          <Calendar :size="14" />
-          <span>Date Range:</span>
-        </div>
-        <div class="flex items-center gap-2">
-          <DatePicker id="order-date-from" v-model="dateFrom" placeholder="From date" class="h-8 w-36 bg-surface text-xs" @change="onFilterChange" />
-          <span class="text-muted-foreground">to</span>
-          <DatePicker id="order-date-to" v-model="dateTo" placeholder="To date" class="h-8 w-36 bg-surface text-xs" @change="onFilterChange" />
-        </div>
-      </div>
+      <Button id="btn-reset-orders" variant="ghost" size="sm" class="h-8 text-xs px-2.5 self-start lg:self-auto" @click="resetFilters">
+        Reset
+      </Button>
     </div>
 
     <!-- Error Alert -->
-    <Alert v-if="orderStore.error" variant="error" class="flex items-center justify-between">
+    <Alert v-if="orderStore.error" variant="error" class="mt-3 flex items-center justify-between">
       <div class="flex items-center gap-2">
         <AlertCircle :size="16" />
         <span>{{ orderStore.error }}</span>
       </div>
-      <Button variant="ghost" size="sm" class="text-xs h-7" @click="onRefresh">Retry</Button>
+      <Button variant="ghost" size="sm" @click="onRefresh">Retry</Button>
     </Alert>
 
-    <!-- Orders Table Container -->
-    <div class="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
+    <!-- Full-Bleed Hairline Table Area -->
+    <div class="overflow-hidden">
       <div v-if="orderStore.loading && orderStore.orders.length === 0" class="p-6 space-y-3">
         <Skeleton v-for="i in 5" :key="i" class="h-12 w-full" />
       </div>
@@ -465,7 +448,7 @@ defineExpose({
       />
 
       <div v-else class="overflow-x-auto">
-        <Table>
+        <Table class="border-0 rounded-none shadow-none">
           <TableHeader>
             <TableRow class="bg-muted/40">
               <TableHead>Order #</TableHead>
@@ -537,16 +520,17 @@ defineExpose({
       />
     </div>
 
-    <!-- Order Detail Dialog -->
+    <!-- Order Detail Slide-Over Drawer -->
     <Dialog :open="!!orderStore.selectedOrder || orderStore.detailLoading" @update:open="(val) => { if (!val) closeModal(); }">
-      <DialogContent class="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
-        <div v-if="orderStore.detailLoading" class="py-12 text-center text-muted-foreground text-xs flex flex-col items-center gap-2">
+      <SheetContent class="sm:max-w-xl p-0">
+        <div v-if="orderStore.detailLoading" class="flex-1 flex flex-col items-center justify-center text-muted-foreground text-xs gap-2 p-8">
           <Loader2 :size="20" class="animate-spin text-primary" />
           <span>Loading order breakdown &amp; receipt…</span>
         </div>
 
         <template v-else-if="orderStore.selectedOrder">
-          <DialogHeader>
+          <div class="px-5 py-4 border-b border-border pr-12 shrink-0">
+            <DialogHeader class="border-b-0 pb-0 pr-0">
             <div class="flex items-center justify-between">
               <div>
                 <span class="text-xs uppercase tracking-wider text-muted-foreground block font-semibold">Transaction Record</span>
@@ -575,6 +559,9 @@ defineExpose({
               Processed on {{ fmtDate(orderStore.selectedOrder.created_at) }}
             </DialogDescription>
           </DialogHeader>
+          </div>
+
+          <div class="flex-1 overflow-y-auto px-5 py-4 space-y-4">
 
           <!-- Order Cancelled Status Alert -->
           <Alert v-if="orderStore.selectedOrder.status === 'CANCELLED'" variant="error" class="my-1 text-xs">
@@ -706,8 +693,9 @@ defineExpose({
               </div>
             </div>
           </div>
+          </div>
 
-          <DialogFooter class="gap-2 sm:gap-0 mt-4 flex-wrap justify-between">
+          <DialogFooter class="px-5 py-3.5 bg-background border-t border-border mt-auto flex-row items-center justify-between gap-2 shrink-0">
             <div>
               <Button
                 v-if="orderStore.selectedOrder.status !== 'CANCELLED'"
@@ -725,7 +713,7 @@ defineExpose({
             <div class="flex items-center gap-2">
               <Button
                 id="btn-print-order"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 class="gap-1.5 text-xs"
                 @click="printReceipt(orderStore.selectedOrder.id)"
@@ -739,7 +727,7 @@ defineExpose({
             </div>
           </DialogFooter>
         </template>
-      </DialogContent>
+      </SheetContent>
     </Dialog>
 
     <!-- Order Cancellation Confirmation Modal -->
