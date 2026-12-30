@@ -89,11 +89,11 @@ function editFromDetails() {
   router.push(`/products/${id}/edit`)
 }
 
-function adjustFromDetails() {
+function adjustFromDetails(preferredVariant?: any) {
   if (!viewingProduct.value) return
   const prod = viewingProduct.value
   isDetailSheetOpen.value = false
-  openStockAdjust(prod)
+  openStockAdjust(prod, preferredVariant)
 }
 
 const viewingVariants = computed(() => {
@@ -177,23 +177,34 @@ async function copyToClipboard(text: string, label: string) {
 // Quick Stock Adjustment Modal State
 const showAdjustmentModal = ref(false)
 const selectedAdjustmentVariant = ref<any>(null)
+const selectedAdjustmentVariants = ref<any[]>([])
 const selectedAdjustmentProductName = ref('')
 
-function openStockAdjust(p: Product) {
+function openStockAdjust(p: Product, preferredVariant?: any) {
   selectedAdjustmentProductName.value = p.name
-  const variants = p.variants || []
-  const variant = variants.length > 0 ? variants[0] : null
-  selectedAdjustmentVariant.value = variant ? {
-    id: variant.id,
+  const sorted = sortVariants((p.variants || []) as any[]).map((v: any) => ({
+    id: v.id,
+    product_id: p.id,
     product_name: p.name,
-    name: (variant as any).name,
-    sku: variant.sku || (p as any).barcode || (p as any).sku || '',
-    quantity_on_hand: variant.quantity_on_hand ?? totalStock(p),
-  } : {
-    id: p.id,
-    product_name: p.name,
-    sku: (p as any).barcode || (p as any).sku || '',
-    quantity_on_hand: totalStock(p),
+    name: variantLabel(v),
+    sku: v.sku || (p as any).barcode || (p as any).sku || '',
+    quantity_on_hand: v.quantity_on_hand ?? 0,
+  }))
+  if (sorted.length > 0) {
+    selectedAdjustmentVariants.value = sorted
+    selectedAdjustmentVariant.value = preferredVariant
+      ? sorted.find((v: any) => v.id === preferredVariant.id) || sorted[0]
+      : sorted[0]
+  } else {
+    const fallback = {
+      id: p.id,
+      product_id: p.id,
+      product_name: p.name,
+      sku: (p as any).barcode || (p as any).sku || '',
+      quantity_on_hand: totalStock(p),
+    }
+    selectedAdjustmentVariants.value = [fallback]
+    selectedAdjustmentVariant.value = fallback
   }
   showAdjustmentModal.value = true
 }
@@ -947,6 +958,7 @@ onBeforeRouteLeave(() => {
                       <th class="px-3 py-2">Barcode</th>
                       <th class="px-3 py-2 text-right">Stock</th>
                       <th class="px-3 py-2 text-right">Price</th>
+                      <th v-if="canAdjustStock" class="px-2 py-2 text-right w-16"></th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-border/70">
@@ -973,6 +985,16 @@ onBeforeRouteLeave(() => {
                       <td class="px-3 py-2 text-right font-mono tabular-nums text-foreground">
                         {{ fmtMoney(v.selling_price ?? viewingProduct.selling_price) }}
                       </td>
+                      <td v-if="canAdjustStock" class="px-2 py-2 text-right">
+                        <Button
+                          variant="link"
+                          size="sm"
+                          class="h-6 px-1.5 text-xs"
+                          @click="adjustFromDetails(v)"
+                        >
+                          Adjust
+                        </Button>
+                      </td>
                     </tr>
                   </tbody>
                 </table>
@@ -990,7 +1012,7 @@ onBeforeRouteLeave(() => {
               variant="secondary"
               size="sm"
               class="gap-1.5"
-              @click="adjustFromDetails"
+              @click="adjustFromDetails()"
             >
               <SlidersHorizontal :size="13" />
               <span>Adjust Stock</span>
@@ -1042,6 +1064,7 @@ onBeforeRouteLeave(() => {
     <StockAdjustmentModal
       v-model:open="showAdjustmentModal"
       :variant="selectedAdjustmentVariant"
+      :variants="selectedAdjustmentVariants"
       :product-name="selectedAdjustmentProductName"
       @success="() => onRefresh()"
     />

@@ -31,12 +31,14 @@ interface VariantOption {
 interface Props {
   open: boolean
   variant?: VariantOption | null
+  variants?: VariantOption[]
   productName?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
   open: false,
   variant: null,
+  variants: () => [],
   productName: '',
 })
 
@@ -47,6 +49,7 @@ const emit = defineEmits<{
 
 const toast = useToast()
 
+const activeVariant = ref<VariantOption | null>(null)
 const newQuantity = ref<number>(0)
 const selectedReason = ref<StockAdjustmentReason>('Audit')
 const notes = ref<string>('')
@@ -60,19 +63,28 @@ const reasons: Array<{ key: StockAdjustmentReason; label: string; desc: string }
   { key: 'Return', label: 'Customer Return', desc: 'Item returned to active inventory stock' },
 ]
 
+const targetVariant = computed(() => activeVariant.value ?? props.variant ?? null)
+
 const currentQty = computed(() => {
-  return props.variant?.quantity_on_hand ?? 0
+  return targetVariant.value?.quantity_on_hand ?? 0
 })
 
 const difference = computed(() => {
   return Number(newQuantity.value) - currentQty.value
 })
 
+function selectVariant(v: VariantOption) {
+  activeVariant.value = v
+  newQuantity.value = v.quantity_on_hand ?? 0
+}
+
 watch(
-  () => [props.open, props.variant],
+  () => [props.open, props.variant, props.variants],
   ([isOpen]) => {
-    if (isOpen && props.variant) {
-      newQuantity.value = props.variant.quantity_on_hand ?? 0
+    if (isOpen) {
+      const initial = props.variant || (props.variants?.length ? props.variants[0] : null)
+      activeVariant.value = initial
+      newQuantity.value = initial?.quantity_on_hand ?? 0
       selectedReason.value = 'Audit'
       notes.value = ''
     }
@@ -81,7 +93,8 @@ watch(
 )
 
 async function handleSaveAdjustment() {
-  if (!props.variant?.id) {
+  const chosen = targetVariant.value
+  if (!chosen?.id) {
     toast.error('No variant selected for adjustment')
     return
   }
@@ -94,7 +107,7 @@ async function handleSaveAdjustment() {
   loading.value = true
   try {
     const payload = {
-      variant_id: props.variant.id,
+      variant_id: chosen.id,
       new_quantity: Number(newQuantity.value),
       reason: selectedReason.value,
       notes: notes.value.trim() || undefined,
@@ -102,8 +115,8 @@ async function handleSaveAdjustment() {
     }
 
     await api.post('/inventory/adjust', payload)
-    toast.success(`Inventory updated for SKU ${props.variant.sku}!`)
-    emit('success', props.variant.id, Number(newQuantity.value))
+    toast.success(`Inventory updated for SKU ${chosen.sku}!`)
+    emit('success', chosen.id, Number(newQuantity.value))
     emit('update:open', false)
   } catch (err) {
     const e = err as ApiError
@@ -134,15 +147,37 @@ async function handleSaveAdjustment() {
         </DialogHeader>
       </div>
 
-      <div v-if="variant" class="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+      <div v-if="targetVariant" class="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+        <!-- Multi-Variant / Size Switcher (shown when product has multiple variants) -->
+        <div v-if="variants && variants.length > 1" class="space-y-1.5">
+          <label class="block text-xs font-medium text-muted-foreground">Select Size / Variant</label>
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              v-for="v in variants"
+              :key="v.id"
+              type="button"
+              :class="[
+                'h-8 px-2.5 rounded-md text-xs font-medium border transition-colors cursor-pointer inline-flex items-center gap-1.5 tabular-nums',
+                targetVariant.id === v.id
+                  ? 'bg-cta-muted border-primary text-primary font-semibold'
+                  : 'bg-background border-border text-muted-foreground hover:text-foreground hover:border-border-strong'
+              ]"
+              @click="selectVariant(v)"
+            >
+              <span>{{ v.name || v.sku }}</span>
+              <span class="font-mono text-xs opacity-75">({{ v.quantity_on_hand }})</span>
+            </button>
+          </div>
+        </div>
+
         <!-- Target SKU Summary Strip -->
         <div class="p-3.5 bg-background rounded-lg border border-border flex items-center justify-between gap-3">
           <div class="min-w-0">
             <span class="text-[13px] font-semibold text-foreground block truncate">
-              {{ productName || variant.product_name || 'Product Variant' }}
+              {{ productName || targetVariant.product_name || 'Product Variant' }}
             </span>
             <span class="text-xs text-muted-foreground font-mono">
-              {{ variant.sku }}<span v-if="variant.name"> · {{ variant.name }}</span>
+              {{ targetVariant.sku }}<span v-if="targetVariant.name"> · {{ targetVariant.name }}</span>
             </span>
           </div>
 
@@ -157,11 +192,12 @@ async function handleSaveAdjustment() {
           <div>
             <label class="block text-xs font-medium text-foreground mb-1.5">New Count</label>
             <Input
-              v-model.number="newQuantity"
-              type="number"
-              min="0"
+              :model-value="newQuantity"
+              type="text"
+              inputmode="numeric"
               class="h-10 text-sm font-mono font-semibold"
               placeholder="0"
+              @update:model-value="(val) => { const n = parseInt(String(val), 10); newQuantity = isNaN(n) ? 0 : Math.max(0, n) }"
             />
           </div>
 
