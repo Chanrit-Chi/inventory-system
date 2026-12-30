@@ -535,7 +535,7 @@ async function save() {
   const payload: any = {
     name: form.value.name.trim(),
     barcode: form.value.barcode.trim() || null,
-    prompt_variant_on_scan: Boolean(form.value.prompt_variant_on_scan),
+    prompt_variant_on_scan: Boolean(form.value.prompt_variant_on_scan || form.value.product_type === 'VARIABLE'),
     sku: form.value.sku.trim() || null,
     purchase_price: pPrice,
     selling_price: sPrice,
@@ -855,18 +855,6 @@ defineExpose({
                 placeholder="e.g. 8859123456789"
                 class="h-9 bg-surface text-sm font-mono"
               />
-              <div class="mt-2 flex items-start gap-2">
-                <input
-                  id="product-edit-prompt-variant-on-scan"
-                  v-model="form.prompt_variant_on_scan"
-                  type="checkbox"
-                  class="mt-0.5 rounded border-input"
-                />
-                <label for="product-edit-prompt-variant-on-scan" class="text-xs text-muted-foreground cursor-pointer select-none">
-                  <span class="font-medium text-foreground block">Prompt variant/size on scan</span>
-                  Scanning base barcode at POS opens size picker.
-                </label>
-              </div>
             </div>
 
             <div>
@@ -1216,15 +1204,15 @@ defineExpose({
             <table class="w-full text-xs text-left min-w-[960px]">
               <thead class="bg-surface-subtle text-muted-foreground text-xs font-bold border-b border-border">
                 <tr>
-                  <th class="px-3 py-3 min-w-[170px]">Variant Details</th>
-                  <th class="px-3 py-3 min-w-[180px]">Variant SKU</th>
-                  <th class="px-3 py-3 min-w-[220px]">Barcode (Editable) *</th>
-                  <th class="px-3 py-3 text-right w-28 font-mono">Cost ($)</th>
-                  <th class="px-3 py-3 text-right w-28 font-mono">Selling Price ($)</th>
-                  <th class="px-3 py-3 text-right w-24 font-mono">Stock</th>
-                  <th class="px-3 py-3 text-right w-24 font-mono">Reorder</th>
-                  <th class="px-3 py-3 text-center w-24">Status</th>
-                  <th class="px-3 py-3 text-center w-12">Action</th>
+                  <th class="px-2.5 py-2 min-w-[110px]">Variant</th>
+                  <th class="px-2.5 py-2 min-w-[140px]">SKU</th>
+                  <th class="px-2.5 py-2 min-w-[180px]">Barcode *</th>
+                  <th class="px-2.5 py-2 text-right w-24 font-mono">Cost ($)</th>
+                  <th class="px-2.5 py-2 text-right w-24 font-mono">Price ($)</th>
+                  <th class="px-2.5 py-2 text-right w-20 font-mono">Stock</th>
+                  <th class="px-2.5 py-2 text-right w-20 font-mono">Reorder</th>
+                  <th class="px-2.5 py-2 text-center w-24">Status</th>
+                  <th class="px-2 py-2 text-center w-10"></th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-border/70">
@@ -1240,26 +1228,26 @@ defineExpose({
                         : 'hover:bg-surface-subtle/50'
                   ]"
                 >
-                  <td class="px-3 py-2.5">
-                    <div class="font-semibold text-foreground text-xs">
+                  <td class="px-2.5 py-1.5 whitespace-nowrap">
+                    <div class="flex items-center gap-1.5">
                       <input
                         v-model="v.name"
                         type="text"
-                        placeholder="Variant name"
-                        class="h-7 text-xs bg-transparent border-0 border-b border-transparent hover:border-border focus:border-cta focus:outline-none w-full font-medium"
+                        placeholder="Size / name"
+                        class="h-7 text-xs bg-transparent border-0 border-b border-transparent hover:border-border focus:border-cta focus:outline-none min-w-[44px] w-full font-semibold text-foreground"
                       />
-                    </div>
-                    <div v-if="v.attributeValues && v.attributeValues.length > 0" class="flex flex-wrap gap-1 mt-1 font-sans font-normal">
-                      <span
-                        v-for="av in v.attributeValues"
-                        :key="av.id || av.value_name"
-                        class="px-1.5 py-0.5 rounded bg-surface-subtle border border-border text-xs text-muted-foreground"
-                      >
-                        {{ av.value_name || av.value || av.name }}
-                      </span>
+                      <template v-if="v.attributeValues && v.attributeValues.length > 1">
+                        <span
+                          v-for="av in v.attributeValues"
+                          :key="av.id || av.value_name"
+                          class="px-1.5 py-0.5 rounded bg-surface-subtle border border-border text-xs text-muted-foreground shrink-0"
+                        >
+                          {{ av.value_name || av.value || av.name }}
+                        </span>
+                      </template>
                     </div>
                   </td>
-                  <td class="px-3 py-2.5 font-mono text-xs">
+                  <td class="px-2.5 py-1.5 font-mono text-xs">
                     <Input
                       v-model="v.sku"
                       type="text"
@@ -1267,8 +1255,8 @@ defineExpose({
                       class="h-7 text-xs font-mono bg-surface border-border/80 w-full"
                     />
                   </td>
-                  <td class="px-3 py-2 min-w-[220px]">
-                    <div class="relative flex flex-col gap-1">
+                  <td class="px-2.5 py-1.5 min-w-[180px]">
+                    <div class="relative flex flex-col gap-0.5">
                       <div class="relative flex items-center">
                         <Input
                           :id="`edit-variant-barcode-${idx}`"
@@ -1279,58 +1267,62 @@ defineExpose({
                           @focus="activeScanIndex = idx"
                           @blur="activeScanIndex === idx && (activeScanIndex = null)"
                           type="text"
-                          placeholder="Scan / type barcode (Enter ↵)"
-                          class="h-8 text-xs font-mono bg-surface pl-2.5 pr-7 w-full border-border/80 focus:border-cta"
+                          placeholder="Scan barcode..."
+                          class="h-7 text-xs font-mono bg-surface pl-2.5 pr-7 w-full border-border/80 focus:border-cta"
                           :class="duplicateBarcodeVariantIds.has(v.id) ? 'border-destructive focus:border-destructive text-destructive font-bold' : (activeScanIndex === idx ? 'border-cta ring-1 ring-cta' : undefined)"
                         />
-                        <ScanBarcode :size="14" class="text-muted-foreground/60 absolute right-2 pointer-events-none" />
+                        <ScanBarcode :size="13" class="text-muted-foreground/60 absolute right-2 pointer-events-none" />
                       </div>
                       <span v-if="duplicateBarcodeVariantIds.has(v.id)" class="text-xs text-destructive font-semibold inline-flex items-center gap-1">
                         <AlertTriangle :size="12" class="shrink-0" />
-                        <span>Duplicate barcode detected</span>
+                        <span>Duplicate barcode</span>
                       </span>
                     </div>
                   </td>
-                  <td class="px-3 py-2 text-right">
+                  <td class="px-2.5 py-1.5 text-right">
                     <Input
                       v-model="v.cost_price"
                       type="number"
                       step="0.01"
                       min="0"
-                      class="h-7 text-xs font-mono text-right w-24 bg-surface"
+                      wrapper-class="w-20 ml-auto"
+                      class="h-7 text-xs font-mono text-right bg-surface px-2"
                     />
                   </td>
-                  <td class="px-3 py-2 text-right">
+                  <td class="px-2.5 py-1.5 text-right">
                     <Input
                       v-model="v.selling_price"
                       type="number"
                       step="0.01"
                       min="0.01"
-                      class="h-7 text-xs font-mono font-bold text-primary text-right w-24 bg-surface"
+                      wrapper-class="w-20 ml-auto"
+                      class="h-7 text-xs font-mono font-bold text-primary text-right bg-surface px-2"
                     />
                   </td>
-                  <td class="px-3 py-2 text-right">
+                  <td class="px-2.5 py-1.5 text-right">
                     <Input
                       v-model="v.quantity_on_hand"
                       type="number"
                       min="0"
-                      class="h-7 text-xs font-mono font-bold text-foreground text-right w-20 bg-surface"
+                      wrapper-class="w-16 ml-auto"
+                      class="h-7 text-xs font-mono font-bold text-foreground text-right bg-surface px-2"
                     />
                   </td>
-                  <td class="px-3 py-2 text-right">
+                  <td class="px-2.5 py-1.5 text-right">
                     <Input
                       v-model="v.reorder_level"
                       type="number"
                       min="0"
-                      class="h-7 text-xs font-mono text-muted-foreground text-right w-20 bg-surface"
+                      wrapper-class="w-16 ml-auto"
+                      class="h-7 text-xs font-mono text-muted-foreground text-right bg-surface px-2"
                     />
                   </td>
-                  <td class="px-3 py-2.5 text-center whitespace-nowrap">
+                  <td class="px-2.5 py-1.5 text-center whitespace-nowrap">
                     <Badge :variant="stockBadge(Number(v.quantity_on_hand) || 0, Number(v.reorder_level) || 0)" class="text-xs px-2 py-0.5 font-semibold">
                       {{ stockLabel(Number(v.quantity_on_hand) || 0, Number(v.reorder_level) || 0) }}
                     </Badge>
                   </td>
-                  <td class="px-3 py-2.5 text-center whitespace-nowrap">
+                  <td class="px-2 py-1.5 text-center whitespace-nowrap">
                     <Button
                       type="button"
                       variant="ghost"

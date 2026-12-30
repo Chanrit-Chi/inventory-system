@@ -4,6 +4,7 @@ import { RouterLink, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { useProductStore, type Product } from '@/stores/productStore'
 import { useToast } from '@/composables/useToast'
 import { usePermissions } from '@/composables/usePermissions'
+import { sortVariants } from '@/utils/variantSort'
 
 defineOptions({ name: 'ProductListView' })
 import {
@@ -31,6 +32,7 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
+  SheetContent,
   EmptyState,
   Skeleton,
   Alert,
@@ -70,6 +72,66 @@ const viewMode = ref<'table' | 'grid'>('table')
 const deletingProduct = ref<Product | null>(null)
 const deleteLoading = ref(false)
 const isDeleteDialogOpen = ref(false)
+
+// Product Details Slide-Over Drawer State
+const viewingProduct = ref<Product | null>(null)
+const isDetailSheetOpen = ref(false)
+
+function openProductDetails(p: Product) {
+  viewingProduct.value = p
+  isDetailSheetOpen.value = true
+}
+
+function editFromDetails() {
+  if (!viewingProduct.value) return
+  const id = viewingProduct.value.id
+  isDetailSheetOpen.value = false
+  router.push(`/products/${id}/edit`)
+}
+
+function adjustFromDetails() {
+  if (!viewingProduct.value) return
+  const prod = viewingProduct.value
+  isDetailSheetOpen.value = false
+  openStockAdjust(prod)
+}
+
+const viewingVariants = computed(() => {
+  const list = viewingProduct.value?.variants || []
+  return sortVariants(list as any[])
+})
+
+const viewingCustomOptions = computed<Array<{ name: string; values: string[] }>>(() => {
+  const raw = (viewingProduct.value as any)?.custom_options
+  if (!raw) return []
+  let parsed = raw
+  if (typeof raw === 'string') {
+    try {
+      parsed = JSON.parse(raw)
+    } catch {
+      return []
+    }
+  }
+  if (Array.isArray(parsed)) {
+    return parsed
+      .filter((o: any) => o && o.name && Array.isArray(o.values) && o.values.length > 0)
+      .map((o: any) => ({ name: String(o.name), values: o.values.map(String) }))
+  }
+  if (typeof parsed === 'object' && parsed !== null) {
+    return Object.entries(parsed)
+      .filter(([, vals]) => Array.isArray(vals) && (vals as any[]).length > 0)
+      .map(([name, vals]) => ({ name, values: (vals as any[]).map(String) }))
+  }
+  return []
+})
+
+function variantLabel(v: any): string {
+  const attrs = (v?.attribute_values || [])
+    .map((av: any) => av.value_name || av.value || av.name)
+    .filter(Boolean)
+  if (attrs.length > 0) return attrs.join(' / ')
+  return v?.name || v?.sku || 'Default'
+}
 
 const categories = computed(() => {
   const map = new Map<string, { id: string; name: string }>()
@@ -505,7 +567,8 @@ onBeforeRouteLeave(() => {
             <tr
               v-for="p in displayedProducts"
               :key="p.id"
-              class="hover:bg-surface-subtle/50 transition-colors"
+              class="hover:bg-surface-subtle/50 transition-colors cursor-pointer"
+              @click="openProductDetails(p)"
             >
               <td class="px-3 py-2.5">
                 <div class="w-10 h-10 rounded-lg bg-surface-subtle border border-border flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
@@ -521,7 +584,7 @@ onBeforeRouteLeave(() => {
               </td>
 
               <td class="px-3 py-2.5">
-                <div class="font-bold text-xs text-foreground hover:text-primary transition-colors cursor-pointer" @click="router.push(`/products/${p.id}/edit`)">
+                <div class="font-bold text-xs text-foreground hover:text-primary transition-colors cursor-pointer">
                   {{ p.name }}
                 </div>
                 <div v-if="p.category" class="mt-1">
@@ -531,7 +594,7 @@ onBeforeRouteLeave(() => {
                 </div>
               </td>
 
-              <td class="px-3 py-2.5 font-mono text-xs">
+              <td class="px-3 py-2.5 font-mono text-xs" @click.stop>
                 <button
                   v-if="p.barcode || (p as any).sku"
                   type="button"
@@ -589,7 +652,7 @@ onBeforeRouteLeave(() => {
                 </div>
               </td>
 
-              <td class="px-3 py-2.5 text-center">
+              <td class="px-3 py-2.5 text-center" @click.stop>
                 <Switch
                   :checked="p.is_active"
                   :disabled="!canUpdateProduct || productStore.mutating"
@@ -597,7 +660,7 @@ onBeforeRouteLeave(() => {
                 />
               </td>
 
-              <td class="px-3 py-2.5 text-right whitespace-nowrap">
+              <td class="px-3 py-2.5 text-right whitespace-nowrap" @click.stop>
                 <div class="flex items-center justify-end gap-1.5">
                   <Button
                     v-if="canAdjustStock"
@@ -643,7 +706,8 @@ onBeforeRouteLeave(() => {
         <div
           v-for="p in displayedProducts"
           :key="p.id"
-          class="rounded-xl border border-border bg-surface p-4 flex flex-col justify-between gap-3 hover:shadow-xs hover:border-border-strong transition-all"
+          class="rounded-xl border border-border bg-surface p-4 flex flex-col justify-between gap-3 hover:shadow-xs hover:border-border-strong transition-all cursor-pointer"
+          @click="openProductDetails(p)"
         >
           <div class="flex items-start justify-between gap-3">
             <div class="w-12 h-12 rounded-xl bg-surface-subtle border border-border flex items-center justify-center overflow-hidden flex-shrink-0">
@@ -668,10 +732,10 @@ onBeforeRouteLeave(() => {
           </div>
 
           <div>
-            <h3 class="font-semibold text-sm text-foreground line-clamp-1 hover:text-primary cursor-pointer" @click="router.push(`/products/${p.id}/edit`)">
+            <h3 class="font-semibold text-sm text-foreground line-clamp-1 hover:text-primary cursor-pointer">
               {{ p.name }}
             </h3>
-            <div v-if="p.barcode || (p as any).sku" class="text-xs font-mono text-muted-foreground mt-0.5">
+            <div v-if="p.barcode || (p as any).sku" class="text-xs font-mono text-muted-foreground mt-0.5" @click.stop>
               <button
                 type="button"
                 @click="copyToClipboard(p.barcode || (p as any).sku, 'Barcode')"
@@ -710,7 +774,7 @@ onBeforeRouteLeave(() => {
             </div>
           </div>
 
-          <div class="flex items-center justify-end gap-2 pt-2 border-t border-border/60">
+          <div class="flex items-center justify-end gap-2 pt-2 border-t border-border/60" @click.stop>
             <Button
               v-if="canAdjustStock"
               variant="outline"
@@ -755,6 +819,197 @@ onBeforeRouteLeave(() => {
         @retry="loadProducts(page > 1)"
       />
     </div>
+
+    <!-- Product Details Slide-Over Sheet -->
+    <Dialog :open="isDetailSheetOpen" @update:open="(val) => { isDetailSheetOpen = val }">
+      <SheetContent class="sm:max-w-lg p-0">
+        <template v-if="viewingProduct">
+          <!-- Sheet Header -->
+          <div class="px-5 py-4 border-b border-border flex items-start gap-3.5 pr-12">
+            <div class="w-14 h-14 rounded-xl bg-surface-subtle border border-border flex items-center justify-center overflow-hidden shrink-0">
+              <img
+                v-if="viewingProduct.image_url"
+                :src="viewingProduct.image_url"
+                :alt="viewingProduct.name"
+                class="w-full h-full object-cover"
+                @error="($event.target as HTMLElement).style.display='none'"
+              />
+              <Package v-else :size="24" class="text-primary/50" />
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <DialogTitle class="text-base font-display font-bold text-foreground truncate">
+                  {{ viewingProduct.name }}
+                </DialogTitle>
+                <span
+                  class="inline-flex items-center gap-1.5 text-xs font-medium"
+                  :class="viewingProduct.is_active ? 'text-success-text' : 'text-muted-foreground'"
+                >
+                  <span
+                    class="w-1.5 h-1.5 rounded-full"
+                    :class="viewingProduct.is_active ? 'bg-success' : 'bg-muted-foreground'"
+                  />
+                  {{ viewingProduct.is_active ? 'Active' : 'Inactive' }}
+                </span>
+              </div>
+              <div class="flex items-center gap-2 mt-1 flex-wrap">
+                <Badge v-if="viewingProduct.category" variant="primary" class="text-xs">
+                  {{ viewingProduct.category.name }}
+                </Badge>
+                <button
+                  v-if="viewingProduct.barcode || (viewingProduct as any).sku"
+                  type="button"
+                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-subtle border border-border font-mono text-xs text-foreground hover:border-cta cursor-pointer"
+                  @click="copyToClipboard(viewingProduct.barcode || (viewingProduct as any).sku, 'Barcode')"
+                >
+                  <span>{{ viewingProduct.barcode || (viewingProduct as any).sku }}</span>
+                  <Copy :size="11" class="text-muted-foreground" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sheet Body -->
+          <div class="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+            <!-- Summary KPI Strip -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 border border-border rounded-[10px] overflow-hidden bg-background/40">
+              <div class="px-3.5 py-2.5 border-b sm:border-b-0 border-r border-border">
+                <div class="text-xs text-muted-foreground">Selling Price</div>
+                <div class="text-base font-bold font-mono text-primary tabular-nums mt-0.5">
+                  {{ fmtMoney(viewingProduct.selling_price) }}
+                </div>
+              </div>
+              <div v-if="canViewCosts" class="px-3.5 py-2.5 border-b sm:border-b-0 sm:border-r border-border">
+                <div class="text-xs text-muted-foreground">Cost / Margin</div>
+                <div class="text-sm font-bold font-mono text-foreground tabular-nums mt-0.5">
+                  {{ fmtMoney(viewingProduct.purchase_price) }}
+                  <span
+                    v-if="calcMargin(viewingProduct.selling_price, viewingProduct.purchase_price) !== null"
+                    class="text-xs text-success-text ml-1"
+                  >
+                    {{ (calcMargin(viewingProduct.selling_price, viewingProduct.purchase_price) ?? 0) > 0 ? `+${calcMargin(viewingProduct.selling_price, viewingProduct.purchase_price)}%` : `${calcMargin(viewingProduct.selling_price, viewingProduct.purchase_price)}%` }}
+                  </span>
+                </div>
+              </div>
+              <div class="px-3.5 py-2.5" :class="!canViewCosts ? 'col-span-1 sm:col-span-2' : 'col-span-2 sm:col-span-1'">
+                <div class="text-xs text-muted-foreground">Total Stock</div>
+                <div class="text-base font-bold font-mono tabular-nums mt-0.5" :class="getStockClass(totalStock(viewingProduct))">
+                  {{ totalStock(viewingProduct) }} units
+                </div>
+              </div>
+            </div>
+
+            <!-- Description / Notes -->
+            <div v-if="viewingProduct.description" class="space-y-1">
+              <h4 class="text-xs font-semibold text-muted-foreground">Description</h4>
+              <p class="text-[13px] text-foreground leading-relaxed whitespace-pre-line">
+                {{ viewingProduct.description }}
+              </p>
+            </div>
+
+            <!-- Non-stock Product Options -->
+            <div v-if="viewingCustomOptions.length > 0" class="space-y-2">
+              <h4 class="text-xs font-semibold text-muted-foreground">Product Options</h4>
+              <div class="space-y-2">
+                <div v-for="opt in viewingCustomOptions" :key="opt.name" class="rounded-lg border border-border bg-background/50 p-2.5">
+                  <div class="text-xs font-semibold text-foreground mb-1.5">{{ opt.name }}</div>
+                  <div class="flex flex-wrap gap-1.5">
+                    <span
+                      v-for="val in opt.values"
+                      :key="val"
+                      class="px-2 py-0.5 rounded-md bg-cta-muted text-primary text-xs font-medium"
+                    >
+                      {{ val }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Variants / Sizes Table (Naturally Sorted S -> 5XL) -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <h4 class="text-xs font-semibold text-muted-foreground">
+                  Variants &amp; Sizes ({{ viewingVariants.length }})
+                </h4>
+                <span class="text-xs text-muted-foreground">Reorder level: {{ (viewingProduct as any).default_reorder_level ?? 5 }}</span>
+              </div>
+
+              <div v-if="viewingVariants.length === 0" class="text-xs text-muted-foreground py-4 text-center border border-dashed border-border rounded-lg">
+                No variants found.
+              </div>
+
+              <div v-else class="border border-border rounded-lg overflow-hidden">
+                <table class="w-full text-xs text-left border-collapse">
+                  <thead class="bg-surface-subtle border-b border-border text-muted-foreground">
+                    <tr>
+                      <th class="px-3 py-2">Size / SKU</th>
+                      <th class="px-3 py-2">Barcode</th>
+                      <th class="px-3 py-2 text-right">Stock</th>
+                      <th class="px-3 py-2 text-right">Price</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-border/70">
+                    <tr v-for="v in viewingVariants" :key="v.id">
+                      <td class="px-3 py-2">
+                        <div class="font-semibold text-foreground">{{ variantLabel(v) }}</div>
+                        <div class="font-mono text-muted-foreground">{{ v.sku }}</div>
+                      </td>
+                      <td class="px-3 py-2 font-mono text-muted-foreground">
+                        <button
+                          v-if="v.barcode"
+                          type="button"
+                          class="inline-flex items-center gap-1 hover:text-foreground cursor-pointer"
+                          @click="copyToClipboard(v.barcode, 'Barcode')"
+                        >
+                          <span>{{ v.barcode }}</span>
+                          <Copy :size="10" />
+                        </button>
+                        <span v-else>—</span>
+                      </td>
+                      <td class="px-3 py-2 text-right font-mono tabular-nums" :class="getStockClass(v.quantity_on_hand || 0, v.reorder_level ?? 5)">
+                        {{ v.quantity_on_hand ?? 0 }}
+                      </td>
+                      <td class="px-3 py-2 text-right font-mono tabular-nums text-foreground">
+                        {{ fmtMoney(v.selling_price ?? viewingProduct.selling_price) }}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sheet Footer Actions -->
+          <div class="px-5 py-3.5 border-t border-border bg-card flex items-center justify-end gap-2">
+            <Button variant="outline" size="sm" @click="isDetailSheetOpen = false">
+              Close
+            </Button>
+            <Button
+              v-if="canAdjustStock"
+              variant="secondary"
+              size="sm"
+              class="gap-1.5"
+              @click="adjustFromDetails"
+            >
+              <SlidersHorizontal :size="13" />
+              <span>Adjust Stock</span>
+            </Button>
+            <Button
+              v-if="canUpdateProduct"
+              id="btn-detail-edit-product"
+              variant="primary"
+              size="sm"
+              class="gap-1.5"
+              @click="editFromDetails"
+            >
+              <Edit2 :size="13" />
+              <span>Edit Product</span>
+            </Button>
+          </div>
+        </template>
+      </SheetContent>
+    </Dialog>
 
     <!-- Radix Delete Confirmation Dialog -->
     <Dialog :open="isDeleteDialogOpen" @update:open="(val) => { isDeleteDialogOpen = val; if (!val) cancelDelete(); }">
