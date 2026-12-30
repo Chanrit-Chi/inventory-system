@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { tokens } from '../theme/tokens'
 import { fetchTeamDailySettlementSummary } from '../api/endpoints'
 import { SellerDailySummaryModal } from '../components/seller/SellerDailySummaryModal'
+import { PaymentBreakdownCard } from '../components/PaymentBreakdownCard'
 import type {
   TabType,
   UserAccount,
@@ -261,6 +262,15 @@ export const DailySettlementsScreen: React.FC<DailySettlementsScreenProps> = ({
             </View>
           </View>
         </View>
+
+        {/* Cash, ABA & Bank Totals (Whole Store) */}
+        <PaymentBreakdownCard
+          title="Cash, ABA & Bank Totals"
+          subtitle={`Whole Store • ${isToday ? 'Today' : selectedDate}`}
+          methods={data?.payment_breakdown || []}
+          totalAmount={data?.total_payments_amount ?? data?.total_team_sales_amount ?? 0}
+          loading={loading}
+        />
 
         {/* Filter Section: Search & Status Tabs */}
         <View style={styles.filterSection}>

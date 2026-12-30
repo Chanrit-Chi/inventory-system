@@ -106,6 +106,8 @@ export interface Order {
   tax_amount?: number | string
   delivery_cost: number | string
   total_amount: number | string
+  delivery_address?: string | null
+  region?: string | null
   notes?: string | null
   created_at: string
   channel?: SalesChannel

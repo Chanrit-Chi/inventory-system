@@ -275,7 +275,7 @@ class SellerDailySettlementController extends BaseApiController
             ->get();
 
         // 2. Fetch all orders for this date
-        $orders = Order::with(['seller:id,name', 'user:id,name'])
+        $orders = Order::with(['seller:id,name', 'user:id,name', 'payments'])
             ->whereRaw("UPPER(TRIM(status)) != 'CANCELLED'")
             ->where(function ($q) use ($normalizedDate) {
                 $q->whereDate('completed_at', $normalizedDate)
@@ -370,6 +370,8 @@ class SellerDailySettlementController extends BaseApiController
             ];
         }
 
+        $paymentBreakdown = \App\Http\Controllers\Api\V1\OrderController::computePaymentBreakdown($orders);
+
         return $this->successResponse([
             'date'                        => $normalizedDate,
             'is_today'                    => $normalizedDate === Carbon::today()->toDateString(),
@@ -379,6 +381,8 @@ class SellerDailySettlementController extends BaseApiController
             'total_team_sales_amount'     => round($totalTeamSales, 2),
             'total_team_incentive_amount' => round($totalTeamIncentives, 2),
             'total_team_orders_count'     => $totalOrdersCount,
+            'payment_breakdown'           => $paymentBreakdown['methods'],
+            'total_payments_amount'       => $paymentBreakdown['total_amount'],
             'sellers'                     => $sellerSummaries,
         ]);
     }

@@ -43,13 +43,13 @@ class CustomerController extends BaseApiController
 
         $sortBy = $request->input('sort_by', 'total_spent');
         if ($sortBy === 'total_purchased') {
-            $query->orderByDesc('total_purchased')->orderByDesc('total_spent')->latest();
+            $query->orderByDesc('total_purchased')->orderByDesc('total_spent')->latest()->orderBy('id');
         } elseif ($sortBy === 'name') {
-            $query->orderBy('name');
+            $query->orderBy('name')->orderBy('id');
         } elseif ($sortBy === 'latest') {
-            $query->latest();
+            $query->latest()->orderBy('id');
         } else {
-            $query->orderByDesc('total_spent')->orderByDesc('total_purchased')->latest();
+            $query->orderByDesc('total_spent')->orderByDesc('total_purchased')->latest()->orderBy('id');
         }
 
         $perPage = min(100, max(1, (int) $request->input('per_page', 15)));

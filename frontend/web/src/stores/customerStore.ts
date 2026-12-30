@@ -73,6 +73,7 @@ export const useCustomerStore = defineStore('customers', () => {
   const loadingMore = ref(false)
   const detailLoading = ref(false)
   const error = ref<string | null>(null)
+  const listDrifted = ref(false)
 
   const summaryStats = computed(() => {
     const metaAny = meta.value as any
@@ -110,13 +111,26 @@ export const useCustomerStore = defineStore('customers', () => {
     try {
       const res = await api.get('/customers', { params })
       const incoming = res.data.data ?? []
+      const prevTotal = meta.value?.total
+      const nextMeta = res.data.meta ?? null
       if (append) {
         const existingIds = new Set(customers.value.map(c => c.id))
-        customers.value = [...customers.value, ...incoming.filter((c: Customer) => !existingIds.has(c.id))]
+        const fresh = incoming.filter((c: Customer) => !existingIds.has(c.id))
+        const droppedDuplicates = incoming.length - fresh.length
+        customers.value = [...customers.value, ...fresh]
+        if (
+          droppedDuplicates > 0 &&
+          nextMeta &&
+          (customers.value.length < nextMeta.total ||
+            (prevTotal !== undefined && prevTotal !== nextMeta.total))
+        ) {
+          listDrifted.value = true
+        }
       } else {
         customers.value = incoming
+        listDrifted.value = false
       }
-      meta.value = res.data.meta ?? null
+      meta.value = nextMeta
       return customers.value
     } catch (e: unknown) {
       if (e instanceof ApiError) {
@@ -158,6 +172,7 @@ export const useCustomerStore = defineStore('customers', () => {
     loadingMore,
     detailLoading,
     error,
+    listDrifted,
     summaryStats,
     fetchCustomers,
     fetchCustomer,

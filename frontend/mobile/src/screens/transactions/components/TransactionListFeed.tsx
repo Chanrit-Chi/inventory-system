@@ -15,7 +15,8 @@ import { tokens } from '../../../theme/tokens'
 import { styles } from '../TransactionsScreen.styles'
 import { TransactionCard } from '../../../components/TransactionCard'
 import { ServerErrorState } from '../../../components/ServerErrorState'
-import type { Order } from '../../../types'
+import { PaymentBreakdownCard } from '../../../components/PaymentBreakdownCard'
+import type { Order, DailyPaymentSummary } from '../../../types'
 import type { DateRangeMode } from '../transactionUtils'
 
 export interface TransactionListFeedProps {
@@ -28,6 +29,9 @@ export interface TransactionListFeedProps {
   dateRange: DateRangeMode
   dateLabel: string
   summary: { totalSales: number; completedCount: number; avgBasket: number }
+  paymentSummary?: DailyPaymentSummary | null
+  paymentSummaryLoading?: boolean
+  paymentSummarySubtitle?: string
   loadingMore: boolean
   hasMore?: boolean
   onLoadMore?: () => void
@@ -46,6 +50,9 @@ export const TransactionListFeed: React.FC<TransactionListFeedProps> = ({
   dateRange,
   dateLabel,
   summary,
+  paymentSummary,
+  paymentSummaryLoading,
+  paymentSummarySubtitle,
   loadingMore,
   hasMore,
   onLoadMore,
@@ -91,6 +98,17 @@ export const TransactionListFeed: React.FC<TransactionListFeedProps> = ({
               </TouchableOpacity>
             </View>
           )}
+
+          {/* Cash, ABA & Bank Totals (Whole Store) */}
+          <PaymentBreakdownCard
+            title="Cash, ABA & Bank Totals"
+            subtitle={paymentSummarySubtitle || 'Whole Store • Today'}
+            methods={paymentSummary?.methods || []}
+            totalAmount={paymentSummary?.total_amount ?? 0}
+            loading={Boolean(paymentSummaryLoading)}
+            collapsible
+            defaultExpanded={false}
+          />
 
           {/* Glanceable Summary Banner */}
           <View style={styles.summaryBanner}>

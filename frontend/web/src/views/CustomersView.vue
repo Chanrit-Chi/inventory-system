@@ -667,6 +667,20 @@ onActivated(() => {
         </div>
       </div>
 
+      <!-- Drift Warning Banner (new customers shifted pagination while page was open) -->
+      <div
+        v-if="customerStore.listDrifted"
+        class="border-t border-amber-500/30 bg-amber-500/10 px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-amber-900 dark:text-amber-200"
+      >
+        <span>
+          New or updated customer records shifted this list while scrolling ({{ customerStore.customers.length }} of {{ customerStore.meta?.total ?? '?' }} shown).
+        </span>
+        <Button variant="outline" size="sm" class="h-7 px-2.5 text-xs gap-1 shrink-0" @click="onRefresh">
+          <RefreshCw :size="12" />
+          <span>Refresh List</span>
+        </Button>
+      </div>
+
       <!-- Infinite Scroll & Load More Trigger -->
       <LoadMoreTrigger
         :loading="customerStore.loadingMore"

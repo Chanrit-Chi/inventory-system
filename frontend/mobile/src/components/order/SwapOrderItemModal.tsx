@@ -30,6 +30,7 @@ export interface SwapOrderItemModalProps {
   onClose: () => void
   onSuccess: (updatedOrder: Order, message?: string) => void
   onError?: (message: string) => void
+  embedded?: boolean
 }
 
 function getItemTitle(item: OrderItem): string {
@@ -105,6 +106,7 @@ export const SwapOrderItemModal: React.FC<SwapOrderItemModalProps> = ({
   onClose,
   onSuccess,
   onError,
+  embedded = false,
 }) => {
   const items = order?.items ?? []
 
@@ -264,34 +266,11 @@ export const SwapOrderItemModal: React.FC<SwapOrderItemModalProps> = ({
 
   if (!order) return null
 
-  return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.backdrop}
-      >
-        <View style={styles.sheet}>
-          <View style={styles.header}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.title}>Swap Size / Option</Text>
-              <Text style={styles.subtitle}>
-                Order #{order.order_number} • Adjusts stock & logs an audit entry
-              </Text>
-            </View>
-            <TouchableOpacity
-              testID="btn-close-swap-modal"
-              style={styles.closeBtn}
-              onPress={onClose}
-              disabled={submitting}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Ionicons name="close" size={20} color={tokens.colors.secondary} />
-            </TouchableOpacity>
-          </View>
-
+  const body = (
+    <>
           <ScrollView
-            style={styles.scroll}
-            contentContainerStyle={styles.scrollContent}
+            style={[styles.scroll, embedded && { maxHeight: 420 }]}
+            contentContainerStyle={[styles.scrollContent, embedded && { padding: 4, paddingBottom: 12 }]}
             keyboardShouldPersistTaps="handled"
           >
             {/* Item selector (when order has >1 item) */}
@@ -524,7 +503,7 @@ export const SwapOrderItemModal: React.FC<SwapOrderItemModalProps> = ({
             )}
           </ScrollView>
 
-          <View style={styles.footer}>
+          <View style={[styles.footer, embedded && { paddingHorizontal: 0, paddingBottom: 0, marginTop: 8 }]}>
             <TouchableOpacity style={styles.cancelBtn} onPress={onClose} disabled={submitting}>
               <Text style={styles.cancelBtnText}>Cancel</Text>
             </TouchableOpacity>
@@ -542,6 +521,38 @@ export const SwapOrderItemModal: React.FC<SwapOrderItemModalProps> = ({
               )}
             </TouchableOpacity>
           </View>
+    </>
+  )
+
+  if (embedded) {
+    return body
+  }
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.backdrop}
+      >
+        <View style={styles.sheet}>
+          <View style={styles.header}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.title}>Swap Size / Option</Text>
+              <Text style={styles.subtitle}>
+                Order #{order.order_number} • Adjusts stock & logs an audit entry
+              </Text>
+            </View>
+            <TouchableOpacity
+              testID="btn-close-swap-modal"
+              style={styles.closeBtn}
+              onPress={onClose}
+              disabled={submitting}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Ionicons name="close" size={20} color={tokens.colors.secondary} />
+            </TouchableOpacity>
+          </View>
+          {body}
         </View>
       </KeyboardAvoidingView>
     </Modal>

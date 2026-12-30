@@ -93,7 +93,7 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
     String(currentUser?.role || '').trim().toUpperCase()
   )
   const [showPartialCancelModal, setShowPartialCancelModal] = useState(false)
-  const [showSwapItemModal, setShowSwapItemModal] = useState(false)
+  const [editModalTab, setEditModalTab] = useState<'info' | 'swap'>('info')
   const [editPaymentMethod, setEditPaymentMethod] = useState('ABA QR')
   const bounceAnim = useRef(new Animated.Value(0)).current
   const [localOrder, setLocalOrder] = useState<Order | null>(order)
@@ -648,11 +648,10 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
             contentContainerStyle={styles.receiptContent}
             showsVerticalScrollIndicator={false}
           >
-            {/* Modern Redesigned Status Card */}
+            {/* Modern Redesigned Status Card (2 clean rows: status header + equal action strip) */}
             <View style={styles.statusControlCard}>
               <View style={styles.statusCardTopRow}>
-                {/* Left: Status Badge Pill + Payment Method */}
-                <View style={styles.statusCardLeft}>
+                <View style={styles.statusCardHeaderLine}>
                   <View style={[
                     styles.statusPill,
                     isPending && styles.statusPillPending,
@@ -692,48 +691,48 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
                     </Text>
                   </View>
 
-                  <View style={styles.paymentMethodMetaRow}>
-                    <View style={[styles.methodPill, { backgroundColor: methodBg }]}>
-                      <Ionicons
-                        name={isCash ? 'cash-outline' : isAba ? 'qr-code-outline' : 'card-outline'}
-                        size={11}
-                        color={methodColor}
-                      />
-                      <Text style={[styles.methodPillText, { color: methodColor }]}>
-                        {paymentMethod}
-                      </Text>
-                    </View>
-                    {Boolean(activeOrder.notes || activeOrder.delivery_address) && (
-                      <Text style={styles.hasNotesIndicator} numberOfLines={1}>
-                        • {activeOrder.notes || activeOrder.delivery_address}
-                      </Text>
-                    )}
+                  <View style={[styles.methodPill, { backgroundColor: methodBg }]}>
+                    <Ionicons
+                      name={isCash ? 'cash-outline' : isAba ? 'qr-code-outline' : 'card-outline'}
+                      size={11}
+                      color={methodColor}
+                    />
+                    <Text style={[styles.methodPillText, { color: methodColor }]}>
+                      {paymentMethod}
+                    </Text>
                   </View>
                 </View>
 
-                {/* Right: Actions (Edit, Settle, Cancel) */}
-                <View style={styles.statusCardRight}>
-                  {!isCancelled && (
-                    <TouchableOpacity
-                      style={styles.editInfoIconBtn}
-                      onPress={() => {
-                        setEditDiscountText(receiptDiscount.toFixed(2))
-                        setEditDiscountError(null)
-                        setEditPaymentMethod(activeOrder.payments?.[0]?.payment_method || 'ABA QR')
-                        setShowEditModal(true)
-                      }}
-                      activeOpacity={0.7}
-                      accessibilityRole="button"
-                      accessibilityLabel="Edit Order Details"
-                    >
-                      <Ionicons name="create-outline" size={13} color={tokens.colors.primary} />
-                      <Text style={styles.editInfoBtnText}>Edit</Text>
-                    </TouchableOpacity>
-                  )}
+                {Boolean(activeOrder.notes || activeOrder.delivery_address) && (
+                  <Text style={styles.hasNotesIndicator} numberOfLines={2}>
+                    {activeOrder.notes || activeOrder.delivery_address}
+                  </Text>
+                )}
+              </View>
+
+              {!isCancelled && (
+                <View style={styles.statusCardActionsRow}>
+                  <TouchableOpacity
+                    testID="btn-edit-order"
+                    style={[styles.editInfoIconBtn, { flex: 1, justifyContent: 'center' }]}
+                    onPress={() => {
+                      setEditDiscountText(receiptDiscount.toFixed(2))
+                      setEditDiscountError(null)
+                      setEditPaymentMethod(activeOrder.payments?.[0]?.payment_method || 'ABA QR')
+                      setEditModalTab('info')
+                      setShowEditModal(true)
+                    }}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel="Edit Order Details"
+                  >
+                    <Ionicons name="create-outline" size={13} color={tokens.colors.primary} />
+                    <Text style={styles.editInfoBtnText}>Edit</Text>
+                  </TouchableOpacity>
 
                   {isPending ? (
                     <TouchableOpacity
-                      style={styles.settlePaymentPillBtn}
+                      style={[styles.settlePaymentPillBtn, { flex: 1.4, justifyContent: 'center' }]}
                       onPress={() => setShowSettleModal(true)}
                       disabled={isUpdating}
                       activeOpacity={0.8}
@@ -747,26 +746,12 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
                         </>
                       )}
                     </TouchableOpacity>
-                  ) : !isCancelled && canCancelOrder ? (
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                      {items.length > 0 && (
-                        <TouchableOpacity
-                          testID="btn-swap-order-item"
-                          style={styles.swapOrderOutlineBtn}
-                          onPress={() => setShowSwapItemModal(true)}
-                          disabled={isUpdating}
-                          activeOpacity={0.7}
-                          accessibilityRole="button"
-                          accessibilityLabel="Swap Size or Option"
-                        >
-                          <Ionicons name="swap-horizontal-outline" size={13} color={tokens.colors.primaryContainer} />
-                          <Text style={styles.swapOrderText}>Swap</Text>
-                        </TouchableOpacity>
-                      )}
+                  ) : canCancelOrder ? (
+                    <>
                       {items.length > 0 && (
                         <TouchableOpacity
                           testID="btn-partial-cancel-order"
-                          style={styles.partialCancelOutlineBtn}
+                          style={[styles.partialCancelOutlineBtn, { flex: 1, justifyContent: 'center' }]}
                           onPress={() => setShowPartialCancelModal(true)}
                           disabled={isUpdating}
                           activeOpacity={0.7}
@@ -778,21 +763,20 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
                         </TouchableOpacity>
                       )}
                       <TouchableOpacity
-                        style={styles.cancelOrderOutlineBtn}
+                        style={[styles.cancelOrderOutlineBtn, { flex: 1, justifyContent: 'center' }]}
                         onPress={handleOpenCancelModal}
                         disabled={isUpdating}
                         activeOpacity={0.7}
-                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                         accessibilityRole="button"
                         accessibilityLabel="Cancel Order"
                       >
                         <Ionicons name="close-circle-outline" size={13} color={tokens.colors.statusError} />
                         <Text style={styles.cancelOrderText}>Cancel</Text>
                       </TouchableOpacity>
-                    </View>
+                    </>
                   ) : null}
                 </View>
-              </View>
+              )}
             </View>
 
             <DigitalReceipt
@@ -1028,7 +1012,7 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
                     <Ionicons name="create" size={18} color={tokens.colors.primaryContainer} />
                   </View>
                   <View>
-                    <Text style={styles.subModalTitle}>Edit Order Info</Text>
+                    <Text style={styles.subModalTitle}>Edit Order</Text>
                     <Text style={styles.subModalSub}>Order #{activeOrder.order_number}</Text>
                   </View>
                 </View>
@@ -1040,7 +1024,63 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
                 </TouchableOpacity>
               </View>
 
-              <ScrollView style={{ maxHeight: 440 }} showsVerticalScrollIndicator={false}>
+              {/* Tab Switcher: Order Info vs Swap Size / Option */}
+              {Boolean(!isCancelled && canCancelOrder && items.length > 0) && (
+                <View style={styles.editTabBar}>
+                  <TouchableOpacity
+                    testID="tab-edit-order-info"
+                    style={[styles.editTabBtn, editModalTab === 'info' && styles.editTabBtnActive]}
+                    onPress={() => setEditModalTab('info')}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons
+                      name="create-outline"
+                      size={14}
+                      color={editModalTab === 'info' ? tokens.colors.primaryContainer : tokens.colors.secondary}
+                    />
+                    <Text style={[styles.editTabText, editModalTab === 'info' && styles.editTabTextActive]}>
+                      Order Info
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    testID="tab-edit-swap-size"
+                    style={[styles.editTabBtn, editModalTab === 'swap' && styles.editTabBtnActive]}
+                    onPress={() => setEditModalTab('swap')}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons
+                      name="swap-horizontal-outline"
+                      size={14}
+                      color={editModalTab === 'swap' ? tokens.colors.primaryContainer : tokens.colors.secondary}
+                    />
+                    <Text style={[styles.editTabText, editModalTab === 'swap' && styles.editTabTextActive]}>
+                      Swap Size / Color
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {editModalTab === 'swap' && !isCancelled && canCancelOrder && items.length > 0 ? (
+                <SwapOrderItemModal
+                  visible={showEditModal}
+                  order={activeOrder}
+                  embedded
+                  onClose={() => setShowEditModal(false)}
+                  onSuccess={(updatedOrder, message) => {
+                    setLocalOrder(updatedOrder)
+                    setShowEditModal(false)
+                    showToast(message || 'Item swapped and stock updated.', 'success')
+                    queryClient.invalidateQueries({ queryKey: queryKeys.orders.all })
+                    queryClient.invalidateQueries({ queryKey: queryKeys.products.all })
+                    queryClient.invalidateQueries({ queryKey: queryKeys.inventory.all })
+                    queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all })
+                    queryClient.invalidateQueries({ queryKey: queryKeys.customers.all })
+                  }}
+                  onError={(msg) => showToast(msg, 'error')}
+                />
+              ) : (
+                <>
+              <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
                 <View style={styles.inputGroup}>
                   <Text style={styles.inputLabel}>Order Notes / Remarks</Text>
                   <TextInput
@@ -1266,6 +1306,8 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
                   )}
                 </TouchableOpacity>
               </View>
+                </>
+              )}
             </View>
           </View>
         </Modal>
@@ -1453,23 +1495,6 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
         onError={(msg) => showToast(msg, 'error')}
       />
 
-      {/* Swap Size / Option Modal */}
-      <SwapOrderItemModal
-        visible={showSwapItemModal}
-        order={activeOrder}
-        onClose={() => setShowSwapItemModal(false)}
-        onSuccess={(updatedOrder, message) => {
-          setLocalOrder(updatedOrder)
-          showToast(message || 'Item swapped and stock updated.', 'success')
-          queryClient.invalidateQueries({ queryKey: queryKeys.orders.all })
-          queryClient.invalidateQueries({ queryKey: queryKeys.products.all })
-          queryClient.invalidateQueries({ queryKey: queryKeys.inventory.all })
-          queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all })
-          queryClient.invalidateQueries({ queryKey: queryKeys.customers.all })
-        }}
-        onError={(msg) => showToast(msg, 'error')}
-      />
-
       {/* Seller Picker for Editing Order (Admin / Super Admin Only) */}
       {Boolean(canReassignSeller) && (
         <SellerPickerModal
@@ -1578,9 +1603,53 @@ const styles = StyleSheet.create({
     ...tokens.shadows.card,
   },
   statusCardTopRow: {
+    gap: 6,
+  },
+  statusCardHeaderLine: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  statusCardActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: tokens.colors.borderSubtle,
+  },
+  editTabBar: {
+    flexDirection: 'row',
+    gap: 6,
+    padding: 4,
+    borderRadius: 10,
+    backgroundColor: tokens.colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: tokens.colors.borderSubtle,
+    marginBottom: 12,
+  },
+  editTabBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 7,
+    borderRadius: 8,
+  },
+  editTabBtnActive: {
+    backgroundColor: tokens.colors.surfaceContainerLowest,
+    ...tokens.shadows.card,
+  },
+  editTabText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: tokens.colors.secondary,
+  },
+  editTabTextActive: {
+    color: tokens.colors.primaryContainer,
   },
   statusCardLeft: {
     flex: 1,
@@ -1628,9 +1697,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   hasNotesIndicator: {
-    fontSize: 10,
+    fontSize: 11,
     color: tokens.colors.secondary,
-    flex: 1,
   },
   statusCardRight: {
     flexDirection: 'row',

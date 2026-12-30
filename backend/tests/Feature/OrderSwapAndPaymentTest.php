@@ -171,6 +171,13 @@ class OrderSwapAndPaymentTest extends TestCase
         $this->assertSame('ABA QR', $payment->fresh()->payment_method);
         $this->assertStringContainsString('[Payment: Cash → ABA QR by Dara Seller', (string) $order->fresh()->notes);
 
+        // Verify orders index eager-loads payments so mobile shows payment method picker
+        $listRes = $this->actingAs($this->seller, 'sanctum')->getJson('/api/v1/orders');
+        $listRes->assertStatus(200);
+        $listedOrder = collect($listRes->json('data'))->firstWhere('id', $order->id);
+        $this->assertNotEmpty($listedOrder['payments'] ?? []);
+        $this->assertSame('ABA QR', $listedOrder['payments'][0]['payment_method']);
+
         // Move order to 2 days ago — seller must be blocked (403)
         Order::where('id', $order->id)->update(['created_at' => now()->subDays(2)]);
         $resBlocked = $this->actingAs($this->seller, 'sanctum')

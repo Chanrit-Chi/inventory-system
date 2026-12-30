@@ -691,6 +691,22 @@ export async function fetchProductById(id: string): Promise<Product> {
 }
 
 /**
+ * Fetch whole-store payment method summary (Cash, ABA QR, ACLEDA, Wing, Card, etc.)
+ * GET /api/v1/orders/daily-payment-summary
+ */
+export async function fetchDailyPaymentSummary(params?: {
+  date?: string
+  date_from?: string
+  date_to?: string
+}): Promise<ApiResponse<import('../types').DailyPaymentSummary>> {
+  const response = await apiClient.get<ApiResponse<import('../types').DailyPaymentSummary>>(
+    '/orders/daily-payment-summary',
+    { params }
+  )
+  return response.data
+}
+
+/**
  * Fetch paginated product catalog with category and search filters
  * GET /api/v1/products
  */
@@ -1102,6 +1118,8 @@ export interface AnalyticsReportData {
   netProfit: number
   topProducts: Array<{ name: string; sales: number; revenue: number }>
   chartBars: Array<{ label: string; val: number }>
+  paymentBreakdown?: import('../types').PaymentBreakdownItem[]
+  payment_breakdown?: import('../types').PaymentBreakdownItem[]
 }
 
 export async function fetchAnalyticsReport(params?: {

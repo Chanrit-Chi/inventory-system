@@ -13,6 +13,7 @@ import {
   Search,
   FileCheck2,
   Eye,
+  Wallet,
 } from 'lucide-vue-next'
 import { Button, Badge, Input, Skeleton, DatePicker, StatCard } from '@/components/ui'
 import SellerDailySummaryModal from '@/components/seller/SellerDailySummaryModal.vue'
@@ -41,6 +42,13 @@ export interface TeamSellerStatusItem {
   } | null
 }
 
+export interface PaymentBreakdownItem {
+  method: string
+  count: number
+  total: number
+  percentage: number
+}
+
 export interface TeamDailySettlementSummary {
   date: string
   is_today: boolean
@@ -50,6 +58,8 @@ export interface TeamDailySettlementSummary {
   total_team_sales_amount: number
   total_team_incentive_amount?: number
   total_team_orders_count: number
+  payment_breakdown?: PaymentBreakdownItem[]
+  total_payments_amount?: number
   sellers: TeamSellerStatusItem[]
 }
 
@@ -232,6 +242,50 @@ function getStatusBadge(status: string, isConfirmed: boolean) {
         :icon="Clock"
         icon-variant="warning"
       />
+    </div>
+
+    <!-- Cash, ABA & Bank Payment Breakdown (Whole Store) -->
+    <div class="rounded-xl border border-border bg-card p-4 shadow-2xs space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <Wallet class="w-4 h-4" />
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-foreground">Cash, ABA &amp; Bank Totals</h3>
+            <p class="text-xs text-muted-foreground">Whole store payments received for {{ selectedDate === todayStr ? 'today' : selectedDate }}</p>
+          </div>
+        </div>
+        <span class="font-mono font-bold text-base text-primary tabular-nums">
+          {{ formatMoney(data?.total_payments_amount ?? data?.total_team_sales_amount) }}
+        </span>
+      </div>
+
+      <div v-if="loading && !data" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <Skeleton class="h-14 w-full rounded-lg" />
+        <Skeleton class="h-14 w-full rounded-lg" />
+        <Skeleton class="h-14 w-full rounded-lg" />
+      </div>
+      <div v-else-if="!data?.payment_breakdown || data.payment_breakdown.length === 0" class="text-xs text-muted-foreground py-2">
+        No payments recorded for this date.
+      </div>
+      <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div
+          v-for="p in data.payment_breakdown"
+          :key="p.method"
+          class="p-3 rounded-lg border border-border bg-surface-subtle/60 space-y-1.5"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-foreground">{{ p.method }}</span>
+            <Badge variant="neutral" class="text-[11px] font-mono px-1.5 py-0">{{ p.percentage.toFixed(1) }}%</Badge>
+          </div>
+          <div class="font-mono font-bold text-base text-foreground tabular-nums">{{ formatMoney(p.total) }}</div>
+          <div class="w-full h-1.5 bg-muted rounded-full overflow-hidden">
+            <div class="h-full bg-primary rounded-full" :style="{ width: `${Math.min(100, Math.max(0, p.percentage))}%` }" />
+          </div>
+          <div class="text-[11px] text-muted-foreground">{{ p.count }} {{ p.count === 1 ? 'payment' : 'payments' }}</div>
+        </div>
+      </div>
     </div>
 
     <!-- Filters & Table Toolbar -->

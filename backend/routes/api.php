@@ -118,6 +118,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/inventory/scan',       [BarcodeScannerController::class, 'scan']);
         Route::get('/inventory/movements',  [StockAdjustmentController::class, 'index']);
         Route::post('/orders/checkout',     [OrderController::class, 'checkout']);
+        Route::get('/orders/daily-payment-summary', [OrderController::class, 'dailyPaymentSummary']);
         Route::get('/orders',               [OrderController::class, 'index']);
         Route::get('/orders/{id}',          [OrderController::class, 'show']);
         Route::patch('/orders/{id}/status', [OrderController::class, 'updateStatus']);

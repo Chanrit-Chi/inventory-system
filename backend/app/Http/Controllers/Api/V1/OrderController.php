@@ -35,6 +35,7 @@ class OrderController extends BaseApiController
         $query = Order::with([
             'customer',
             'channel',
+            'payments',
             'items.product',
             'items.variant.attributeValues.attribute',
             'returns.cancelledByUser:id,name,role',
@@ -119,6 +120,122 @@ class OrderController extends BaseApiController
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), null, 422);
         }
+    }
+
+    /**
+     * GET /api/v1/orders/daily-payment-summary
+     * Whole-store payment method breakdown (Cash, ABA QR, ACLEDA, Wing, Card, etc.)
+     * for a date or date range in Cambodia time (Asia/Phnom_Penh).
+     * Accessible to all authenticated staff (including Sellers) to reconcile received money.
+     */
+    public function dailyPaymentSummary(Request $request): JsonResponse
+    {
+        $tz = 'Asia/Phnom_Penh';
+        $todayKh = \Carbon\Carbon::now($tz)->toDateString();
+
+        $dateFrom = $request->input('date_from') ?: $request->input('date') ?: $todayKh;
+        $dateTo   = $request->input('date_to') ?: $request->input('date') ?: $dateFrom;
+
+        try {
+            $startUtc = \Carbon\Carbon::parse($dateFrom, $tz)->startOfDay()->utc();
+            $endUtc   = \Carbon\Carbon::parse($dateTo, $tz)->endOfDay()->utc();
+            $normFrom = \Carbon\Carbon::parse($dateFrom, $tz)->toDateString();
+            $normTo   = \Carbon\Carbon::parse($dateTo, $tz)->toDateString();
+        } catch (\Throwable) {
+            return $this->errorResponse('Invalid date parameter.', null, 422);
+        }
+
+        $orders = Order::with(['payments'])
+            ->whereNull('deleted_at')
+            ->whereRaw("UPPER(TRIM(status)) != 'CANCELLED'")
+            ->whereBetween('created_at', [$startUtc, $endUtc])
+            ->get();
+
+        $breakdown = self::computePaymentBreakdown($orders);
+
+        return $this->successResponse([
+            'date_from'    => $normFrom,
+            'date_to'      => $normTo,
+            'is_today'     => $normFrom === $todayKh && $normTo === $todayKh,
+            'total_orders' => $orders->count(),
+            'total_amount' => $breakdown['total_amount'],
+            'methods'      => $breakdown['methods'],
+        ]);
+    }
+
+    /**
+     * Aggregate payment method totals from a collection of orders with eager-loaded `payments`.
+     *
+     * @param  \Illuminate\Support\Collection<int, Order>  $orders
+     * @return array{total_amount: float, methods: array<int, array{method: string, count: int, total: float, percentage: float}>}
+     */
+    public static function computePaymentBreakdown($orders): array
+    {
+        $buckets = [];
+        $grandTotal = 0.0;
+
+        foreach ($orders as $order) {
+            $payments = $order->relationLoaded('payments') ? $order->payments : collect();
+            $nonZeroPayments = $payments->filter(fn ($p) => (float) ($p->amount ?? 0) > 0);
+
+            if ($nonZeroPayments->isEmpty()) {
+                $amt = round((float) ($order->total_amount ?? $order->final_amount ?? 0), 2);
+                if ($amt <= 0) {
+                    continue;
+                }
+                $rawMethod = $payments->first()?->payment_method ?: 'Cash';
+                $label = self::normalizePaymentLabel((string) $rawMethod);
+                $key = strtolower($label);
+                if (!isset($buckets[$key])) {
+                    $buckets[$key] = ['method' => $label, 'count' => 0, 'total' => 0.0];
+                }
+                $buckets[$key]['count'] += 1;
+                $buckets[$key]['total'] += $amt;
+                $grandTotal += $amt;
+            } else {
+                foreach ($nonZeroPayments as $payment) {
+                    $amt = round((float) ($payment->amount ?? 0), 2);
+                    $label = self::normalizePaymentLabel((string) ($payment->payment_method ?: 'Cash'));
+                    $key = strtolower($label);
+                    if (!isset($buckets[$key])) {
+                        $buckets[$key] = ['method' => $label, 'count' => 0, 'total' => 0.0];
+                    }
+                    $buckets[$key]['count'] += 1;
+                    $buckets[$key]['total'] += $amt;
+                    $grandTotal += $amt;
+                }
+            }
+        }
+
+        $grandTotal = round($grandTotal, 2);
+        $methods = array_values(array_map(function (array $row) use ($grandTotal) {
+            $total = round((float) $row['total'], 2);
+            return [
+                'method'     => $row['method'],
+                'count'      => (int) $row['count'],
+                'total'      => $total,
+                'percentage' => $grandTotal > 0 ? round(($total / $grandTotal) * 100, 1) : 0.0,
+            ];
+        }, $buckets));
+
+        usort($methods, fn ($a, $b) => $b['total'] <=> $a['total']);
+
+        return [
+            'total_amount' => $grandTotal,
+            'methods'      => $methods,
+        ];
+    }
+
+    private static function normalizePaymentLabel(string $raw): string
+    {
+        $clean = trim(str_replace('_', ' ', $raw));
+        $lower = strtolower($clean);
+        if ($lower === '' || $lower === 'cash') return 'Cash';
+        if (str_contains($lower, 'aba') || str_contains($lower, 'khqr')) return 'ABA QR';
+        if (str_contains($lower, 'acleda')) return 'ACLEDA';
+        if (str_contains($lower, 'wing')) return 'Wing';
+        if (str_contains($lower, 'card')) return 'Card';
+        return ucwords($clean);
     }
 
     /**

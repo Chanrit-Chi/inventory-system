@@ -1227,6 +1227,22 @@ export interface TeamSellerStatusItem {
   } | null
 }
 
+export interface PaymentBreakdownItem {
+  method: string
+  count: number
+  total: number
+  percentage: number
+}
+
+export interface DailyPaymentSummary {
+  date_from: string
+  date_to: string
+  is_today: boolean
+  total_orders: number
+  total_amount: number
+  methods: PaymentBreakdownItem[]
+}
+
 export interface TeamDailySettlementSummary {
   date: string
   is_today: boolean
@@ -1236,6 +1252,8 @@ export interface TeamDailySettlementSummary {
   total_team_sales_amount: number
   total_team_incentive_amount: number
   total_team_orders_count: number
+  payment_breakdown?: PaymentBreakdownItem[]
+  total_payments_amount?: number
   sellers: TeamSellerStatusItem[]
 }
 

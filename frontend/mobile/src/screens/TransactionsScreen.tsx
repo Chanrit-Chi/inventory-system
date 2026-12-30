@@ -6,8 +6,9 @@ import {
 import { useDebounce } from '../hooks/useDebounce'
 import { useCollapsibleHeader } from '../hooks/useCollapsibleHeader'
 import { useInfiniteOrders } from '../hooks/queries/useOrdersQuery'
+import { fetchDailyPaymentSummary } from '../api/endpoints'
 import { matchSearch } from '../utils/searchHelper'
-import type { Order } from '../types'
+import type { Order, DailyPaymentSummary } from '../types'
 import { styles } from './transactions/TransactionsScreen.styles'
 import {
   FilterStatus,
@@ -66,6 +67,8 @@ export const TransactionsScreen: React.FC<TransactionsScreenProps> = ({
   const [fetchError, setFetchError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
+  const [paymentSummary, setPaymentSummary] = useState<DailyPaymentSummary | null>(null)
+  const [paymentSummaryLoading, setPaymentSummaryLoading] = useState(false)
 
   const debouncedSearchQuery = useDebounce(searchQuery, 500)
 
@@ -82,6 +85,28 @@ export const TransactionsScreen: React.FC<TransactionsScreenProps> = ({
   const activeDateBounds = useMemo(() => {
     return computeActiveDateBounds(dateRange, singleDate, customFrom, customTo)
   }, [dateRange, singleDate, customFrom, customTo])
+
+  const loadPaymentSummary = useCallback(async () => {
+    setPaymentSummaryLoading(true)
+    try {
+      const params =
+        activeDateBounds.from || activeDateBounds.to
+          ? { date_from: activeDateBounds.from, date_to: activeDateBounds.to }
+          : undefined
+      const res = await fetchDailyPaymentSummary(params)
+      if (res?.data) {
+        setPaymentSummary(res.data)
+      }
+    } catch {
+      // keep previous summary silently
+    } finally {
+      setPaymentSummaryLoading(false)
+    }
+  }, [activeDateBounds.from, activeDateBounds.to])
+
+  useEffect(() => {
+    loadPaymentSummary()
+  }, [loadPaymentSummary])
 
   const {
     data: infiniteOrdersData,
@@ -141,14 +166,15 @@ export const TransactionsScreen: React.FC<TransactionsScreenProps> = ({
   useEffect(() => {
     if (refreshTrigger) {
       refetchOrders()
+      loadPaymentSummary()
     }
-  }, [refreshTrigger, refetchOrders])
+  }, [refreshTrigger, refetchOrders, loadPaymentSummary])
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true)
-    await refetchOrders()
+    await Promise.allSettled([refetchOrders(), loadPaymentSummary()])
     setRefreshing(false)
-  }, [refetchOrders])
+  }, [refetchOrders, loadPaymentSummary])
 
   // Unique available sales channels extracted from current orders
   const availableChannels = useMemo(() => {
@@ -393,6 +419,13 @@ export const TransactionsScreen: React.FC<TransactionsScreenProps> = ({
         dateRange={dateRange}
         dateLabel={getDateLabel()}
         summary={summary}
+        paymentSummary={paymentSummary}
+        paymentSummaryLoading={paymentSummaryLoading}
+        paymentSummarySubtitle={
+          dateRange === 'all'
+            ? 'Whole Store • Today'
+            : `Whole Store • ${getDateLabel()}`
+        }
         loadingMore={loadingMore}
         hasMore={Boolean(hasMore)}
         onLoadMore={loadMoreOrders}

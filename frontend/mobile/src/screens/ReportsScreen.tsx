@@ -34,6 +34,7 @@ import {
 } from './reports/reportUtils'
 import { ReportDateFilterBar } from './reports/components/ReportDateFilterBar'
 import { ReportRevenueKPICards } from './reports/components/ReportRevenueKPICards'
+import { PaymentBreakdownCard } from '../components/PaymentBreakdownCard'
 import { ReportSalesTrendsChart } from './reports/components/ReportSalesTrendsChart'
 import { ReportTopSellingProducts } from './reports/components/ReportTopSellingProducts'
 import { ReportStaffPerformanceSection } from './reports/components/ReportStaffPerformanceSection'
@@ -385,6 +386,16 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
 
             {/* Hero & 4-Grid Metrics */}
             <ReportRevenueKPICards reportData={reportData} />
+
+            {/* Cash, ABA & Bank Payment Breakdown */}
+            <View style={{ paddingHorizontal: tokens.spacing.md }}>
+              <PaymentBreakdownCard
+                title="Cash, ABA & Bank Totals"
+                subtitle={`Whole Store • ${filterDisplayLabel}`}
+                methods={reportData.payment_breakdown || reportData.paymentBreakdown || []}
+                loading={loading}
+              />
+            </View>
 
             {/* Sales Trends Chart */}
             <ReportSalesTrendsChart

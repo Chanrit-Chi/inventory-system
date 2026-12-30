@@ -17,6 +17,7 @@ import {
   Copy,
   Check,
   User,
+  MapPin,
   Calendar,
   AlertCircle,
   Ban,
@@ -67,6 +68,35 @@ const editPaymentMethodValue = ref('ABA QR')
 const isSavingPaymentMethod = ref(false)
 const paymentMethodError = ref('')
 const PAYMENT_METHOD_OPTIONS = ['ABA QR', 'Cash', 'ACLEDA', 'Wing', 'Card'] as const
+
+function getOrderLocation(o: any): string {
+  return String(o?.delivery_address || o?.region || o?.customer?.address || '').trim()
+}
+
+function getOrderPaymentMethod(o: any): string {
+  const method = o?.payments?.[0]?.payment_method
+  return method ? String(method).trim() : ''
+}
+
+function getPaymentBadgeClass(method: string): string {
+  const m = method.toLowerCase()
+  if (m.includes('aba') || m.includes('khqr')) {
+    return 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30'
+  }
+  if (m.includes('cash')) {
+    return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+  }
+  if (m.includes('acleda')) {
+    return 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30'
+  }
+  if (m.includes('wing')) {
+    return 'bg-lime-500/15 text-lime-700 dark:text-lime-300 border-lime-500/30'
+  }
+  if (m.includes('card')) {
+    return 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30'
+  }
+  return 'bg-muted/60 text-muted-foreground border-border/60'
+}
 
 const isPrivilegedPaymentEditor = computed(() =>
   ['SUPER_ADMIN', 'ADMIN', 'MANAGER'].includes(String(authStore.user?.role || '').toUpperCase())
@@ -638,14 +668,35 @@ defineExpose({
                 </Badge>
               </TableCell>
               <TableCell>
-                <div v-if="o.customer" class="font-semibold text-foreground flex items-center gap-1.5">
-                  <User :size="13" class="text-muted-foreground" />
-                  <span>{{ o.customer.name }}</span>
+                <div class="flex flex-col items-start gap-1 max-w-[240px]">
+                  <div v-if="o.customer" class="font-semibold text-foreground flex items-center gap-1.5 max-w-full">
+                    <User :size="13" class="text-muted-foreground shrink-0" />
+                    <span class="truncate">{{ o.customer.name }}</span>
+                  </div>
+                  <span v-else class="text-xs text-muted-foreground italic">Walk-in Customer</span>
+                  <span
+                    v-if="getOrderLocation(o)"
+                    class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-muted/60 text-muted-foreground border border-border/60 max-w-full"
+                    :title="getOrderLocation(o)"
+                  >
+                    <MapPin :size="10" class="shrink-0" />
+                    <span class="truncate">{{ getOrderLocation(o) }}</span>
+                  </span>
                 </div>
-                <span v-else class="text-xs text-muted-foreground italic">Walk-in Customer</span>
               </TableCell>
-              <TableCell class="font-mono text-sm font-bold text-foreground tabular-nums">
-                {{ fmtMoney(o.total_amount) }}
+              <TableCell>
+                <div class="flex flex-col items-start gap-1">
+                  <span class="font-mono text-sm font-bold text-foreground tabular-nums">
+                    {{ fmtMoney(o.total_amount) }}
+                  </span>
+                  <span
+                    v-if="getOrderPaymentMethod(o)"
+                    class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border leading-none"
+                    :class="getPaymentBadgeClass(getOrderPaymentMethod(o))"
+                  >
+                    {{ getOrderPaymentMethod(o) }}
+                  </span>
+                </div>
               </TableCell>
               <TableCell>
                 <Badge :variant="getOrderStatus(o.status).variant" class="text-xs px-2 py-0.5">
