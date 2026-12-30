@@ -219,9 +219,20 @@
             <!-- Full Product Size Matrix -->
             <div id="stock-product-card" class="hidden card rounded-2xl p-4 space-y-3"></div>
 
-            <div id="stock-empty-hint" class="card rounded-2xl p-6 text-center space-y-1.5">
-                <p class="text-xs font-semibold">Quick Stock Lookup &amp; Reply Helper</p>
-                <p class="text-[11px] muted">Scan a barcode or type a partial code (like <span class="font-mono">BX620</span> or <span class="font-mono">D17</span>) to check all sizes S → 5XL and copy availability straight to Facebook/Telegram.</p>
+            <!-- Browsable Product List (In Stock First, Load on Scroll) -->
+            <div id="stock-browse-section" class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                        <button onclick="setStockFilter('all')" id="stock-f-all" class="px-3 py-1 rounded-full text-[11px] font-bold brand-soft shrink-0">All</button>
+                        <button onclick="setStockFilter('in_stock')" id="stock-f-in_stock" class="px-3 py-1 rounded-full text-[11px] font-semibold subcard muted shrink-0">In Stock</button>
+                        <button onclick="setStockFilter('low')" id="stock-f-low" class="px-3 py-1 rounded-full text-[11px] font-semibold subcard muted shrink-0">Low</button>
+                        <button onclick="setStockFilter('out')" id="stock-f-out" class="px-3 py-1 rounded-full text-[11px] font-semibold subcard muted shrink-0">Out</button>
+                    </div>
+                    <span id="stock-count-label" class="text-[10px] muted tabular shrink-0"></span>
+                </div>
+                <div id="stock-product-list" class="space-y-2"></div>
+                <div id="stock-pager" class="pt-1"></div>
+                <div id="stock-sentinel" class="h-2"></div>
             </div>
         </section>
 
@@ -251,6 +262,8 @@
                 <div class="inline-block animate-spin rounded-full h-6 w-6 border-2 border-teal-500 border-t-transparent"></div>
             </div>
             <div id="orders-list" class="space-y-2"></div>
+            <div id="orders-pager" class="pt-1"></div>
+            <div id="orders-sentinel" class="h-2"></div>
         </section>
 
         <!-- TAB 4: RESTOCK PLANNER (Admin / Super Admin) -->
@@ -287,6 +300,8 @@
                 <div class="inline-block animate-spin rounded-full h-6 w-6 border-2 border-teal-500 border-t-transparent"></div>
             </div>
             <div id="crm-list" class="space-y-2"></div>
+            <div id="crm-pager" class="pt-1"></div>
+            <div id="crm-sentinel" class="h-2"></div>
         </section>
     </main>
 
@@ -367,9 +382,24 @@
         let currentTab = 'home';
         let accountData = null;
         let dashPeriod = 'today';
+        let stockFilter = 'all';
+        let stockPage = 1;
+        let stockMeta = null;
+        let stockItems = [];
+        let stockLoadingMore = false;
+        let stockReqSeq = 0;
         let ordersPeriod = 'today';
         let ordersStatus = 'ALL';
+        let ordersPage = 1;
+        let ordersMeta = null;
         let ordersCache = [];
+        let ordersLoadingMore = false;
+        let ordersReqSeq = 0;
+        let crmPage = 1;
+        let crmMeta = null;
+        let crmCache = [];
+        let crmLoadingMore = false;
+        let crmReqSeq = 0;
         let activeOrder = null;
         let currentProduct = null;
         let selectedAdjustVariantId = null;
@@ -379,6 +409,45 @@
         let ordersPayExpanded = false;
         let lastDashPay = { methods: [], total: 0 };
         let lastOrdersPay = { methods: [], total: 0 };
+        const observersAttached = new Set();
+
+        function attachInfiniteObserver(sentinelId, tabId, onHit) {
+            if (observersAttached.has(sentinelId) || typeof IntersectionObserver === 'undefined') return;
+            const el = document.getElementById(sentinelId);
+            if (!el) return;
+            observersAttached.add(sentinelId);
+            const io = new IntersectionObserver((entries) => {
+                const tabEl = document.getElementById(tabId);
+                if (!tabEl || tabEl.classList.contains('hidden')) return;
+                if (entries.some(e => e.isIntersecting)) onHit();
+            }, { rootMargin: '160px' });
+            io.observe(el);
+        }
+
+        function initScrollObservers() {
+            attachInfiniteObserver('stock-sentinel', 'tab-stock', () => {
+                if (!currentProduct && document.getElementById('stock-suggestions').classList.contains('hidden')) {
+                    loadMoreStockProducts();
+                }
+            });
+            attachInfiniteObserver('orders-sentinel', 'tab-orders', () => loadMoreOrders());
+            attachInfiniteObserver('crm-sentinel', 'tab-customers', () => loadMoreCustomers());
+        }
+
+        function renderPagerHtml(loaded, meta, loadingMore, fnName) {
+            if (!meta || !meta.total) return '';
+            const hasMore = meta.current_page < meta.last_page;
+            if (hasMore) {
+                return `
+                    <div class="text-center space-y-2 py-2">
+                        <p class="text-[10px] muted tabular">Showing ${loaded} of ${meta.total}</p>
+                        <button onclick="${fnName}()" ${loadingMore ? 'disabled' : ''} class="px-4 py-2 rounded-xl subcard text-xs font-bold brand-text active:scale-95 disabled:opacity-60">
+                            ${loadingMore ? 'Loading more...' : 'Load More'}
+                        </button>
+                    </div>`;
+            }
+            return `<p class="text-[10px] muted text-center py-2 tabular">Showing all ${loaded} of ${meta.total}</p>`;
+        }
 
         function esc(str) {
             return String(str ?? '')
@@ -451,9 +520,10 @@
                 btn.classList.toggle('muted', t !== tab);
             });
             if (tab === 'home') loadDashboard();
-            if (tab === 'orders') loadOrders();
+            if (tab === 'stock' && !currentProduct && stockItems.length === 0) loadStockProducts(false);
+            if (tab === 'orders') loadOrders(false);
             if (tab === 'restock') loadRestock();
-            if (tab === 'customers' && document.getElementById('crm-list').children.length === 0) loadCustomers();
+            if (tab === 'customers' && crmCache.length === 0) loadCustomers(false);
         }
 
         function refreshCurrentTab() {
@@ -461,10 +531,13 @@
             icon.classList.add('animate-spin');
             setTimeout(() => icon.classList.remove('animate-spin'), 700);
             if (currentTab === 'home') loadDashboard();
-            else if (currentTab === 'orders') loadOrders();
+            else if (currentTab === 'orders') loadOrders(false);
             else if (currentTab === 'restock') loadRestock(true);
-            else if (currentTab === 'customers') loadCustomers();
-            else if (currentTab === 'stock' && currentProduct) openProductById(currentProduct.product_id);
+            else if (currentTab === 'customers') loadCustomers(false);
+            else if (currentTab === 'stock') {
+                if (currentProduct) openProductById(currentProduct.product_id);
+                else loadStockProducts(false);
+            }
         }
 
         // Auth check
@@ -487,6 +560,7 @@
                     document.getElementById('btn-header-account').classList.remove('hidden');
                     document.getElementById('view-login').classList.add('hidden');
                     document.getElementById('bottom-nav').classList.remove('hidden');
+                    initScrollObservers();
                     switchTab('home');
                 } else {
                     document.getElementById('view-login').classList.remove('hidden');
@@ -692,8 +766,104 @@
         function handleStockSearch(e) {
             e.preventDefault();
             const q = document.getElementById('stock-search-input').value.trim();
-            if (q) searchStock(q);
+            if (!q) {
+                backToStockList();
+                loadStockProducts(false);
+                return;
+            }
+            searchStock(q);
         }
+        function setStockFilter(f) {
+            stockFilter = f;
+            ['all', 'in_stock', 'low', 'out'].forEach(k => {
+                document.getElementById(`stock-f-${k}`).className = k === f
+                    ? 'px-3 py-1 rounded-full text-[11px] font-bold brand-soft shrink-0'
+                    : 'px-3 py-1 rounded-full text-[11px] font-semibold subcard muted shrink-0';
+            });
+            backToStockList(false);
+            loadStockProducts(false);
+        }
+        function backToStockList(keepExisting = true) {
+            currentProduct = null;
+            document.getElementById('stock-product-card').classList.add('hidden');
+            document.getElementById('stock-suggestions').classList.add('hidden');
+            document.getElementById('stock-error').classList.add('hidden');
+            document.getElementById('stock-browse-section').classList.remove('hidden');
+            if (keepExisting && stockItems.length === 0) loadStockProducts(false);
+        }
+        function renderStockProductList() {
+            const listEl = document.getElementById('stock-product-list');
+            const countEl = document.getElementById('stock-count-label');
+            countEl.textContent = stockMeta ? `${stockMeta.total} items` : '';
+            if (!stockItems.length) {
+                listEl.innerHTML = `<p class="text-xs muted text-center py-8">No products match this filter.</p>`;
+            } else {
+                listEl.innerHTML = stockItems.map(p => {
+                    const out = p.total_stock <= 0;
+                    return `
+                        <button onclick="openProductById('${esc(p.product_id)}')" class="w-full card rounded-2xl p-2.5 flex items-center gap-3 text-left active:scale-[0.98] ${out ? 'opacity-65' : ''}">
+                            ${p.image_url ? `<img src="${esc(p.image_url)}" loading="lazy" class="w-12 h-12 rounded-xl object-cover shrink-0 bg-slate-800">` : `<div class="w-12 h-12 rounded-xl brand-soft flex items-center justify-center text-[10px] font-bold shrink-0">IMG</div>`}
+                            <div class="flex-1 min-w-0">
+                                <p class="text-xs font-bold truncate">${esc(p.name)}</p>
+                                <p class="text-[10px] muted font-mono truncate">${esc(p.barcode || p.sku || '—')}</p>
+                                <div class="flex items-center gap-2 mt-0.5">
+                                    <span class="text-[11px] font-black brand-text tabular">${money(p.retail_price)}</span>
+                                    <span class="text-[10px] muted">${p.variant_count} ${p.variant_count === 1 ? 'variant' : 'variants'}</span>
+                                </div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <span class="text-xs font-black tabular ${out ? 'text-rose-400' : 'text-emerald-400'}">${out ? 'Out' : p.total_stock}</span>
+                                <p class="text-[9px] muted">${out ? '0 pcs' : 'in stock'}</p>
+                            </div>
+                        </button>`;
+                }).join('');
+            }
+            document.getElementById('stock-pager').innerHTML = renderPagerHtml(stockItems.length, stockMeta, stockLoadingMore, 'loadMoreStockProducts');
+        }
+        async function loadStockProducts(append = false) {
+            if (append && (stockLoadingMore || !stockMeta || stockMeta.current_page >= stockMeta.last_page)) return;
+            const reqId = ++stockReqSeq;
+            const nextPage = append ? stockPage + 1 : 1;
+            if (append) {
+                stockLoadingMore = true;
+                renderStockProductList();
+            } else {
+                stockItems = [];
+                stockMeta = null;
+                document.getElementById('stock-loading').classList.remove('hidden');
+                document.getElementById('stock-error').classList.add('hidden');
+                document.getElementById('stock-product-list').innerHTML = '';
+                document.getElementById('stock-pager').innerHTML = '';
+            }
+            try {
+                const json = await apiPost('/products', {
+                    stock: stockFilter,
+                    search: document.getElementById('stock-search-input').value.trim(),
+                    page: nextPage,
+                    per_page: 20,
+                });
+                if (reqId !== stockReqSeq) return;
+                const incoming = json.data || [];
+                if (append) {
+                    const seen = new Set(stockItems.map(x => x.product_id));
+                    incoming.forEach(it => { if (!seen.has(it.product_id)) { seen.add(it.product_id); stockItems.push(it); } });
+                } else {
+                    stockItems = incoming;
+                }
+                stockPage = json.meta?.current_page || nextPage;
+                stockMeta = json.meta || null;
+            } catch (ex) {
+                if (reqId !== stockReqSeq) return;
+                showToast(ex.message, 'err');
+            } finally {
+                if (reqId === stockReqSeq) {
+                    stockLoadingMore = false;
+                    document.getElementById('stock-loading').classList.add('hidden');
+                    renderStockProductList();
+                }
+            }
+        }
+        function loadMoreStockProducts() { loadStockProducts(true); }
         function jumpToProduct(productId) {
             switchTab('stock');
             openProductById(productId);
@@ -703,7 +873,7 @@
             document.getElementById('stock-error').classList.add('hidden');
             document.getElementById('stock-suggestions').classList.add('hidden');
             document.getElementById('stock-product-card').classList.add('hidden');
-            document.getElementById('stock-empty-hint').classList.add('hidden');
+            document.getElementById('stock-browse-section').classList.add('hidden');
             try {
                 const json = await apiPost('/scan', { code });
                 document.getElementById('stock-loading').classList.add('hidden');
@@ -712,7 +882,10 @@
                     renderProductCard(json.data);
                 } else if (json.type === 'suggestions') {
                     const box = document.getElementById('stock-suggestions');
-                    box.innerHTML = `<p class="text-[11px] font-bold muted uppercase tracking-wider px-1">${json.suggestions.length} matching products</p>` +
+                    box.innerHTML = `<div class="flex items-center justify-between px-1">
+                            <button onclick="backToStockList()" class="text-[11px] font-bold brand-text">← Back to Products</button>
+                            <p class="text-[11px] font-bold muted uppercase tracking-wider">${json.suggestions.length} matches</p>
+                        </div>` +
                         json.suggestions.map(s => `
                             <button onclick="openProductById('${esc(s.product_id)}')" class="w-full card rounded-xl p-2.5 flex items-center gap-3 text-left active:scale-[0.98]">
                                 ${s.image_url ? `<img src="${esc(s.image_url)}" class="w-11 h-11 rounded-lg object-cover shrink-0">` : `<div class="w-11 h-11 rounded-lg brand-soft flex items-center justify-center text-[10px] font-bold shrink-0">NO IMG</div>`}
@@ -727,22 +900,24 @@
             } catch (ex) {
                 document.getElementById('stock-loading').classList.add('hidden');
                 const err = document.getElementById('stock-error');
-                err.textContent = ex.message;
+                err.innerHTML = `${esc(ex.message)} <button onclick="backToStockList()" class="underline font-bold ml-1">Back to Products</button>`;
                 err.classList.remove('hidden');
                 haptic('error');
             }
         }
         async function openProductById(productId) {
             document.getElementById('stock-loading').classList.remove('hidden');
+            document.getElementById('stock-error').classList.add('hidden');
             document.getElementById('stock-suggestions').classList.add('hidden');
             document.getElementById('stock-product-card').classList.add('hidden');
-            document.getElementById('stock-empty-hint').classList.add('hidden');
+            document.getElementById('stock-browse-section').classList.add('hidden');
             try {
                 const json = await apiPost('/product', { product_id: productId });
                 document.getElementById('stock-loading').classList.add('hidden');
                 renderProductCard(json.data);
             } catch (ex) {
                 document.getElementById('stock-loading').classList.add('hidden');
+                document.getElementById('stock-browse-section').classList.remove('hidden');
                 showToast(ex.message, 'err');
             }
         }
@@ -769,6 +944,9 @@
             const card = document.getElementById('stock-product-card');
 
             card.innerHTML = `
+                <button onclick="backToStockList()" class="inline-flex items-center gap-1 text-[11px] font-bold brand-text -mt-1">
+                    ← Back to Products
+                </button>
                 <div class="flex items-start gap-3">
                     ${p.image_url ? `<img src="${esc(p.image_url)}" class="w-16 h-16 rounded-xl object-cover shrink-0 border" style="border-color: var(--border);">` : `<div class="w-16 h-16 rounded-xl brand-soft flex items-center justify-center text-xs font-bold shrink-0">IMG</div>`}
                     <div class="flex-1 min-w-0">
@@ -869,7 +1047,7 @@
                     ? 'flex-1 py-1.5 rounded-lg text-xs font-bold transition brand-bg'
                     : 'flex-1 py-1.5 rounded-lg text-xs font-semibold muted transition';
             });
-            loadOrders();
+            loadOrders(false);
         }
         function setOrdersStatus(s) {
             ordersStatus = s;
@@ -878,55 +1056,88 @@
                     ? 'px-3 py-1 rounded-full text-[11px] font-bold brand-soft shrink-0'
                     : 'px-3 py-1 rounded-full text-[11px] font-semibold subcard muted shrink-0';
             });
-            loadOrders();
+            loadOrders(false);
         }
         function handleOrdersSearch(e) {
             e.preventDefault();
-            loadOrders();
+            loadOrders(false);
         }
-        async function loadOrders() {
-            document.getElementById('orders-loading').classList.remove('hidden');
+        function renderOrdersList() {
+            const list = document.getElementById('orders-list');
+            list.innerHTML = ordersCache.length
+                ? ordersCache.map(o => {
+                    const stCls = o.status === 'CANCELLED' ? 'bg-rose-500/15 text-rose-400' : o.status === 'PENDING' ? 'bg-amber-500/15 text-amber-400' : 'bg-emerald-500/15 text-emerald-400';
+                    return `
+                        <button onclick="openOrderModal('${esc(o.id)}')" class="w-full card rounded-2xl p-3 text-left space-y-1.5 active:scale-[0.98]">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-mono font-bold brand-text">${esc(o.order_number)}</span>
+                                <span class="text-[10px] px-2 py-0.5 rounded-full font-bold ${stCls}">${esc(o.status)}</span>
+                            </div>
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-xs font-bold truncate">${esc(o.customer_name)}</p>
+                                    ${o.location ? `<p class="text-[10px] muted truncate">📍 ${esc(o.location)}</p>` : ''}
+                                    <p class="text-[10px] muted">${esc(o.created_at)} • ${esc(o.seller_name)}</p>
+                                </div>
+                                <div class="text-right shrink-0">
+                                    <p class="text-sm font-black tabular">${money(o.total_amount)}</p>
+                                    <span class="text-[10px] px-1.5 py-0.5 rounded brand-soft font-semibold">${esc(o.payment_method)}</span>
+                                </div>
+                            </div>
+                        </button>`;
+                }).join('')
+                : `<p class="text-xs muted text-center py-8">No orders found.</p>`;
+            document.getElementById('orders-pager').innerHTML = renderPagerHtml(ordersCache.length, ordersMeta, ordersLoadingMore, 'loadMoreOrders');
+        }
+        async function loadOrders(append = false) {
+            if (append && (ordersLoadingMore || !ordersMeta || ordersMeta.current_page >= ordersMeta.last_page)) return;
+            const reqId = ++ordersReqSeq;
+            const nextPage = append ? ordersPage + 1 : 1;
+            if (append) {
+                ordersLoadingMore = true;
+                renderOrdersList();
+            } else {
+                ordersCache = [];
+                ordersMeta = null;
+                document.getElementById('orders-loading').classList.remove('hidden');
+                document.getElementById('orders-list').innerHTML = '';
+                document.getElementById('orders-pager').innerHTML = '';
+            }
             try {
                 const json = await apiPost('/orders', {
                     period: ordersPeriod,
                     status: ordersStatus,
                     search: document.getElementById('orders-search-input').value.trim(),
+                    page: nextPage,
+                    per_page: 20,
                 });
-                document.getElementById('orders-loading').classList.add('hidden');
-                const ps = json.data.payment_summary || { methods: [], total_amount: 0 };
-                lastOrdersPay = { methods: ps.methods, total: Number(ps.total_amount || 0) };
-                document.getElementById('orders-payment-card').innerHTML = renderPaymentCardHtml(lastOrdersPay.methods, lastOrdersPay.total, ordersPayExpanded, 'toggleOrdersPay');
-
-                ordersCache = json.data.orders || [];
-                const list = document.getElementById('orders-list');
-                list.innerHTML = ordersCache.length
-                    ? ordersCache.map(o => {
-                        const stCls = o.status === 'CANCELLED' ? 'bg-rose-500/15 text-rose-400' : o.status === 'PENDING' ? 'bg-amber-500/15 text-amber-400' : 'bg-emerald-500/15 text-emerald-400';
-                        return `
-                            <button onclick="openOrderModal('${esc(o.id)}')" class="w-full card rounded-2xl p-3 text-left space-y-1.5 active:scale-[0.98]">
-                                <div class="flex items-center justify-between gap-2">
-                                    <span class="text-xs font-mono font-bold brand-text">${esc(o.order_number)}</span>
-                                    <span class="text-[10px] px-2 py-0.5 rounded-full font-bold ${stCls}">${esc(o.status)}</span>
-                                </div>
-                                <div class="flex items-start justify-between gap-2">
-                                    <div class="min-w-0 flex-1">
-                                        <p class="text-xs font-bold truncate">${esc(o.customer_name)}</p>
-                                        ${o.location ? `<p class="text-[10px] muted truncate">📍 ${esc(o.location)}</p>` : ''}
-                                        <p class="text-[10px] muted">${esc(o.created_at)} • ${esc(o.seller_name)}</p>
-                                    </div>
-                                    <div class="text-right shrink-0">
-                                        <p class="text-sm font-black tabular">${money(o.total_amount)}</p>
-                                        <span class="text-[10px] px-1.5 py-0.5 rounded brand-soft font-semibold">${esc(o.payment_method)}</span>
-                                    </div>
-                                </div>
-                            </button>`;
-                    }).join('')
-                    : `<p class="text-xs muted text-center py-8">No orders found.</p>`;
+                if (reqId !== ordersReqSeq) return;
+                if (json.data.payment_summary) {
+                    const ps = json.data.payment_summary;
+                    lastOrdersPay = { methods: ps.methods || [], total: Number(ps.total_amount || 0) };
+                    document.getElementById('orders-payment-card').innerHTML = renderPaymentCardHtml(lastOrdersPay.methods, lastOrdersPay.total, ordersPayExpanded, 'toggleOrdersPay');
+                }
+                const incoming = json.data.orders || [];
+                if (append) {
+                    const seen = new Set(ordersCache.map(x => x.id));
+                    incoming.forEach(o => { if (!seen.has(o.id)) { seen.add(o.id); ordersCache.push(o); } });
+                } else {
+                    ordersCache = incoming;
+                }
+                ordersPage = json.data.meta?.current_page || nextPage;
+                ordersMeta = json.data.meta || null;
             } catch (ex) {
-                document.getElementById('orders-loading').classList.add('hidden');
+                if (reqId !== ordersReqSeq) return;
                 showToast(ex.message, 'err');
+            } finally {
+                if (reqId === ordersReqSeq) {
+                    ordersLoadingMore = false;
+                    document.getElementById('orders-loading').classList.add('hidden');
+                    renderOrdersList();
+                }
             }
         }
+        function loadMoreOrders() { loadOrders(true); }
 
         function openOrderModal(orderId) {
             const o = ordersCache.find(x => x.id === orderId);
@@ -1185,45 +1396,79 @@
         // TAB 5: CUSTOMER LOOKUP (CRM)
         function handleCustomerSearch(e) {
             e.preventDefault();
-            loadCustomers();
+            loadCustomers(false);
         }
-        async function loadCustomers() {
-            document.getElementById('crm-loading').classList.remove('hidden');
+        function renderCustomersList() {
+            const tierCls = { Platinum: 'bg-purple-500/20 text-purple-300', Gold: 'bg-amber-500/20 text-amber-300', Silver: 'bg-sky-500/20 text-sky-300', Bronze: 'subcard muted' };
+            document.getElementById('crm-list').innerHTML = crmCache.length
+                ? crmCache.map(c => `
+                    <div class="card rounded-2xl p-3.5 space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <p class="text-sm font-bold truncate">${esc(c.name)}</p>
+                                <p class="text-xs font-mono muted">${esc(c.phone || '—')}</p>
+                                ${c.address ? `<p class="text-[11px] muted truncate mt-0.5">📍 ${esc(c.address)}</p>` : ''}
+                            </div>
+                            <span class="text-[10px] px-2 py-0.5 rounded-full font-bold shrink-0 ${tierCls[c.loyalty_tier] || tierCls.Bronze}">${esc(c.loyalty_tier)}</span>
+                        </div>
+                        <div class="flex items-center justify-between text-xs pt-1.5 border-t" style="border-color: var(--border);">
+                            <span class="muted">${c.total_purchased} orders</span>
+                            <span class="font-black brand-text tabular">${money(c.total_spent)}</span>
+                        </div>
+                        ${(c.recent_orders || []).length ? `
+                            <div class="space-y-1 pt-1">
+                                ${c.recent_orders.map(o => `
+                                    <div class="subcard rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px]">
+                                        <span class="font-mono">${esc(o.order_number)} • <span class="muted">${esc(o.payment_method)}</span></span>
+                                        <span class="font-bold tabular">${money(o.total_amount)}</span>
+                                    </div>`).join('')}
+                            </div>` : ''}
+                    </div>`).join('')
+                : `<p class="text-xs muted text-center py-8">No matching customers found.</p>`;
+            document.getElementById('crm-pager').innerHTML = renderPagerHtml(crmCache.length, crmMeta, crmLoadingMore, 'loadMoreCustomers');
+        }
+        async function loadCustomers(append = false) {
+            if (append && (crmLoadingMore || !crmMeta || crmMeta.current_page >= crmMeta.last_page)) return;
+            const reqId = ++crmReqSeq;
+            const nextPage = append ? crmPage + 1 : 1;
+            if (append) {
+                crmLoadingMore = true;
+                renderCustomersList();
+            } else {
+                crmCache = [];
+                crmMeta = null;
+                document.getElementById('crm-loading').classList.remove('hidden');
+                document.getElementById('crm-list').innerHTML = '';
+                document.getElementById('crm-pager').innerHTML = '';
+            }
             try {
-                const json = await apiPost('/customers', { search: document.getElementById('crm-search-input').value.trim() });
-                document.getElementById('crm-loading').classList.add('hidden');
-                const list = json.data || [];
-                const tierCls = { Platinum: 'bg-purple-500/20 text-purple-300', Gold: 'bg-amber-500/20 text-amber-300', Silver: 'bg-sky-500/20 text-sky-300', Bronze: 'subcard muted' };
-                document.getElementById('crm-list').innerHTML = list.length
-                    ? list.map(c => `
-                        <div class="card rounded-2xl p-3.5 space-y-2">
-                            <div class="flex items-start justify-between gap-2">
-                                <div class="min-w-0">
-                                    <p class="text-sm font-bold truncate">${esc(c.name)}</p>
-                                    <p class="text-xs font-mono muted">${esc(c.phone || '—')}</p>
-                                    ${c.address ? `<p class="text-[11px] muted truncate mt-0.5">📍 ${esc(c.address)}</p>` : ''}
-                                </div>
-                                <span class="text-[10px] px-2 py-0.5 rounded-full font-bold shrink-0 ${tierCls[c.loyalty_tier] || tierCls.Bronze}">${esc(c.loyalty_tier)}</span>
-                            </div>
-                            <div class="flex items-center justify-between text-xs pt-1.5 border-t" style="border-color: var(--border);">
-                                <span class="muted">${c.total_purchased} orders</span>
-                                <span class="font-black brand-text tabular">${money(c.total_spent)}</span>
-                            </div>
-                            ${(c.recent_orders || []).length ? `
-                                <div class="space-y-1 pt-1">
-                                    ${c.recent_orders.map(o => `
-                                        <div class="subcard rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px]">
-                                            <span class="font-mono">${esc(o.order_number)} • <span class="muted">${esc(o.payment_method)}</span></span>
-                                            <span class="font-bold tabular">${money(o.total_amount)}</span>
-                                        </div>`).join('')}
-                                </div>` : ''}
-                        </div>`).join('')
-                    : `<p class="text-xs muted text-center py-8">No matching customers found.</p>`;
+                const json = await apiPost('/customers', {
+                    search: document.getElementById('crm-search-input').value.trim(),
+                    page: nextPage,
+                    per_page: 20,
+                });
+                if (reqId !== crmReqSeq) return;
+                const incoming = json.data || [];
+                if (append) {
+                    const seen = new Set(crmCache.map(x => x.id));
+                    incoming.forEach(c => { if (!seen.has(c.id)) { seen.add(c.id); crmCache.push(c); } });
+                } else {
+                    crmCache = incoming;
+                }
+                crmPage = json.meta?.current_page || nextPage;
+                crmMeta = json.meta || null;
             } catch (ex) {
-                document.getElementById('crm-loading').classList.add('hidden');
+                if (reqId !== crmReqSeq) return;
                 showToast(ex.message, 'err');
+            } finally {
+                if (reqId === crmReqSeq) {
+                    crmLoadingMore = false;
+                    document.getElementById('crm-loading').classList.add('hidden');
+                    renderCustomersList();
+                }
             }
         }
+        function loadMoreCustomers() { loadCustomers(true); }
 
         checkStatus();
     </script>

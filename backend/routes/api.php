@@ -359,6 +359,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/unlink',                              [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'unlinkFromMiniApp']);
         Route::post('/dashboard',                           [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'getMiniAppDashboard']);
         Route::post('/scan',                                [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'scanBarcodeFromMiniApp']);
+        Route::post('/products',                            [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'getMiniAppProducts']);
         Route::post('/product',                             [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'getMiniAppProduct']);
         Route::post('/adjust-stock',                        [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'adjustStockFromMiniApp']);
         Route::post('/orders',                              [\App\Http\Controllers\Api\V1\TelegramBotController::class, 'getMiniAppOrders']);

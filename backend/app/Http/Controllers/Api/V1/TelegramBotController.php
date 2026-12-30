@@ -503,6 +503,118 @@ class TelegramBotController extends Controller
         ];
     }
 
+    protected function normalizeMiniAppPaymentLabel(string $raw): string
+    {
+        $clean = trim(str_replace('_', ' ', $raw));
+        $lower = strtolower($clean);
+        if ($lower === '' || $lower === 'cash') return 'Cash';
+        if (str_contains($lower, 'aba') || str_contains($lower, 'khqr')) return 'ABA QR';
+        if (str_contains($lower, 'acleda')) return 'ACLEDA';
+        if (str_contains($lower, 'wing')) return 'Wing';
+        if (str_contains($lower, 'card')) return 'Card';
+        return ucwords($clean);
+    }
+
+    /**
+     * Lightweight SQL-aggregated payment breakdown (scales to thousands of orders without loading rows).
+     *
+     * @return array{total_amount: float, total_orders: int, methods: array<int, array{method: string, count: int, total: float, percentage: float}>}
+     */
+    protected function computePaymentBreakdownSql(Carbon $startUtc, Carbon $endUtc, bool $completedOnly = false): array
+    {
+        $buckets = [];
+        foreach (['Cash', 'ABA QR', 'ACLEDA', 'Wing', 'Card'] as $base) {
+            $buckets[strtolower($base)] = ['method' => $base, 'count' => 0, 'total' => 0.0];
+        }
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('bank_accounts')) {
+                foreach (\App\Models\BankAccount::where('is_active', true)->pluck('bank_name') as $bn) {
+                    $lbl = $this->normalizeMiniAppPaymentLabel((string) $bn);
+                    $k = strtolower($lbl);
+                    if ($k !== '' && !isset($buckets[$k])) {
+                        $buckets[$k] = ['method' => $lbl, 'count' => 0, 'total' => 0.0];
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            // Keep baseline methods if table unavailable
+        }
+
+        $statusCond = $completedOnly
+            ? "UPPER(TRIM(orders.status)) = 'COMPLETED'"
+            : "UPPER(TRIM(orders.status)) != 'CANCELLED'";
+
+        $totalOrders = (int) DB::table('orders')
+            ->whereNull('orders.deleted_at')
+            ->whereBetween('orders.created_at', [$startUtc, $endUtc])
+            ->whereRaw($statusCond)
+            ->count();
+
+        $paymentRows = DB::table('payments')
+            ->join('orders', 'payments.order_id', '=', 'orders.id')
+            ->whereNull('orders.deleted_at')
+            ->whereBetween('orders.created_at', [$startUtc, $endUtc])
+            ->whereRaw($statusCond)
+            ->where('payments.amount', '>', 0)
+            ->selectRaw("COALESCE(NULLIF(TRIM(payments.payment_method), ''), 'Cash') as raw_method, COUNT(*) as cnt, SUM(payments.amount) as total")
+            ->groupByRaw("COALESCE(NULLIF(TRIM(payments.payment_method), ''), 'Cash')")
+            ->get();
+
+        $grandTotal = 0.0;
+        foreach ($paymentRows as $row) {
+            $lbl = $this->normalizeMiniAppPaymentLabel((string) $row->raw_method);
+            $k = strtolower($lbl);
+            if (!isset($buckets[$k])) {
+                $buckets[$k] = ['method' => $lbl, 'count' => 0, 'total' => 0.0];
+            }
+            $amt = round((float) $row->total, 2);
+            $buckets[$k]['count'] += (int) $row->cnt;
+            $buckets[$k]['total'] += $amt;
+            $grandTotal += $amt;
+        }
+
+        // Orders without positive payment rows fall back to Cash
+        $fallback = DB::table('orders')
+            ->whereNull('orders.deleted_at')
+            ->whereBetween('orders.created_at', [$startUtc, $endUtc])
+            ->whereRaw($statusCond)
+            ->where('orders.total_amount', '>', 0)
+            ->whereNotExists(function ($sub) {
+                $sub->select(DB::raw(1))
+                    ->from('payments')
+                    ->whereColumn('payments.order_id', 'orders.id')
+                    ->where('payments.amount', '>', 0);
+            })
+            ->selectRaw('COALESCE(SUM(orders.total_amount), 0) as total, COUNT(*) as cnt')
+            ->first();
+
+        if ($fallback && (int) $fallback->cnt > 0) {
+            $amt = round((float) $fallback->total, 2);
+            $buckets['cash']['count'] += (int) $fallback->cnt;
+            $buckets['cash']['total'] += $amt;
+            $grandTotal += $amt;
+        }
+
+        $grandTotal = round($grandTotal, 2);
+        $methods = array_values(array_map(function (array $row) use ($grandTotal) {
+            $total = round((float) $row['total'], 2);
+            return [
+                'method'     => $row['method'],
+                'count'      => (int) $row['count'],
+                'total'      => $total,
+                'percentage' => $grandTotal > 0 ? round(($total / $grandTotal) * 100, 1) : 0.0,
+            ];
+        }, $buckets));
+
+        usort($methods, fn ($a, $b) => $b['total'] <=> $a['total']);
+
+        return [
+            'total_amount' => $grandTotal,
+            'total_orders' => $totalOrders,
+            'methods'      => $methods,
+        ];
+    }
+
     /**
      * Get real-time business pulse and inventory dashboard for Mini App.
      */
@@ -530,41 +642,33 @@ class TelegramBotController extends Controller
 
         $range = $this->resolveMiniAppDateRange((string) ($request->input('period') ?? 'today'));
 
-        // Whole-store non-cancelled orders for Cambodia date range
-        $orders = Order::with(['payments'])
+        // SQL aggregate for whole-store completed orders (scales cleanly to thousands of orders)
+        $orderAgg = DB::table('orders')
             ->whereNull('deleted_at')
             ->whereRaw("UPPER(TRIM(status)) = 'COMPLETED'")
             ->whereBetween('created_at', [$range['startUtc'], $range['endUtc']])
-            ->get();
+            ->selectRaw('COUNT(*) as cnt, COALESCE(SUM(total_amount), 0) as revenue, COALESCE(SUM(COALESCE(NULLIF(discount_amount, 0), discount, 0)), 0) as discounts')
+            ->first();
 
-        $netRevenue  = round((float) $orders->sum(fn ($o) => (float) ($o->total_amount ?? $o->final_amount ?? 0)), 2);
-        $ordersCount = $orders->count();
+        $ordersCount = (int) ($orderAgg->cnt ?? 0);
+        $netRevenue  = round((float) ($orderAgg->revenue ?? 0), 2);
         $avgBasket   = $ordersCount > 0 ? round($netRevenue / $ordersCount, 2) : 0.0;
 
-        // Whole-store real dollar payment breakdown (includes all active banks + baseline methods)
-        $breakdown = OrderController::computePaymentBreakdown($orders);
+        $breakdown = $this->computePaymentBreakdownSql($range['startUtc'], $range['endUtc'], true);
 
         // Est. profit (Admin / Super Admin only)
         $estProfit = null;
         if ($isAdmin) {
-            $itemsSold = OrderItem::query()
+            $grossProfit = (float) (DB::table('order_items')
                 ->join('orders', 'order_items.order_id', '=', 'orders.id')
                 ->leftJoin('product_variants', 'order_items.variant_id', '=', 'product_variants.id')
                 ->leftJoin('products', 'product_variants.product_id', '=', 'products.id')
                 ->whereNull('orders.deleted_at')
                 ->whereBetween('orders.created_at', [$range['startUtc'], $range['endUtc']])
                 ->whereRaw("UPPER(TRIM(orders.status)) = 'COMPLETED'")
-                ->select([
-                    'order_items.quantity',
-                    'order_items.unit_price',
-                    DB::raw('COALESCE(product_variants.cost_price, products.cost_price, products.purchase_price, 0) as unit_cost'),
-                ])
-                ->get();
-            $grossProfit = 0.0;
-            foreach ($itemsSold as $row) {
-                $grossProfit += ((float) $row->unit_price - (float) $row->unit_cost) * (float) $row->quantity;
-            }
-            $totalDiscounts = (float) $orders->sum(fn ($o) => (float) $o->discount > 0 ? (float) $o->discount : (float) ($o->discount_amount ?? 0));
+                ->selectRaw('COALESCE(SUM((order_items.unit_price - COALESCE(product_variants.cost_price, products.cost_price, products.purchase_price, 0)) * order_items.quantity), 0) as gp')
+                ->value('gp') ?? 0);
+            $totalDiscounts = (float) ($orderAgg->discounts ?? 0);
             $estProfit = round($grossProfit - $totalDiscounts, 2);
         }
 
@@ -748,6 +852,107 @@ class TelegramBotController extends Controller
     }
 
     /**
+     * Paginated browsable Product List for the Mini App Stock tab.
+     * Active products only, in-stock first, out-of-stock at bottom.
+     */
+    public function getMiniAppProducts(Request $request)
+    {
+        $request->validate([
+            'init_data' => 'required|string',
+            'stock'     => 'nullable|string|in:all,in_stock,low,out',
+            'search'    => 'nullable|string|max:120',
+            'page'      => 'nullable|integer|min:1',
+            'per_page'  => 'nullable|integer|min:1|max:50',
+        ]);
+
+        $auth = $this->resolveTelegramUser($request->input('init_data'));
+        if (!$auth) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
+        }
+
+        $perPage = (int) $request->input('per_page', 20);
+        $page    = (int) $request->input('page', 1);
+        $stockFilter = strtolower(trim((string) ($request->input('stock') ?? 'all')));
+        $search = trim((string) ($request->input('search') ?? ''));
+
+        $stockSumSql = "(SELECT COALESCE(SUM(pv.quantity_on_hand), 0) FROM product_variants pv WHERE pv.product_id = products.id AND pv.is_active = true AND pv.deleted_at IS NULL)";
+        // SQLite stores boolean as 1/0 while Postgres stores true/false — use Laravel's DB driver check
+        if (DB::getDriverName() === 'sqlite') {
+            $stockSumSql = "(SELECT COALESCE(SUM(pv.quantity_on_hand), 0) FROM product_variants pv WHERE pv.product_id = products.id AND pv.is_active = 1 AND pv.deleted_at IS NULL)";
+        }
+
+        $query = Product::query()
+            ->where('is_active', true)
+            ->select('products.*')
+            ->selectRaw("{$stockSumSql} as total_active_stock");
+
+        if ($search !== '') {
+            $like = '%' . strtolower($search) . '%';
+            $query->where(function ($q) use ($like) {
+                $q->whereRaw('LOWER(products.name) LIKE ?', [$like])
+                  ->orWhereRaw("LOWER(COALESCE(products.sku, '')) LIKE ?", [$like])
+                  ->orWhereRaw("LOWER(COALESCE(products.barcode, '')) LIKE ?", [$like])
+                  ->orWhereHas('variants', function ($vq) use ($like) {
+                      $vq->where('is_active', true)
+                         ->where(fn ($sub) => $sub->whereRaw("LOWER(COALESCE(sku, '')) LIKE ?", [$like])
+                                                   ->orWhereRaw("LOWER(COALESCE(barcode, '')) LIKE ?", [$like]));
+                  });
+            });
+        }
+
+        if ($stockFilter === 'in_stock') {
+            $query->whereRaw("{$stockSumSql} > 0");
+        } elseif ($stockFilter === 'out') {
+            $query->whereRaw("{$stockSumSql} <= 0");
+        } elseif ($stockFilter === 'low') {
+            $query->whereHas('variants', function ($vq) {
+                $vq->where('is_active', true)
+                   ->whereNull('deleted_at')
+                   ->whereRaw('quantity_on_hand > 0 AND quantity_on_hand <= reorder_level');
+            });
+        }
+
+        $paginator = $query
+            ->orderByRaw("CASE WHEN {$stockSumSql} > 0 THEN 0 ELSE 1 END ASC")
+            ->orderBy('name', 'asc')
+            ->orderBy('id', 'asc')
+            ->paginate($perPage, ['*'], 'page', $page);
+
+        $productIds = collect($paginator->items())->pluck('id')->all();
+        $variantCounts = !empty($productIds)
+            ? DB::table('product_variants')
+                ->whereIn('product_id', $productIds)
+                ->where('is_active', true)
+                ->whereNull('deleted_at')
+                ->selectRaw('product_id, COUNT(*) as cnt')
+                ->groupBy('product_id')
+                ->pluck('cnt', 'product_id')
+            : collect();
+
+        $items = collect($paginator->items())->map(fn (Product $p) => [
+            'product_id'    => (string) $p->id,
+            'name'          => $p->name,
+            'sku'           => $p->sku,
+            'barcode'       => $p->barcode,
+            'image_url'     => $p->image_url,
+            'retail_price'  => (float) ($p->selling_price ?? 0),
+            'total_stock'   => (int) ($p->total_active_stock ?? 0),
+            'variant_count' => (int) ($variantCounts->get($p->id) ?? 0),
+        ])->values();
+
+        return response()->json([
+            'success' => true,
+            'data'    => $items,
+            'meta'    => [
+                'current_page' => $paginator->currentPage(),
+                'per_page'     => $paginator->perPage(),
+                'total'        => $paginator->total(),
+                'last_page'    => $paginator->lastPage(),
+            ],
+        ]);
+    }
+
+    /**
      * Fetch a single product's full sorted size matrix for the Mini App.
      */
     public function getMiniAppProduct(Request $request)
@@ -781,7 +986,7 @@ class TelegramBotController extends Controller
     }
 
     /**
-     * Whole-store orders & Cash/ABA/Bank summary for the Mini App Orders tab.
+     * Whole-store paginated orders & SQL-aggregated Cash/ABA/Bank summary for the Mini App Orders tab.
      */
     public function getMiniAppOrders(Request $request)
     {
@@ -790,6 +995,8 @@ class TelegramBotController extends Controller
             'period'    => 'nullable|string|in:today,yesterday,7d',
             'status'    => 'nullable|string|in:ALL,COMPLETED,PENDING,CANCELLED',
             'search'    => 'nullable|string|max:100',
+            'page'      => 'nullable|integer|min:1',
+            'per_page'  => 'nullable|integer|min:1|max:50',
         ]);
 
         $auth = $this->resolveTelegramUser($request->input('init_data'));
@@ -802,10 +1009,17 @@ class TelegramBotController extends Controller
         $isPrivileged = in_array($roleUpper, ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], true);
         $canCancel = $roleUpper === 'SUPER_ADMIN' || $user->hasPermission('orders:cancel') || $user->hasPermission('orders:*') || $user->hasPermission('sales:*') || $user->hasPermission('*');
         $todayKh = Carbon::now('Asia/Phnom_Penh')->toDateString();
+        $page = (int) $request->input('page', 1);
+        $perPage = (int) $request->input('per_page', 20);
 
         $range = $this->resolveMiniAppDateRange((string) ($request->input('period') ?? 'today'));
 
-        $baseQuery = Order::with([
+        // SQL aggregate only on page 1 (fast even with thousands of orders)
+        $paymentSummary = $page === 1
+            ? $this->computePaymentBreakdownSql($range['startUtc'], $range['endUtc'], false)
+            : null;
+
+        $listQuery = Order::with([
             'customer:id,name,phone,address',
             'channel:id,name',
             'payments',
@@ -818,36 +1032,33 @@ class TelegramBotController extends Controller
             ->whereNull('deleted_at')
             ->whereBetween('created_at', [$range['startUtc'], $range['endUtc']]);
 
-        // Payment breakdown always covers non-cancelled whole-store orders for the period
-        $nonCancelledOrders = (clone $baseQuery)
-            ->whereRaw("UPPER(TRIM(status)) != 'CANCELLED'")
-            ->get();
-        $breakdown = OrderController::computePaymentBreakdown($nonCancelledOrders);
-
-        $listQuery = clone $baseQuery;
         $statusFilter = strtoupper(trim((string) ($request->input('status') ?? 'ALL')));
         if ($statusFilter !== 'ALL') {
             $listQuery->whereRaw('UPPER(TRIM(status)) = ?', [$statusFilter]);
         }
         if ($request->filled('search')) {
-            $like = '%' . trim((string) $request->input('search')) . '%';
+            $like = '%' . strtolower(trim((string) $request->input('search'))) . '%';
             $listQuery->where(function ($q) use ($like) {
-                $q->where('order_number', 'like', $like)
-                  ->orWhere('delivery_address', 'like', $like)
-                  ->orWhereHas('customer', fn ($cq) => $cq->where('name', 'like', $like)->orWhere('phone', 'like', $like));
+                $q->whereRaw('LOWER(order_number) LIKE ?', [$like])
+                  ->orWhereRaw("LOWER(COALESCE(delivery_address, '')) LIKE ?", [$like])
+                  ->orWhereHas('customer', fn ($cq) => $cq->whereRaw("LOWER(COALESCE(name, '')) LIKE ?", [$like])
+                                                          ->orWhereRaw("LOWER(COALESCE(phone, '')) LIKE ?", [$like]));
             });
         }
 
-        $orders = $listQuery->orderByDesc('created_at')->take(50)->get();
+        $paginator = $listQuery->orderByDesc('created_at')->orderBy('id')->paginate($perPage, ['*'], 'page', $page);
+        $orders = collect($paginator->items());
 
         return response()->json([
             'success' => true,
             'data'    => [
                 'period_label'    => $range['label'],
-                'payment_summary' => [
-                    'total_orders' => $nonCancelledOrders->count(),
-                    'total_amount' => $breakdown['total_amount'],
-                    'methods'      => $breakdown['methods'],
+                'payment_summary' => $paymentSummary,
+                'meta'            => [
+                    'current_page' => $paginator->currentPage(),
+                    'per_page'     => $paginator->perPage(),
+                    'total'        => $paginator->total(),
+                    'last_page'    => $paginator->lastPage(),
                 ],
                 'orders' => $orders->map(function (Order $o) use ($isPrivileged, $canCancel, $todayKh) {
                     $status = strtoupper((string) ($o->status instanceof \App\Enums\OrderStatus ? $o->status->value : $o->status));
@@ -999,13 +1210,15 @@ class TelegramBotController extends Controller
     }
 
     /**
-     * Quick Customer Lookup by phone or name with Loyalty Tier and last 3 orders.
+     * Quick paginated Customer Lookup by phone or name with Loyalty Tier and last 3 orders.
      */
     public function searchMiniAppCustomers(Request $request)
     {
         $request->validate([
             'init_data' => 'required|string',
             'search'    => 'nullable|string|max:100',
+            'page'      => 'nullable|integer|min:1',
+            'per_page'  => 'nullable|integer|min:1|max:50',
         ]);
 
         $auth = $this->resolveTelegramUser($request->input('init_data'));
@@ -1014,20 +1227,24 @@ class TelegramBotController extends Controller
         }
 
         $q = trim((string) ($request->input('search') ?? ''));
-        $query = Customer::query()->with(['orders' => fn ($oq) => $oq->with('payments')->latest()->take(3)]);
+        $page = (int) $request->input('page', 1);
+        $perPage = (int) $request->input('per_page', 20);
+        $query = Customer::query()->with(['orders' => fn ($oq) => $oq->with('payments')->latest()->limit(3)]);
 
         if ($q !== '') {
             $digits = preg_replace('/\D/', '', $q);
-            $query->where(function ($sub) use ($q, $digits) {
-                $sub->where('name', 'like', "%{$q}%")
-                    ->orWhere('phone', 'like', "%{$q}%");
+            $like = '%' . strtolower($q) . '%';
+            $query->where(function ($sub) use ($like, $digits) {
+                $sub->whereRaw("LOWER(COALESCE(name, '')) LIKE ?", [$like])
+                    ->orWhereRaw("LOWER(COALESCE(phone, '')) LIKE ?", [$like]);
                 if (!empty($digits)) {
                     $sub->orWhere('phone_normalized', 'like', "%{$digits}%");
                 }
             });
         }
 
-        $customers = $query->orderByDesc('total_spent')->orderBy('id')->take(15)->get()->map(function (Customer $c) {
+        $paginator = $query->orderByDesc('total_spent')->orderBy('id')->paginate($perPage, ['*'], 'page', $page);
+        $customers = collect($paginator->items())->map(function (Customer $c) {
             $spent = round((float) $c->total_spent, 2);
             $ordersCount = (int) $c->total_purchased;
             $tier = 'Bronze';
@@ -1044,7 +1261,7 @@ class TelegramBotController extends Controller
                 'total_spent'      => $spent,
                 'loyalty_tier'     => $tier,
                 'last_purchase_at' => $c->last_purchase_at?->setTimezone('Asia/Phnom_Penh')->format('d M Y'),
-                'recent_orders'    => $c->orders->map(fn (Order $o) => [
+                'recent_orders'    => $c->orders->take(3)->map(fn (Order $o) => [
                     'id'             => (string) $o->id,
                     'order_number'   => $o->order_number,
                     'status'         => strtoupper((string) ($o->status instanceof \App\Enums\OrderStatus ? $o->status->value : $o->status)),
@@ -1053,11 +1270,17 @@ class TelegramBotController extends Controller
                     'created_at'     => $o->created_at?->setTimezone('Asia/Phnom_Penh')->format('d M, H:i'),
                 ])->values(),
             ];
-        });
+        })->values();
 
         return response()->json([
             'success' => true,
             'data'    => $customers,
+            'meta'    => [
+                'current_page' => $paginator->currentPage(),
+                'per_page'     => $paginator->perPage(),
+                'total'        => $paginator->total(),
+                'last_page'    => $paginator->lastPage(),
+            ],
         ]);
     }
 

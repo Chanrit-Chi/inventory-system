@@ -239,4 +239,159 @@ class TelegramMiniAppTest extends TestCase
         $rstOk->assertStatus(200);
         $this->assertArrayHasKey('restock_planner', $rstOk->json('data'));
     }
+
+    public function test_products_endpoint_orders_in_stock_first_filters_and_paginates(): void
+    {
+        $this->mockTgAuth('100002');
+        $catId = $this->product->category_id;
+
+        // Out-of-stock active product (starts with 'A', would sort first alphabetically if not grouped)
+        $oosProd = Product::create([
+            'name' => 'Alpha Zero Tee',
+            'sku' => 'AZT-0',
+            'barcode' => 'AZT000',
+            'category_id' => $catId,
+            'purchase_price' => 3.00,
+            'selling_price' => 7.00,
+            'is_active' => true,
+        ]);
+        ProductVariant::create([
+            'product_id' => $oosProd->id, 'name' => 'M', 'sku' => 'AZT-0-M',
+            'cost_price' => 3.00, 'selling_price' => 7.00, 'quantity_on_hand' => 0, 'reorder_level' => 2, 'is_active' => true,
+        ]);
+
+        // Low-stock active product (in stock, qty <= reorder_level)
+        $lowProd = Product::create([
+            'name' => 'Beta Low Hoodie',
+            'sku' => 'BLH-1',
+            'barcode' => 'BLH111',
+            'category_id' => $catId,
+            'purchase_price' => 8.00,
+            'selling_price' => 18.00,
+            'is_active' => true,
+        ]);
+        ProductVariant::create([
+            'product_id' => $lowProd->id, 'name' => 'L', 'sku' => 'BLH-1-L',
+            'cost_price' => 8.00, 'selling_price' => 18.00, 'quantity_on_hand' => 2, 'reorder_level' => 3, 'is_active' => true,
+        ]);
+
+        // Inactive product (must never appear)
+        $inactive = Product::create([
+            'name' => 'Aardvark Hidden',
+            'sku' => 'HID-1',
+            'barcode' => 'HID111',
+            'category_id' => $catId,
+            'purchase_price' => 1.00,
+            'selling_price' => 2.00,
+            'is_active' => false,
+        ]);
+        ProductVariant::create([
+            'product_id' => $inactive->id, 'name' => 'S', 'sku' => 'HID-1-S',
+            'cost_price' => 1.00, 'selling_price' => 2.00, 'quantity_on_hand' => 50, 'reorder_level' => 2, 'is_active' => true,
+        ]);
+
+        // Page 1 (per_page = 2): in-stock products come first ('Beta Low Hoodie', 'D17 Polo'), total = 3 active
+        $p1 = $this->postJson('/api/v1/telegram/miniapp/products', ['init_data' => 'signed', 'page' => 1, 'per_page' => 2]);
+        $p1->assertStatus(200);
+        $this->assertSame(3, $p1->json('meta.total'));
+        $this->assertSame(2, $p1->json('meta.last_page'));
+        $this->assertSame(['Beta Low Hoodie', 'D17 Polo'], collect($p1->json('data'))->pluck('name')->all());
+
+        // Page 2: out-of-stock product at bottom
+        $p2 = $this->postJson('/api/v1/telegram/miniapp/products', ['init_data' => 'signed', 'page' => 2, 'per_page' => 2]);
+        $p2->assertStatus(200);
+        $this->assertSame(['Alpha Zero Tee'], collect($p2->json('data'))->pluck('name')->all());
+        $this->assertSame(0, $p2->json('data.0.total_stock'));
+
+        // Filter: in_stock
+        $inRes = $this->postJson('/api/v1/telegram/miniapp/products', ['init_data' => 'signed', 'stock' => 'in_stock']);
+        $inRes->assertStatus(200);
+        $this->assertSame(['Beta Low Hoodie', 'D17 Polo'], collect($inRes->json('data'))->pluck('name')->all());
+
+        // Filter: low (only products with a variant where 0 < qty <= reorder_level)
+        $lowRes = $this->postJson('/api/v1/telegram/miniapp/products', ['init_data' => 'signed', 'stock' => 'low']);
+        $lowRes->assertStatus(200);
+        $this->assertSame(['Beta Low Hoodie'], collect($lowRes->json('data'))->pluck('name')->all());
+
+        // Filter: out
+        $outRes = $this->postJson('/api/v1/telegram/miniapp/products', ['init_data' => 'signed', 'stock' => 'out']);
+        $outRes->assertStatus(200);
+        $this->assertSame(['Alpha Zero Tee'], collect($outRes->json('data'))->pluck('name')->all());
+
+        // Case-insensitive search
+        $searchRes = $this->postJson('/api/v1/telegram/miniapp/products', ['init_data' => 'signed', 'search' => 'bx620']);
+        $searchRes->assertStatus(200);
+        $this->assertSame(['D17 Polo'], collect($searchRes->json('data'))->pluck('name')->all());
+        $this->assertSame(3, $searchRes->json('data.0.variant_count'));
+    }
+
+    public function test_orders_and_customers_pagination_and_sql_payment_fallback(): void
+    {
+        $this->mockTgAuth('100001');
+
+        // Create 3 orders: 2 with payments, 1 without payment row (should fall back to Cash)
+        for ($i = 1; $i <= 3; $i++) {
+            $o = Order::create([
+                'order_number' => sprintf('ORD-PG-%03d', $i),
+                'client_mutation_id' => 'MUT-PG-' . $i,
+                'customer_id' => $this->customer->id,
+                'seller_id' => $this->seller->id,
+                'user_id' => $this->seller->id,
+                'status' => 'COMPLETED',
+                'payment_status' => 'PAID',
+                'subtotal' => 10.00,
+                'total_amount' => 10.00,
+            ]);
+            OrderItem::create([
+                'order_id' => $o->id, 'product_id' => $this->product->id, 'variant_id' => $this->varM->id,
+                'quantity' => 1, 'unit_price' => 10.00, 'total_price' => 10.00,
+            ]);
+            if ($i === 1) {
+                Payment::create(['order_id' => $o->id, 'payment_method' => 'ABA Bank Transfer', 'amount' => 10.00, 'status' => 'completed']);
+            } elseif ($i === 2) {
+                Payment::create(['order_id' => $o->id, 'payment_method' => 'ACLEDA', 'amount' => 10.00, 'status' => 'completed']);
+            }
+        }
+
+        // Page 1 returns SQL-aggregated payment_summary (ABA normalized to ABA QR, order #3 falls back to Cash)
+        $o1 = $this->postJson('/api/v1/telegram/miniapp/orders', ['init_data' => 'signed', 'period' => 'today', 'page' => 1, 'per_page' => 2]);
+        $o1->assertStatus(200);
+        $this->assertSame(3, $o1->json('data.meta.total'));
+        $this->assertSame(2, $o1->json('data.meta.last_page'));
+        $this->assertCount(2, $o1->json('data.orders'));
+        $this->assertEquals(30.00, (float) $o1->json('data.payment_summary.total_amount'));
+        $methods = collect($o1->json('data.payment_summary.methods'))->keyBy('method');
+        $this->assertEquals(10.00, (float) $methods->get('ABA QR')['total']);
+        $this->assertEquals(10.00, (float) $methods->get('ACLEDA')['total']);
+        $this->assertEquals(10.00, (float) $methods->get('Cash')['total']);
+
+        // Page 2 skips payment_summary (returns null) and returns remaining order
+        $o2 = $this->postJson('/api/v1/telegram/miniapp/orders', ['init_data' => 'signed', 'period' => 'today', 'page' => 2, 'per_page' => 2]);
+        $o2->assertStatus(200);
+        $this->assertNull($o2->json('data.payment_summary'));
+        $this->assertCount(1, $o2->json('data.orders'));
+        $this->assertSame(2, $o2->json('data.meta.current_page'));
+
+        // Customers pagination + per-customer recent_orders isolation
+        $c2 = Customer::create(['name' => 'Dara VIP', 'phone' => '099 888 777', 'total_purchased' => 2, 'total_spent' => 900.00]);
+        $c3 = Customer::create(['name' => 'Bopha Regular', 'phone' => '011 222 333', 'total_purchased' => 1, 'total_spent' => 50.00]);
+        Order::create([
+            'order_number' => 'ORD-DARA-1', 'client_mutation_id' => 'MUT-DARA-1', 'customer_id' => $c2->id,
+            'seller_id' => $this->seller->id, 'user_id' => $this->seller->id, 'status' => 'COMPLETED', 'payment_status' => 'PAID',
+            'subtotal' => 20.00, 'total_amount' => 20.00,
+        ]);
+
+        $cPage1 = $this->postJson('/api/v1/telegram/miniapp/customers', ['init_data' => 'signed', 'page' => 1, 'per_page' => 2]);
+        $cPage1->assertStatus(200);
+        $this->assertSame(3, $cPage1->json('meta.total'));
+        $this->assertSame(2, $cPage1->json('meta.last_page'));
+        $this->assertSame(['Dara VIP', 'Srey Leak'], collect($cPage1->json('data'))->pluck('name')->all());
+        $this->assertCount(1, $cPage1->json('data.0.recent_orders'));
+        $this->assertCount(3, $cPage1->json('data.1.recent_orders'));
+
+        $cPage2 = $this->postJson('/api/v1/telegram/miniapp/customers', ['init_data' => 'signed', 'page' => 2, 'per_page' => 2]);
+        $cPage2->assertStatus(200);
+        $this->assertSame(['Bopha Regular'], collect($cPage2->json('data'))->pluck('name')->all());
+        $this->assertSame(2, $cPage2->json('meta.current_page'));
+    }
 }
