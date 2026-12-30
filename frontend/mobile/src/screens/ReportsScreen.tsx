@@ -63,8 +63,15 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
   const [activeTab, setActiveTab] = useState<'overview' | 'products'>('overview')
   const [productsSubTab, setProductsSubTab] = useState<ProductsSubTab>('top')
   const [productPeriod, setProductPeriod] = useState<ProductPeriod>('30d')
+  const [productDateFrom, setProductDateFrom] = useState<string>(
+    new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10)
+  )
+  const [productDateTo, setProductDateTo] = useState<string>(
+    new Date().toISOString().slice(0, 10)
+  )
+  const [velocityDays, setVelocityDays] = useState<number>(30)
   const [leadDays, setLeadDays] = useState<number>(7)
-  const [coverDays, setCoverDays] = useState<number>(21)
+  const [coverDays, setCoverDays] = useState<number>(30)
   const [productReport, setProductReport] = useState<ProductAnalyticsReport | null>(null)
   const [productLoading, setProductLoading] = useState(false)
   const [productError, setProductError] = useState<string | null>(null)
@@ -159,6 +166,9 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
     try {
       const res = await fetchProductAnalytics({
         period: productPeriod,
+        date_from: productDateFrom,
+        date_to: productDateTo,
+        velocity_days: velocityDays,
         lead_days: leadDays,
         cover_days: coverDays,
       })
@@ -171,13 +181,13 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
       setProductLoading(false)
       setRefreshing(false)
     }
-  }, [canSeeProductAnalytics, productPeriod, leadDays, coverDays])
+  }, [canSeeProductAnalytics, productPeriod, productDateFrom, productDateTo, velocityDays, leadDays, coverDays])
 
   useEffect(() => {
-    if (activeTab === 'products' && canSeeProductAnalytics) {
+    if (activeTab === 'products' && canSeeProductAnalytics && !productReport) {
       loadProductAnalytics()
     }
-  }, [activeTab, canSeeProductAnalytics, loadProductAnalytics])
+  }, [activeTab, canSeeProductAnalytics, productReport, loadProductAnalytics])
 
   const onRefresh = useCallback(() => {
     setRefreshing(true)
@@ -299,7 +309,7 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
             <Text style={[localStyles.tabText, activeTab === 'products' && localStyles.tabTextActive]}>
               Products
             </Text>
-            {(productReport?.summary?.order_now_count ?? 0) > 0 && (
+            {(productReport?.summary?.restock_now_count ?? 0) > 0 && (
               <View
                 style={[
                   localStyles.tabBadge,
@@ -312,7 +322,7 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
                     activeTab === 'products' && localStyles.tabBadgeTextActive,
                   ]}
                 >
-                  {productReport?.summary?.order_now_count}
+                  {productReport?.summary?.restock_now_count}
                 </Text>
               </View>
             )}
@@ -339,13 +349,19 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
             error={productError}
             period={productPeriod}
             setPeriod={setProductPeriod}
+            dateFrom={productDateFrom}
+            setDateFrom={setProductDateFrom}
+            dateTo={productDateTo}
+            setDateTo={setProductDateTo}
+            velocityDays={velocityDays}
+            setVelocityDays={setVelocityDays}
             leadDays={leadDays}
             setLeadDays={setLeadDays}
             coverDays={coverDays}
             setCoverDays={setCoverDays}
             subTab={productsSubTab}
             setSubTab={setProductsSubTab}
-            onRetry={loadProductAnalytics}
+            onApply={loadProductAnalytics}
             onRestockPrefill={
               onOpenStockIn ? (prefill) => onOpenStockIn(null, null, prefill) : undefined
             }

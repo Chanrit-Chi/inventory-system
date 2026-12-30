@@ -21,9 +21,9 @@ import {
   Building2,
   Layers,
   Archive,
-  ChevronDown,
   Flame,
   ArrowDownToLine,
+  Search,
 } from 'lucide-vue-next'
 import {
   Button,
@@ -39,6 +39,12 @@ import {
   EmptyState,
   Skeleton,
   DatePicker,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
 } from '@/components/ui'
 
 const route = useRoute()
@@ -54,13 +60,17 @@ const canSeeProductAnalytics = computed(() => {
   return role === 'ADMIN' || role === 'SUPER_ADMIN' || can('reports:products')
 })
 
-const activeTab = ref<'sales' | 'staff' | 'inventory' | 'products'>('sales')
-const productSubTab = ref<'top' | 'trending' | 'restock'>('top')
+const activeTab = ref<'sales' | 'staff' | 'inventory' | 'top-selling' | 'restock'>('sales')
+const topViewMode = ref<'top' | 'trending'>('top')
 const topSort = ref<'units' | 'revenue' | 'profit'>('units')
-const leadDays = ref<number>(7)
-const coverDays = ref<number>(21)
-const expandedProductIds = ref<Set<string>>(new Set())
-const selectedPeriod = ref<'today' | '7d' | '30d' | 'year' | 'custom'>('30d')
+const restockFilter = ref<'all' | 'restock_now' | 'plan_ahead' | 'slow_overstock'>('restock_now')
+const restockSearch = ref('')
+const velocityDays = ref<string>('30')
+const leadDays = ref<string>('7')
+const coverDays = ref<string>('30')
+const selectedDetailProduct = ref<ProductAnalyticsRow | null>(null)
+const detailDialogOpen = ref(false)
+const selectedPeriod = ref<'today' | '7d' | '30d' | '90d' | 'year' | 'custom'>('30d')
 
 const filters = ref({
   from: new Date(Date.now() - 29 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
@@ -74,6 +84,12 @@ const staff = computed(() => store.staffReport)
 const inventory = computed(() => store.inventoryReport)
 const productsReport = computed(() => store.productReport)
 
+const maxSizeDemandUnits = computed(() => {
+  const list = productsReport.value?.size_demand || []
+  const max = Math.max(0, ...list.map(s => s.units))
+  return max > 0 ? max : 1
+})
+
 const sortedTopSelling = computed<ProductAnalyticsRow[]>(() => {
   const list = [...(productsReport.value?.top_selling || [])]
   if (topSort.value === 'revenue') {
@@ -85,12 +101,25 @@ const sortedTopSelling = computed<ProductAnalyticsRow[]>(() => {
   return list.sort((a, b) => b.units_sold - a.units_sold || b.revenue - a.revenue)
 })
 
-function toggleExpandProduct(id: string) {
-  if (expandedProductIds.value.has(id)) {
-    expandedProductIds.value.delete(id)
-  } else {
-    expandedProductIds.value.add(id)
-  }
+const filteredRestockRows = computed<ProductAnalyticsRow[]>(() => {
+  const list = productsReport.value?.restock_planner || []
+  const q = restockSearch.value.trim().toLowerCase()
+  return list.filter(row => {
+    if (restockFilter.value !== 'all' && row.restock_priority !== restockFilter.value) {
+      return false
+    }
+    if (!q) return true
+    return (
+      row.name.toLowerCase().includes(q) ||
+      (row.barcode || '').toLowerCase().includes(q) ||
+      row.variants.some(v => (v.sku || '').toLowerCase().includes(q) || (v.barcode || '').toLowerCase().includes(q))
+    )
+  })
+})
+
+function openProductDetail(row: ProductAnalyticsRow) {
+  selectedDetailProduct.value = row
+  detailDialogOpen.value = true
 }
 
 function sendVariantToRestock(product: ProductAnalyticsRow, variant: ProductAnalyticsVariant) {
@@ -107,15 +136,16 @@ function sendVariantToRestock(product: ProductAnalyticsRow, variant: ProductAnal
     current_stock: variant.on_hand,
     quantity: qty,
   })
+  detailDialogOpen.value = false
   toast.success(`Added ${variant.sku} (+${qty}) to Restock Intake`)
   router.push('/restock')
 }
 
 function sendUrgentProductToRestock(product: ProductAnalyticsRow) {
-  const targets = product.variants.filter(v => v.suggested_qty > 0 && (v.priority === 'order_now' || v.priority === 'order_soon'))
-  const list = targets.length > 0 ? targets : product.variants.filter(v => v.suggested_qty > 0)
+  const suggested = product.variants.filter(v => v.suggested_qty > 0)
+  const list = suggested.length > 0 ? suggested : product.variants.slice(0, 1)
   if (list.length === 0) {
-    toast.info('No suggested restock quantity for this product.')
+    toast.info('No variants available to restock.')
     return
   }
   list.forEach(v => {
@@ -124,37 +154,31 @@ function sendUrgentProductToRestock(product: ProductAnalyticsRow) {
       product_id: product.product_id,
       parent_name: product.name,
       sku: v.sku,
-      product_name: `${product.name} (${v.label})`,
+      product_name: product.variants.length > 1 ? `${product.name} (${v.label})` : product.name,
       scanned_barcode: v.barcode || null,
       unit_cost: v.unit_cost,
       selling_price: v.unit_price,
       current_stock: v.on_hand,
-      quantity: Math.max(1, v.suggested_qty),
+      quantity: Math.max(1, v.suggested_qty || 1),
     })
   })
+  detailDialogOpen.value = false
   toast.success(`Queued ${list.length} size(s) for ${product.name}`)
   router.push('/restock')
 }
 
 function priorityLabel(p: string) {
-  if (p === 'order_now') return 'Order Now'
-  if (p === 'order_soon') return 'Order Soon'
-  if (p === 'dead_stock') return 'Dead Stock'
+  if (p === 'restock_now') return 'Restock Now'
+  if (p === 'plan_ahead') return 'Plan Ahead'
+  if (p === 'slow_overstock') return 'Slow / Overstock'
   return 'Healthy'
 }
 
-function priorityDotClass(p: string) {
-  if (p === 'order_now') return 'bg-error'
-  if (p === 'order_soon') return 'bg-warning'
-  if (p === 'dead_stock') return 'bg-muted-foreground'
-  return 'bg-success'
-}
-
-function priorityTextClass(p: string) {
-  if (p === 'order_now') return 'text-error-text'
-  if (p === 'order_soon') return 'text-warning-text'
-  if (p === 'dead_stock') return 'text-muted-foreground'
-  return 'text-success-text'
+function priorityPillClass(p: string) {
+  if (p === 'restock_now') return 'bg-error-bg text-error-text border border-error/25'
+  if (p === 'plan_ahead') return 'bg-warning-bg text-warning-text border border-warning/25'
+  if (p === 'slow_overstock') return 'bg-muted text-muted-foreground border border-border'
+  return 'bg-success-bg text-success-text border border-success/25'
 }
 
 const maxChartValue = computed(() => {
@@ -163,7 +187,8 @@ const maxChartValue = computed(() => {
   return max > 0 ? max : 100
 })
 
-function selectPeriod(period: 'today' | '7d' | '30d' | 'year' | 'custom') {
+function onPresetChange(val: string) {
+  const period = val as 'today' | '7d' | '30d' | '90d' | 'year' | 'custom'
   selectedPeriod.value = period
   const now = new Date()
   if (period === 'today') {
@@ -177,23 +202,33 @@ function selectPeriod(period: 'today' | '7d' | '30d' | 'year' | 'custom') {
     const d = new Date(now.getTime() - 29 * 24 * 60 * 60 * 1000)
     filters.value.from = d.toISOString().slice(0, 10)
     filters.value.to = now.toISOString().slice(0, 10)
+  } else if (period === '90d') {
+    const d = new Date(now.getTime() - 89 * 24 * 60 * 60 * 1000)
+    filters.value.from = d.toISOString().slice(0, 10)
+    filters.value.to = now.toISOString().slice(0, 10)
   } else if (period === 'year') {
     const d = new Date(now.getFullYear(), 0, 1)
     filters.value.from = d.toISOString().slice(0, 10)
     filters.value.to = now.toISOString().slice(0, 10)
   }
-  refreshAll()
+}
+
+function onCustomDateEdited() {
+  selectedPeriod.value = 'custom'
+}
+
+function sanitizeDays(raw: string, fallback: number, min: number, max: number): number {
+  const n = parseInt(raw, 10)
+  if (isNaN(n)) return fallback
+  return Math.max(min, Math.min(max, n))
 }
 
 async function loadSales() {
   try {
-    const params: Record<string, unknown> = {}
-    if (selectedPeriod.value === 'custom') {
-      params.period = 'custom'
-      params.date_from = filters.value.from
-      params.date_to = filters.value.to
-    } else {
-      params.period = selectedPeriod.value
+    const params: Record<string, unknown> = {
+      period: 'custom',
+      date_from: filters.value.from,
+      date_to: filters.value.to,
     }
     await store.fetchSalesAnalytics(params)
   } catch (err) {
@@ -204,13 +239,10 @@ async function loadSales() {
 
 async function loadStaff() {
   try {
-    const params: Record<string, unknown> = {}
-    if (selectedPeriod.value === 'custom') {
-      params.period = 'custom'
-      params.date_from = filters.value.from
-      params.date_to = filters.value.to
-    } else {
-      params.period = selectedPeriod.value
+    const params: Record<string, unknown> = {
+      period: 'custom',
+      date_from: filters.value.from,
+      date_to: filters.value.to,
     }
     await store.fetchStaffPerformance(params)
   } catch (err) {
@@ -235,13 +267,20 @@ async function loadInventory() {
 async function loadProducts() {
   if (!canSeeProductAnalytics.value) return
   try {
-    const mappedPeriod = selectedPeriod.value === 'today' || selectedPeriod.value === 'custom'
-      ? '30d'
-      : selectedPeriod.value
+    const vDays = sanitizeDays(velocityDays.value, 30, 1, 180)
+    const lDays = sanitizeDays(leadDays.value, 7, 1, 90)
+    const cDays = sanitizeDays(coverDays.value, 30, 7, 180)
+    velocityDays.value = String(vDays)
+    leadDays.value = String(lDays)
+    coverDays.value = String(cDays)
+
     await store.fetchProductAnalytics({
-      period: mappedPeriod,
-      lead_days: Math.max(1, Math.min(90, Number(leadDays.value) || 7)),
-      cover_days: Math.max(7, Math.min(120, Number(coverDays.value) || 21)),
+      period: selectedPeriod.value,
+      date_from: filters.value.from,
+      date_to: filters.value.to,
+      velocity_days: vDays,
+      lead_days: lDays,
+      cover_days: cDays,
     })
   } catch (err) {
     const e = err as { message?: string }
@@ -251,19 +290,19 @@ async function loadProducts() {
 
 async function refreshAll() {
   const jobs = [loadSales(), loadStaff(), loadInventory()]
-  if (canSeeProductAnalytics.value && activeTab.value === 'products') {
+  if (canSeeProductAnalytics.value) {
     jobs.push(loadProducts())
   }
   await Promise.allSettled(jobs)
 }
 
 function switchTab(tab: typeof activeTab.value) {
-  if (tab === 'products' && !canSeeProductAnalytics.value) return
+  if ((tab === 'top-selling' || tab === 'restock') && !canSeeProductAnalytics.value) return
   activeTab.value = tab
   if (tab === 'sales' && !sales.value) loadSales()
   else if (tab === 'staff' && !staff.value.length) loadStaff()
   else if (tab === 'inventory' && !inventory.value) loadInventory()
-  else if (tab === 'products' && !productsReport.value) loadProducts()
+  else if ((tab === 'top-selling' || tab === 'restock') && !productsReport.value) loadProducts()
 }
 
 function formatMoney(n: number | string | undefined | null) {
@@ -414,18 +453,17 @@ function exportCSV(kind: string) {
 onMounted(() => {
   const qTab = String(route.query.tab || '')
   const qSub = String(route.query.sub || '')
-  if (qSub === 'top' || qSub === 'trending' || qSub === 'restock') {
-    productSubTab.value = qSub
+  if (qSub === 'trending' || qSub === 'top') {
+    topViewMode.value = qSub
   }
-  if (qTab === 'products' && canSeeProductAnalytics.value) {
-    activeTab.value = 'products'
-    loadProducts()
+  if ((qTab === 'restock' || (qTab === 'products' && qSub === 'restock')) && canSeeProductAnalytics.value) {
+    activeTab.value = 'restock'
+  } else if ((qTab === 'top-selling' || qTab === 'products') && canSeeProductAnalytics.value) {
+    activeTab.value = 'top-selling'
   } else if (qTab === 'staff' || qTab === 'inventory' || qTab === 'sales') {
     activeTab.value = qTab
   }
-  loadSales()
-  loadStaff()
-  loadInventory()
+  refreshAll()
 })
 </script>
 
@@ -453,59 +491,85 @@ onMounted(() => {
       </div>
     </div>
 
-    <!-- Period Selector & Filter Toolbar -->
-    <div class="rounded-xl border border-border bg-card p-3.5 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-      <!-- Quick Range Presets -->
-      <div class="inline-flex h-9 items-center rounded-lg border border-border bg-surface-subtle p-0.5 gap-0.5 flex-wrap">
-        <button
-          v-for="p in [
-            { label: 'Today', val: 'today' },
-            { label: 'Last 7 Days', val: '7d' },
-            { label: 'Last 30 Days', val: '30d' },
-            { label: 'This Year', val: 'year' },
-            { label: 'Custom Range', val: 'custom' },
-          ]"
-          :key="p.val"
-          class="h-7.5 px-3 flex items-center rounded-md text-xs font-medium transition-all cursor-pointer"
-          :class="selectedPeriod === p.val
-            ? 'bg-cta text-cta-foreground font-semibold shadow-sm'
-            : 'text-muted-foreground hover:text-foreground hover:bg-surface-subtle'"
-          @click="selectPeriod(p.val as any)"
+    <!-- Unified Filter Bar (matching Google Sheets Apps Script layout) -->
+    <div class="rounded-xl border border-border bg-card p-3.5 shadow-xs flex flex-wrap items-end gap-3">
+      <div class="flex flex-col gap-1 min-w-[140px]">
+        <label class="text-xs font-medium text-muted-foreground">Preset</label>
+        <select
+          :value="selectedPeriod"
+          class="h-9 rounded-lg border border-input bg-background px-3 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring/30 cursor-pointer"
+          @change="onPresetChange(($event.target as HTMLSelectElement).value)"
         >
-          {{ p.label }}
-        </button>
+          <option value="today">Today</option>
+          <option value="7d">Last 7 Days</option>
+          <option value="30d">Last 30 Days</option>
+          <option value="90d">Last 90 Days</option>
+          <option value="year">This Year</option>
+          <option value="custom">Custom Range</option>
+        </select>
       </div>
 
-      <!-- Custom Date Inputs (when Custom Range selected) -->
-      <div class="flex items-center gap-2.5 flex-wrap">
-        <div v-if="selectedPeriod === 'custom'" class="flex items-center gap-2">
-          <div class="flex items-center gap-1.5">
-            <span class="text-xs text-muted-foreground font-medium">From:</span>
-            <DatePicker v-model="filters.from" placeholder="From date" class="h-8 w-34 bg-surface text-xs" />
-          </div>
-          <div class="flex items-center gap-1.5">
-            <span class="text-xs text-muted-foreground font-medium">To:</span>
-            <DatePicker v-model="filters.to" placeholder="To date" class="h-8 w-34 bg-surface text-xs" />
-          </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-medium text-muted-foreground">From</label>
+        <DatePicker v-model="filters.from" placeholder="From date" class="h-9 w-36 bg-background text-xs" @update:model-value="onCustomDateEdited" />
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-medium text-muted-foreground">To</label>
+        <DatePicker v-model="filters.to" placeholder="To date" class="h-9 w-36 bg-background text-xs" @update:model-value="onCustomDateEdited" />
+      </div>
+
+      <template v-if="canSeeProductAnalytics">
+        <div class="flex flex-col gap-1 w-28">
+          <label class="text-xs font-medium text-muted-foreground">Velocity (Days)</label>
+          <Input
+            v-model="velocityDays"
+            type="text"
+            inputmode="numeric"
+            class="h-9 bg-background text-xs font-mono text-center"
+            @keyup.enter="refreshAll"
+          />
         </div>
 
-        <Button
-          variant="primary"
-          size="sm"
-          class="h-8.5 px-3.5 text-xs gap-1.5 cursor-pointer ml-auto sm:ml-0"
-          :disabled="store.loading"
-          @click="refreshAll"
-        >
-          <RefreshCw :size="13" :class="{ 'animate-spin': store.loading }" />
-          <span>Refresh Data</span>
-        </Button>
-      </div>
+        <div class="flex flex-col gap-1 w-28">
+          <label class="text-xs font-medium text-muted-foreground">Lead Time (Days)</label>
+          <Input
+            v-model="leadDays"
+            type="text"
+            inputmode="numeric"
+            class="h-9 bg-background text-xs font-mono text-center"
+            @keyup.enter="refreshAll"
+          />
+        </div>
+
+        <div class="flex flex-col gap-1 w-28">
+          <label class="text-xs font-medium text-muted-foreground">Cover (Days)</label>
+          <Input
+            v-model="coverDays"
+            type="text"
+            inputmode="numeric"
+            class="h-9 bg-background text-xs font-mono text-center"
+            @keyup.enter="refreshAll"
+          />
+        </div>
+      </template>
+
+      <Button
+        variant="primary"
+        size="sm"
+        class="h-9 px-5 text-xs font-semibold gap-1.5 cursor-pointer"
+        :disabled="store.loading"
+        @click="refreshAll"
+      >
+        <RefreshCw :size="13" :class="{ 'animate-spin': store.loading }" />
+        <span>Apply</span>
+      </Button>
     </div>
 
     <!-- Navigation Tabs -->
-    <div class="flex border-b border-border gap-2 overflow-x-auto no-scrollbar">
+    <div class="flex border-b border-border gap-1 overflow-x-auto no-scrollbar">
       <button
-        class="px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer"
+        class="px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
         :class="activeTab === 'sales' ? 'border-cta text-primary font-bold' : 'border-transparent text-muted-foreground hover:text-foreground'"
         @click="switchTab('sales')"
       >
@@ -514,7 +578,35 @@ onMounted(() => {
       </button>
 
       <button
-        class="px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer"
+        v-if="canSeeProductAnalytics"
+        id="tab-top-selling-products"
+        class="px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
+        :class="activeTab === 'top-selling' ? 'border-cta text-primary font-bold' : 'border-transparent text-muted-foreground hover:text-foreground'"
+        @click="switchTab('top-selling')"
+      >
+        <TrendingUp :size="15" />
+        <span>Top Selling Products</span>
+      </button>
+
+      <button
+        v-if="canSeeProductAnalytics"
+        id="tab-restock-planner"
+        class="px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
+        :class="activeTab === 'restock' ? 'border-cta text-primary font-bold' : 'border-transparent text-muted-foreground hover:text-foreground'"
+        @click="switchTab('restock')"
+      >
+        <Layers :size="15" />
+        <span>Restock Planner</span>
+        <span
+          v-if="productsReport && productsReport.summary.restock_now_count > 0"
+          class="px-1.5 py-0.5 rounded bg-error-bg text-error-text text-xs font-mono tabular-nums"
+        >
+          {{ productsReport.summary.restock_now_count }}
+        </span>
+      </button>
+
+      <button
+        class="px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
         :class="activeTab === 'staff' ? 'border-cta text-primary font-bold' : 'border-transparent text-muted-foreground hover:text-foreground'"
         @click="switchTab('staff')"
       >
@@ -523,29 +615,12 @@ onMounted(() => {
       </button>
 
       <button
-        class="px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer"
+        class="px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
         :class="activeTab === 'inventory' ? 'border-cta text-primary font-bold' : 'border-transparent text-muted-foreground hover:text-foreground'"
         @click="switchTab('inventory')"
       >
         <Package :size="15" />
         <span>Inventory Valuation</span>
-      </button>
-
-      <button
-        v-if="canSeeProductAnalytics"
-        id="tab-products-analytics"
-        class="px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
-        :class="activeTab === 'products' ? 'border-cta text-primary font-bold' : 'border-transparent text-muted-foreground hover:text-foreground'"
-        @click="switchTab('products')"
-      >
-        <TrendingUp :size="15" />
-        <span>Products &amp; Restock</span>
-        <span
-          v-if="productsReport && (productsReport.summary.order_now_count + productsReport.summary.order_soon_count) > 0"
-          class="px-1.5 py-0.5 rounded bg-warning-bg text-warning-text text-xs font-mono tabular-nums"
-        >
-          {{ productsReport.summary.order_now_count + productsReport.summary.order_soon_count }}
-        </span>
       </button>
     </div>
 
@@ -1119,303 +1194,401 @@ onMounted(() => {
       </template>
     </div>
 
-    <!-- TAB 4: Product Analytics & Per-Size Restock Planner (Admin / Super Admin Only) -->
-    <div v-if="activeTab === 'products' && canSeeProductAnalytics" class="space-y-4 min-h-[480px]">
-      <!-- Sub-tab switcher + Lead Time & Cover Controls -->
-      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-border pb-3">
-        <div class="flex items-center gap-5 overflow-x-auto no-scrollbar">
-          <button
-            type="button"
-            class="pb-1.5 text-[13px] border-b-2 transition-colors cursor-pointer whitespace-nowrap"
-            :class="productSubTab === 'top' ? 'border-primary text-foreground font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground font-medium'"
-            @click="productSubTab = 'top'"
-          >
-            Top Selling
-          </button>
-          <button
-            type="button"
-            class="pb-1.5 text-[13px] border-b-2 transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5"
-            :class="productSubTab === 'trending' ? 'border-primary text-foreground font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground font-medium'"
-            @click="productSubTab = 'trending'"
-          >
-            <Flame :size="13" class="text-warning-text" />
-            <span>Trending</span>
-          </button>
-          <button
-            type="button"
-            class="pb-1.5 text-[13px] border-b-2 transition-colors cursor-pointer whitespace-nowrap"
-            :class="productSubTab === 'restock' ? 'border-primary text-foreground font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground font-medium'"
-            @click="productSubTab = 'restock'"
-          >
-            Restock Planner
-          </button>
-        </div>
-
-        <div class="flex items-center gap-2 flex-wrap text-xs">
-          <div class="flex items-center gap-1.5">
-            <span class="text-muted-foreground">Lead time (days):</span>
-            <Input v-model.number="leadDays" type="number" min="1" max="90" class="h-8 w-16 text-center font-mono text-xs" />
-          </div>
-          <div class="flex items-center gap-1.5">
-            <span class="text-muted-foreground">Target cover (days):</span>
-            <Input v-model.number="coverDays" type="number" min="7" max="120" class="h-8 w-16 text-center font-mono text-xs" />
-          </div>
-          <Button variant="secondary" size="sm" class="h-8 text-xs" :disabled="store.loading" @click="loadProducts">
-            Apply
-          </Button>
-        </div>
-      </div>
-
+    <!-- TAB 4: Top Selling Products + Size Demand Breakdown (Admin / Super Admin Only) -->
+    <div v-if="activeTab === 'top-selling' && canSeeProductAnalytics" class="space-y-4 min-h-[480px]">
       <div v-if="store.loading && !productsReport" class="space-y-3 py-4">
         <Skeleton v-for="i in 5" :key="i" class="h-11 w-full" />
       </div>
 
       <template v-else-if="productsReport">
-        <!-- Unified Hairline KPI Strip -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 border border-border rounded-[10px] overflow-hidden bg-background/40">
-          <div class="px-4 py-3 border-b lg:border-b-0 border-r border-border">
-            <div class="text-xs text-muted-foreground">Order Now (Sizes)</div>
-            <div class="text-xl font-bold tabular-nums text-error-text mt-0.5">{{ productsReport.summary.order_now_count }}</div>
-            <div class="text-xs text-muted-foreground">≤ {{ productsReport.summary.lead_days }}d left</div>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <!-- Left: Top 25 Selling Products / Trending -->
+          <div class="lg:col-span-7 rounded-xl border border-border bg-card shadow-xs overflow-hidden">
+            <div class="p-4 border-b border-border flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-display font-bold text-sm text-foreground">
+                  {{ topViewMode === 'top' ? 'Top 25 Selling Products' : 'Trending Products' }}
+                </h3>
+                <p class="text-xs text-muted-foreground mt-0.5">
+                  {{ topViewMode === 'top'
+                    ? 'Ranked by volume in selected period — click any product for size details'
+                    : `Fastest growth vs previous ${productsReport.summary.window_days} days (min 3 units)` }}
+                </p>
+              </div>
+              <div class="inline-flex items-center gap-1 bg-muted/60 p-0.5 rounded-lg border border-border">
+                <button
+                  type="button"
+                  class="px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors"
+                  :class="topViewMode === 'top' ? 'bg-card text-foreground shadow-2xs font-semibold' : 'text-muted-foreground hover:text-foreground'"
+                  @click="topViewMode = 'top'"
+                >
+                  Top 25
+                </button>
+                <button
+                  type="button"
+                  class="px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors inline-flex items-center gap-1"
+                  :class="topViewMode === 'trending' ? 'bg-card text-foreground shadow-2xs font-semibold' : 'text-muted-foreground hover:text-foreground'"
+                  @click="topViewMode = 'trending'"
+                >
+                  <Flame :size="12" class="text-warning-text" />
+                  <span>Trending</span>
+                </button>
+              </div>
+            </div>
+
+            <template v-if="topViewMode === 'top'">
+              <div class="px-4 py-2 border-b border-border bg-surface-subtle flex items-center justify-between text-xs">
+                <span class="text-muted-foreground">{{ productsReport.summary.date_from }} → {{ productsReport.summary.date_to }}</span>
+                <div class="inline-flex items-center gap-1">
+                  <button
+                    v-for="s in [{ id: 'units', label: 'Units' }, { id: 'revenue', label: 'Revenue' }, { id: 'profit', label: 'Profit' }]"
+                    :key="s.id"
+                    type="button"
+                    class="px-2 py-0.5 rounded text-xs font-medium cursor-pointer"
+                    :class="topSort === s.id ? 'bg-cta-muted text-primary font-semibold' : 'text-muted-foreground hover:text-foreground'"
+                    @click="topSort = s.id as any"
+                  >
+                    {{ s.label }}
+                  </button>
+                </div>
+              </div>
+              <EmptyState
+                v-if="sortedTopSelling.length === 0"
+                :icon="Package"
+                title="No sales in selected period"
+                description="Try expanding your From / To date range."
+              />
+              <div v-else class="overflow-x-auto">
+                <table class="w-full text-[13px] text-left border-collapse">
+                  <thead>
+                    <tr class="border-b border-border bg-surface-subtle/50 text-xs text-muted-foreground">
+                      <th class="px-3 py-2.5 w-10">#</th>
+                      <th class="px-3 py-2.5">Product</th>
+                      <th class="px-3 py-2.5">Barcode</th>
+                      <th class="px-3 py-2.5 text-right">Units</th>
+                      <th class="px-3 py-2.5 text-right">Revenue</th>
+                      <th class="px-3 py-2.5 text-right">Est. Profit</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-border/70">
+                    <tr
+                      v-for="(row, idx) in sortedTopSelling"
+                      :key="row.product_id"
+                      class="hover:bg-background/60 cursor-pointer transition-colors"
+                      @click="openProductDetail(row)"
+                    >
+                      <td class="px-3 py-2.5 text-xs text-muted-foreground font-mono tabular-nums">{{ idx + 1 }}</td>
+                      <td class="px-3 py-2.5 font-semibold text-foreground">{{ row.name }}</td>
+                      <td class="px-3 py-2.5 font-mono text-xs text-muted-foreground">{{ row.barcode || '—' }}</td>
+                      <td class="px-3 py-2.5 text-right font-mono font-semibold tabular-nums">{{ row.units_sold }}</td>
+                      <td class="px-3 py-2.5 text-right font-mono tabular-nums">{{ formatMoney(row.revenue) }}</td>
+                      <td class="px-3 py-2.5 text-right font-mono text-success-text font-semibold tabular-nums">{{ formatMoney(row.gross_profit) }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </template>
+
+            <template v-else>
+              <EmptyState
+                v-if="productsReport.trending.length === 0"
+                :icon="TrendingUp"
+                title="Not enough movement yet"
+                description="Products need at least 3 units sold in the current or previous window to show a trend."
+              />
+              <div v-else class="overflow-x-auto">
+                <table class="w-full text-[13px] text-left border-collapse">
+                  <thead>
+                    <tr class="border-b border-border bg-surface-subtle/50 text-xs text-muted-foreground">
+                      <th class="px-3 py-2.5">Product</th>
+                      <th class="px-3 py-2.5 text-right">Prev</th>
+                      <th class="px-3 py-2.5 text-right">Current</th>
+                      <th class="px-3 py-2.5 text-right">Growth</th>
+                      <th class="px-3 py-2.5">Signal</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-border/70">
+                    <tr
+                      v-for="row in productsReport.trending"
+                      :key="row.product_id"
+                      class="hover:bg-background/60 cursor-pointer transition-colors"
+                      @click="openProductDetail(row)"
+                    >
+                      <td class="px-3 py-2.5">
+                        <div class="font-semibold text-foreground">{{ row.name }}</div>
+                        <div class="text-xs text-muted-foreground font-mono">{{ row.barcode || '—' }} · Top: {{ row.top_size }}</div>
+                      </td>
+                      <td class="px-3 py-2.5 text-right font-mono text-muted-foreground tabular-nums">{{ row.prev_units_sold }}</td>
+                      <td class="px-3 py-2.5 text-right font-mono font-semibold tabular-nums">{{ row.units_sold }}</td>
+                      <td
+                        class="px-3 py-2.5 text-right font-mono font-semibold tabular-nums"
+                        :class="row.growth_pct > 0 ? 'text-success-text' : row.growth_pct < 0 ? 'text-error-text' : 'text-muted-foreground'"
+                      >
+                        {{ row.growth_pct > 0 ? `+${row.growth_pct}%` : `${row.growth_pct}%` }}
+                      </td>
+                      <td class="px-3 py-2.5">
+                        <Badge :variant="row.trend_status === 'rising' ? 'success' : row.trend_status === 'new' ? 'info' : row.trend_status === 'cooling' ? 'error' : 'neutral'">
+                          {{ row.trend_status.charAt(0).toUpperCase() + row.trend_status.slice(1) }}
+                        </Badge>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </template>
           </div>
-          <div class="px-4 py-3 border-b lg:border-b-0 lg:border-r border-border">
-            <div class="text-xs text-muted-foreground">Order Soon (Sizes)</div>
-            <div class="text-xl font-bold tabular-nums text-warning-text mt-0.5">{{ productsReport.summary.order_soon_count }}</div>
-            <div class="text-xs text-muted-foreground">{{ productsReport.summary.urgent_products_count }} products total</div>
-          </div>
-          <div class="px-4 py-3 border-r border-border">
-            <div class="text-xs text-muted-foreground">Units Sold ({{ productsReport.summary.window_days }}d)</div>
-            <div class="text-xl font-bold tabular-nums text-foreground mt-0.5">{{ productsReport.summary.total_units_sold }}</div>
-            <div class="text-xs text-success-text font-medium">{{ productsReport.summary.avg_margin_pct }}% avg margin</div>
-          </div>
-          <div class="px-4 py-3">
-            <div class="text-xs text-muted-foreground">Suggested Order Est.</div>
-            <div class="text-xl font-bold tabular-nums text-foreground mt-0.5">{{ formatMoney(productsReport.summary.suggested_restock_cost) }}</div>
-            <div class="text-xs text-muted-foreground tabular-nums">{{ productsReport.summary.suggested_total_units }} units · {{ productsReport.summary.dead_stock_count }} dead SKUs</div>
+
+          <!-- Right: Size Demand Breakdown -->
+          <div class="lg:col-span-5 rounded-xl border border-border bg-card shadow-xs p-5">
+            <div class="mb-4">
+              <h3 class="font-display font-bold text-sm text-foreground">Size Demand Breakdown</h3>
+              <p class="text-xs text-muted-foreground mt-0.5">Helps balance size ratios when reordering</p>
+            </div>
+            <EmptyState
+              v-if="!productsReport.size_demand?.length"
+              :icon="Layers"
+              title="No size demand yet"
+              description="Sold units by size will appear here."
+            />
+            <div v-else class="space-y-3">
+              <div
+                v-for="sz in productsReport.size_demand"
+                :key="sz.label"
+                class="flex items-center gap-3"
+              >
+                <span class="w-12 text-xs font-semibold text-foreground shrink-0">{{ sz.label }}</span>
+                <div class="flex-1 h-2.5 rounded-full bg-muted overflow-hidden">
+                  <div
+                    class="h-full rounded-full bg-cta transition-all duration-300"
+                    :style="{ width: `${Math.max(4, Math.round((sz.units / maxSizeDemandUnits) * 100))}%` }"
+                  />
+                </div>
+                <span class="w-12 text-right font-mono text-xs font-bold tabular-nums text-foreground shrink-0">
+                  {{ sz.units }}
+                </span>
+              </div>
+            </div>
           </div>
         </div>
+      </template>
+    </div>
 
-        <!-- SUB-TAB 1: TOP SELLING -->
-        <div v-if="productSubTab === 'top'" class="space-y-3">
-          <div class="flex items-center justify-between flex-wrap gap-2">
-            <span class="text-xs text-muted-foreground">Ranked across completed orders ({{ productsReport.summary.date_from }} to {{ productsReport.summary.date_to }})</span>
-            <div class="inline-flex items-center gap-1">
-              <button
-                v-for="s in [{ id: 'units', label: 'Units' }, { id: 'revenue', label: 'Revenue' }, { id: 'profit', label: 'Profit' }]"
-                :key="s.id"
-                type="button"
-                class="h-7 px-2.5 rounded-md text-xs font-medium cursor-pointer"
-                :class="topSort === s.id ? 'bg-cta-muted text-primary font-semibold' : 'text-muted-foreground hover:bg-muted hover:text-foreground'"
-                @click="topSort = s.id as any"
-              >
-                {{ s.label }}
-              </button>
+    <!-- TAB 5: Restock Planner (Admin / Super Admin Only) -->
+    <div v-if="activeTab === 'restock' && canSeeProductAnalytics" class="space-y-4 min-h-[480px]">
+      <div v-if="store.loading && !productsReport" class="space-y-3 py-4">
+        <Skeleton v-for="i in 5" :key="i" class="h-11 w-full" />
+      </div>
+
+      <template v-else-if="productsReport">
+        <div class="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
+          <div class="p-4 border-b border-border space-y-3">
+            <div>
+              <h3 class="font-display font-bold text-sm text-foreground">Restock Forecast &amp; Reorder Planner</h3>
+              <p class="text-xs text-muted-foreground mt-0.5 tabular-nums">
+                Restock Now: <strong class="text-error-text">{{ productsReport.summary.restock_now_count }}</strong>
+                <span class="mx-1.5">|</span>
+                Plan Ahead: <strong class="text-warning-text">{{ productsReport.summary.plan_ahead_count }}</strong>
+                <span class="mx-1.5">|</span>
+                Slow / Overstock: <strong class="text-foreground">{{ productsReport.summary.slow_overstock_count }}</strong>
+                <span class="mx-1.5">|</span>
+                Est. Reorder Budget: <strong class="text-foreground">{{ formatMoney(productsReport.summary.reorder_budget) }}</strong>
+                <span class="ml-1.5">— click any row for details</span>
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="relative w-full sm:w-60">
+                <Search :size="14" class="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+                <Input
+                  v-model="restockSearch"
+                  placeholder="Filter product or barcode..."
+                  class="h-8.5 pl-8 text-xs bg-background"
+                />
+              </div>
+
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button
+                  v-for="pill in [
+                    { key: 'all', label: 'All' },
+                    { key: 'restock_now', label: 'Restock Now' },
+                    { key: 'plan_ahead', label: 'Plan Ahead' },
+                    { key: 'slow_overstock', label: 'Slow / Overstock' },
+                  ]"
+                  :key="pill.key"
+                  type="button"
+                  class="h-8 px-3 rounded-full text-xs font-semibold transition-colors cursor-pointer border"
+                  :class="restockFilter === pill.key
+                    ? 'bg-foreground text-background border-foreground'
+                    : 'bg-background text-muted-foreground border-border hover:text-foreground hover:bg-muted/60'"
+                  @click="restockFilter = pill.key as any"
+                >
+                  {{ pill.label }}
+                </button>
+              </div>
             </div>
           </div>
 
-          <div class="overflow-x-auto border-t border-border">
-            <table class="w-full text-[13px] text-left border-collapse">
-              <thead>
-                <tr>
-                  <th class="px-3 py-2.5">Product</th>
-                  <th class="px-3 py-2.5">Top Size</th>
-                  <th class="px-3 py-2.5 text-right">Units Sold</th>
-                  <th class="px-3 py-2.5 text-right">Revenue</th>
-                  <th class="px-3 py-2.5 text-right">Gross Profit</th>
-                  <th class="px-3 py-2.5 text-right">Margin</th>
-                  <th class="px-3 py-2.5 text-right">Stock</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-border">
-                <tr v-for="row in sortedTopSelling" :key="row.product_id" class="hover:bg-background/60">
-                  <td class="px-3 py-2.5">
-                    <div class="font-semibold text-foreground">{{ row.name }}</div>
-                    <div class="text-xs text-muted-foreground">{{ row.category }}</div>
-                  </td>
-                  <td class="px-3 py-2.5 font-mono text-xs text-muted-foreground">{{ row.top_size }}</td>
-                  <td class="px-3 py-2.5 text-right font-mono font-semibold tabular-nums">{{ row.units_sold }}</td>
-                  <td class="px-3 py-2.5 text-right font-mono tabular-nums">{{ formatMoney(row.revenue) }}</td>
-                  <td class="px-3 py-2.5 text-right font-mono text-success-text font-semibold tabular-nums">{{ formatMoney(row.gross_profit) }}</td>
-                  <td class="px-3 py-2.5 text-right font-mono tabular-nums">{{ row.margin_pct }}%</td>
-                  <td class="px-3 py-2.5 text-right font-mono tabular-nums">{{ row.current_stock }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- SUB-TAB 2: TRENDING -->
-        <div v-else-if="productSubTab === 'trending'" class="space-y-3">
-          <div class="text-xs text-muted-foreground">
-            Comparing last {{ productsReport.summary.window_days }} days against previous {{ productsReport.summary.window_days }} days (min 3 units to filter noise).
-          </div>
           <EmptyState
-            v-if="productsReport.trending.length === 0"
-            :icon="TrendingUp"
-            title="Not enough movement yet"
-            description="Products need at least 3 units sold in the current or previous window to show a trend."
+            v-if="filteredRestockRows.length === 0"
+            :icon="Package"
+            title="No matching products"
+            description="Adjust the status filter or search query to view products."
           />
-          <div v-else class="overflow-x-auto border-t border-border">
-            <table class="w-full text-[13px] text-left border-collapse">
+
+          <div v-else class="overflow-x-auto">
+            <table class="w-full text-[13px] text-left border-collapse min-w-[920px]">
               <thead>
-                <tr>
+                <tr class="border-b border-border bg-surface-subtle/50 text-xs text-muted-foreground">
+                  <th class="px-3 py-2.5">Action</th>
                   <th class="px-3 py-2.5">Product</th>
-                  <th class="px-3 py-2.5 text-right">Prev Period</th>
-                  <th class="px-3 py-2.5 text-right">This Period</th>
-                  <th class="px-3 py-2.5 text-right">Growth</th>
-                  <th class="px-3 py-2.5">Signal</th>
-                  <th class="px-3 py-2.5 text-right">On Hand</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-border">
-                <tr v-for="row in productsReport.trending" :key="row.product_id" class="hover:bg-background/60">
-                  <td class="px-3 py-2.5">
-                    <div class="font-semibold text-foreground">{{ row.name }}</div>
-                    <div class="text-xs text-muted-foreground">{{ row.category }} · Top: {{ row.top_size }}</div>
-                  </td>
-                  <td class="px-3 py-2.5 text-right font-mono text-muted-foreground tabular-nums">{{ row.prev_units_sold }}</td>
-                  <td class="px-3 py-2.5 text-right font-mono font-semibold tabular-nums">{{ row.units_sold }}</td>
-                  <td
-                    class="px-3 py-2.5 text-right font-mono font-semibold tabular-nums"
-                    :class="row.growth_pct > 0 ? 'text-success-text' : row.growth_pct < 0 ? 'text-error-text' : 'text-muted-foreground'"
-                  >
-                    {{ row.growth_pct > 0 ? `+${row.growth_pct}%` : `${row.growth_pct}%` }}
-                  </td>
-                  <td class="px-3 py-2.5">
-                    <Badge :variant="row.trend_status === 'rising' ? 'success' : row.trend_status === 'new' ? 'info' : row.trend_status === 'cooling' ? 'error' : 'neutral'">
-                      {{ row.trend_status.charAt(0).toUpperCase() + row.trend_status.slice(1) }}
-                    </Badge>
-                  </td>
-                  <td class="px-3 py-2.5 text-right font-mono tabular-nums">{{ row.current_stock }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- SUB-TAB 3: RESTOCK PLANNER (EXPANDABLE PER-SIZE ROWS) -->
-        <div v-else class="space-y-2">
-          <div class="text-xs text-muted-foreground">
-            Click a product to inspect each size (S → 5XL) so slow larger sizes never hide an out-of-stock M or L.
-          </div>
-          <div class="overflow-x-auto border-t border-border">
-            <table class="w-full text-[13px] text-left border-collapse">
-              <thead>
-                <tr>
-                  <th class="px-3 py-2.5">Product / Size</th>
-                  <th class="px-3 py-2.5 text-right">On Hand</th>
-                  <th class="px-3 py-2.5 text-right">Sold / Day</th>
+                  <th class="px-3 py-2.5">Barcode</th>
+                  <th class="px-3 py-2.5 text-right">Stock</th>
+                  <th class="px-3 py-2.5 text-right">Sold ({{ productsReport.summary.velocity_days }}d)</th>
+                  <th class="px-3 py-2.5 text-right">Units / Day</th>
                   <th class="px-3 py-2.5 text-right">Days Left</th>
-                  <th class="px-3 py-2.5">Restock By</th>
-                  <th class="px-3 py-2.5 text-right">Suggest Qty</th>
-                  <th class="px-3 py-2.5">Priority</th>
-                  <th class="px-3 py-2.5 text-right">Action</th>
+                  <th class="px-3 py-2.5 text-right">Suggested Qty</th>
+                  <th class="px-3 py-2.5 text-right">Est. Cost</th>
+                  <th class="px-3 py-2.5">Zero-Stock Sizes</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-border">
-                <template v-for="row in productsReport.restock_planner" :key="row.product_id">
-                  <tr
-                    class="cursor-pointer hover:bg-background/60 transition-colors"
-                    :class="expandedProductIds.has(row.product_id) ? 'bg-background/60' : ''"
-                    @click="toggleExpandProduct(row.product_id)"
-                  >
-                    <td class="px-3 py-2.5">
-                      <div class="flex items-center gap-2">
-                        <ChevronDown
-                          :size="14"
-                          class="text-muted-foreground transition-transform duration-150 shrink-0"
-                          :class="{ 'rotate-180 text-primary': expandedProductIds.has(row.product_id) }"
-                        />
-                        <div class="min-w-0">
-                          <div class="font-semibold text-foreground truncate">{{ row.name }}</div>
-                          <div class="text-xs text-muted-foreground">
-                            {{ row.variants_count }} size(s)
-                            <span v-if="row.urgent_sizes_count > 0" class="text-warning-text font-medium"> · {{ row.urgent_sizes_count }} urgent</span>
-                          </div>
-                        </div>
-                      </div>
-                    </td>
-                    <td class="px-3 py-2.5 text-right font-mono font-semibold tabular-nums">{{ row.current_stock }}</td>
-                    <td class="px-3 py-2.5 text-right font-mono text-muted-foreground tabular-nums">{{ row.daily_velocity.toFixed(2) }}</td>
-                    <td class="px-3 py-2.5 text-right font-mono tabular-nums">{{ row.min_days_left !== null ? `${row.min_days_left}d` : '—' }}</td>
-                    <td class="px-3 py-2.5 font-mono text-xs text-muted-foreground">
-                      {{ row.worst_priority === 'order_now' ? 'Today' : (row.min_days_left !== null && row.min_days_left <= productsReport.summary.lead_days + 7 ? `In ${Math.max(0, Math.floor(row.min_days_left - productsReport.summary.lead_days))}d` : '—') }}
-                    </td>
-                    <td class="px-3 py-2.5 text-right font-mono font-semibold tabular-nums">{{ row.suggested_qty_total > 0 ? `+${row.suggested_qty_total}` : '—' }}</td>
-                    <td class="px-3 py-2.5 whitespace-nowrap">
-                      <span class="inline-flex items-center gap-1.5 text-xs font-medium" :class="priorityTextClass(row.worst_priority)">
-                        <span class="w-1.5 h-1.5 rounded-full shrink-0" :class="priorityDotClass(row.worst_priority)" />
-                        {{ priorityLabel(row.worst_priority) }}
-                      </span>
-                    </td>
-                    <td class="px-3 py-2.5 text-right whitespace-nowrap" @click.stop>
-                      <Button
-                        v-if="row.suggested_qty_total > 0"
-                        :variant="row.worst_priority === 'order_now' || row.worst_priority === 'order_soon' ? 'link' : 'ghost'"
-                        size="sm"
-                        class="h-7 px-2 text-xs gap-1"
-                        @click="sendUrgentProductToRestock(row)"
-                      >
-                        <ArrowDownToLine :size="12" />
-                        <span>Restock</span>
-                      </Button>
-                      <Button
-                        v-else
-                        variant="ghost"
-                        size="sm"
-                        class="h-7 px-2 text-xs"
-                        @click="toggleExpandProduct(row.product_id)"
-                      >
-                        {{ expandedProductIds.has(row.product_id) ? 'Hide' : 'Sizes' }}
-                      </Button>
-                    </td>
-                  </tr>
-
-                  <!-- Expanded Size Rows (Naturally sorted S -> 5XL) -->
-                  <template v-if="expandedProductIds.has(row.product_id)">
-                    <tr
-                      v-for="v in row.variants"
-                      :key="v.variant_id"
-                      class="bg-background/70 hover:bg-surface-subtle transition-colors"
-                    >
-                      <td class="px-3 py-2 pl-9">
-                        <div class="flex items-center gap-2">
-                          <span class="font-semibold text-xs text-primary min-w-[36px]">{{ v.label }}</span>
-                          <span class="font-mono text-xs text-muted-foreground">{{ v.sku }}</span>
-                        </div>
-                      </td>
-                      <td class="px-3 py-2 text-right font-mono text-xs font-semibold tabular-nums">{{ v.on_hand }}</td>
-                      <td class="px-3 py-2 text-right font-mono text-xs text-muted-foreground tabular-nums">{{ v.daily_velocity.toFixed(2) }}</td>
-                      <td class="px-3 py-2 text-right font-mono text-xs tabular-nums">{{ v.days_left !== null ? `${v.days_left}d` : '—' }}</td>
-                      <td class="px-3 py-2 font-mono text-xs text-muted-foreground">{{ v.restock_date || '—' }}</td>
-                      <td class="px-3 py-2 text-right font-mono text-xs font-semibold tabular-nums">{{ v.suggested_qty > 0 ? `+${v.suggested_qty}` : '—' }}</td>
-                      <td class="px-3 py-2 whitespace-nowrap">
-                        <span class="inline-flex items-center gap-1.5 text-xs font-medium" :class="priorityTextClass(v.priority)">
-                          <span class="w-1.5 h-1.5 rounded-full shrink-0" :class="priorityDotClass(v.priority)" />
-                          {{ priorityLabel(v.priority) }}
-                        </span>
-                      </td>
-                      <td class="px-3 py-2 text-right whitespace-nowrap">
-                        <Button
-                          v-if="v.suggested_qty > 0"
-                          variant="link"
-                          size="sm"
-                          class="h-6 px-2 text-xs"
-                          @click="sendVariantToRestock(row, v)"
-                        >
-                          +{{ v.suggested_qty }}
-                        </Button>
-                        <span v-else class="text-xs text-muted-foreground">—</span>
-                      </td>
-                    </tr>
-                  </template>
-                </template>
+              <tbody class="divide-y divide-border/70">
+                <tr
+                  v-for="row in filteredRestockRows"
+                  :key="row.product_id"
+                  class="hover:bg-background/60 cursor-pointer transition-colors"
+                  @click="openProductDetail(row)"
+                >
+                  <td class="px-3 py-2.5 whitespace-nowrap">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold" :class="priorityPillClass(row.restock_priority)">
+                      {{ priorityLabel(row.restock_priority) }}
+                    </span>
+                  </td>
+                  <td class="px-3 py-2.5 font-semibold text-foreground">{{ row.name }}</td>
+                  <td class="px-3 py-2.5 font-mono text-xs text-muted-foreground">{{ row.barcode || '—' }}</td>
+                  <td class="px-3 py-2.5 text-right font-mono tabular-nums">{{ row.current_stock }}</td>
+                  <td class="px-3 py-2.5 text-right font-mono tabular-nums">{{ row.recent_sold }}</td>
+                  <td class="px-3 py-2.5 text-right font-mono tabular-nums">{{ row.daily_velocity.toFixed(2) }}</td>
+                  <td class="px-3 py-2.5 text-right font-mono tabular-nums">{{ row.days_left !== null ? `${row.days_left}d` : '—' }}</td>
+                  <td class="px-3 py-2.5 text-right font-mono font-bold tabular-nums">{{ row.suggested_qty_total > 0 ? row.suggested_qty_total : '—' }}</td>
+                  <td class="px-3 py-2.5 text-right font-mono tabular-nums">{{ row.suggested_cost > 0 ? formatMoney(row.suggested_cost) : '—' }}</td>
+                  <td class="px-3 py-2.5 text-xs text-muted-foreground">
+                    {{ row.zero_stock_sizes?.length ? row.zero_stock_sizes.join(', ') : '—' }}
+                  </td>
+                </tr>
               </tbody>
             </table>
           </div>
         </div>
       </template>
     </div>
+
+    <!-- Product Detail & Per-Size Breakdown Dialog -->
+    <Dialog v-model:open="detailDialogOpen">
+      <DialogContent class="max-w-3xl">
+        <DialogHeader>
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              <DialogTitle>{{ selectedDetailProduct?.name }}</DialogTitle>
+              <DialogDescription class="mt-0.5 font-mono text-xs">
+                Barcode: {{ selectedDetailProduct?.barcode || '—' }}
+                · {{ selectedDetailProduct?.category }}
+                · Stock: {{ selectedDetailProduct?.current_stock }}
+              </DialogDescription>
+            </div>
+            <span
+              v-if="selectedDetailProduct"
+              class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold"
+              :class="priorityPillClass(selectedDetailProduct.restock_priority)"
+            >
+              {{ priorityLabel(selectedDetailProduct.restock_priority) }}
+            </span>
+          </div>
+        </DialogHeader>
+
+        <div v-if="selectedDetailProduct" class="space-y-4">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div class="rounded-lg border border-border bg-background/60 p-3">
+              <div class="text-muted-foreground">Sold (Period)</div>
+              <div class="text-base font-bold font-mono mt-0.5">{{ selectedDetailProduct.units_sold }}</div>
+            </div>
+            <div class="rounded-lg border border-border bg-background/60 p-3">
+              <div class="text-muted-foreground">Revenue</div>
+              <div class="text-base font-bold font-mono mt-0.5">{{ formatMoney(selectedDetailProduct.revenue) }}</div>
+            </div>
+            <div class="rounded-lg border border-border bg-background/60 p-3">
+              <div class="text-muted-foreground">Est. Profit</div>
+              <div class="text-base font-bold font-mono text-success-text mt-0.5">{{ formatMoney(selectedDetailProduct.gross_profit) }}</div>
+            </div>
+            <div class="rounded-lg border border-border bg-background/60 p-3">
+              <div class="text-muted-foreground">Suggested Reorder</div>
+              <div class="text-base font-bold font-mono mt-0.5">
+                {{ selectedDetailProduct.suggested_qty_total }}
+                <span class="text-xs font-normal text-muted-foreground">({{ formatMoney(selectedDetailProduct.suggested_cost) }})</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto border border-border rounded-lg max-h-[340px]">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead class="sticky top-0 bg-surface-subtle border-b border-border text-muted-foreground">
+                <tr>
+                  <th class="px-3 py-2">Size</th>
+                  <th class="px-3 py-2 text-right">Stock</th>
+                  <th class="px-3 py-2 text-right">Sold</th>
+                  <th class="px-3 py-2 text-right">Units/Day</th>
+                  <th class="px-3 py-2 text-right">Days Left</th>
+                  <th class="px-3 py-2 text-right">Suggest</th>
+                  <th class="px-3 py-2">Status</th>
+                  <th class="px-3 py-2 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border/70">
+                <tr v-for="v in selectedDetailProduct.variants" :key="v.variant_id" class="hover:bg-background/60">
+                  <td class="px-3 py-2">
+                    <span class="font-bold text-primary">{{ v.label }}</span>
+                    <span class="ml-1.5 font-mono text-muted-foreground">{{ v.sku }}</span>
+                  </td>
+                  <td class="px-3 py-2 text-right font-mono font-semibold">{{ v.on_hand }}</td>
+                  <td class="px-3 py-2 text-right font-mono">{{ v.recent_sold }}</td>
+                  <td class="px-3 py-2 text-right font-mono text-muted-foreground">{{ v.daily_velocity.toFixed(2) }}</td>
+                  <td class="px-3 py-2 text-right font-mono">{{ v.days_left !== null ? `${v.days_left}d` : '—' }}</td>
+                  <td class="px-3 py-2 text-right font-mono font-bold">{{ v.suggested_qty > 0 ? `+${v.suggested_qty}` : '—' }}</td>
+                  <td class="px-3 py-2 whitespace-nowrap">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium" :class="priorityPillClass(v.priority)">
+                      {{ priorityLabel(v.priority) }}
+                    </span>
+                  </td>
+                  <td class="px-3 py-2 text-right">
+                    <Button
+                      variant="link"
+                      size="sm"
+                      class="h-6 px-2 text-xs"
+                      @click="sendVariantToRestock(selectedDetailProduct, v)"
+                    >
+                      Restock
+                    </Button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <DialogFooter class="gap-2">
+          <Button variant="outline" size="sm" @click="detailDialogOpen = false">Close</Button>
+          <Button
+            v-if="selectedDetailProduct"
+            variant="primary"
+            size="sm"
+            class="gap-1.5"
+            @click="sendUrgentProductToRestock(selectedDetailProduct)"
+          >
+            <ArrowDownToLine :size="14" />
+            <span>Queue Restock Intake</span>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>
 </template>
 

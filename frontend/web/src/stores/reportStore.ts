@@ -103,6 +103,7 @@ export interface ProductAnalyticsVariant {
   barcode?: string | null
   on_hand: number
   units_sold: number
+  recent_sold: number
   prev_units_sold: number
   revenue: number
   gross_profit: number
@@ -113,18 +114,25 @@ export interface ProductAnalyticsVariant {
   restock_in_days: number | null
   restock_date: string | null
   suggested_qty: number
-  priority: 'order_now' | 'order_soon' | 'healthy' | 'dead_stock'
+  priority: 'restock_now' | 'plan_ahead' | 'healthy' | 'slow_overstock'
   last_sold_at: string | null
+}
+
+export interface SizeDemandItem {
+  label: string
+  units: number
 }
 
 export interface ProductAnalyticsRow {
   product_id: string
   name: string
+  barcode?: string | null
   category: string
   image_url?: string | null
   variants_count: number
   current_stock: number
   units_sold: number
+  recent_sold: number
   prev_units_sold: number
   growth_pct: number
   trend_status: 'rising' | 'steady' | 'cooling' | 'new'
@@ -133,14 +141,12 @@ export interface ProductAnalyticsRow {
   gross_profit: number
   margin_pct: number
   top_size: string
+  zero_stock_sizes: string[]
   daily_velocity: number
-  min_days_left: number | null
-  urgent_sizes_count: number
-  order_now_sizes: number
-  order_soon_sizes: number
+  days_left: number | null
   suggested_qty_total: number
   suggested_cost: number
-  worst_priority: 'order_now' | 'order_soon' | 'healthy' | 'dead_stock'
+  restock_priority: 'restock_now' | 'plan_ahead' | 'healthy' | 'slow_overstock'
   variants: ProductAnalyticsVariant[]
 }
 
@@ -148,14 +154,18 @@ export interface ProductAnalyticsReport {
   summary: {
     period: string
     window_days: number
+    velocity_days: number
     lead_days: number
     cover_days: number
     date_from: string
     date_to: string
-    order_now_count: number
-    order_soon_count: number
+    velocity_from: string
+    velocity_to: string
+    restock_now_count: number
+    plan_ahead_count: number
+    slow_overstock_count: number
     urgent_products_count: number
-    dead_stock_count: number
+    reorder_budget: number
     total_units_sold: number
     total_revenue: number
     total_gross_profit: number
@@ -163,6 +173,7 @@ export interface ProductAnalyticsReport {
     suggested_total_units: number
     suggested_restock_cost: number
   }
+  size_demand: SizeDemandItem[]
   top_selling: ProductAnalyticsRow[]
   trending: ProductAnalyticsRow[]
   restock_planner: ProductAnalyticsRow[]
@@ -263,7 +274,14 @@ export const useReportStore = defineStore('report', () => {
     }
   }
 
-  async function fetchProductAnalytics(params?: { period?: string; lead_days?: number; cover_days?: number }) {
+  async function fetchProductAnalytics(params?: {
+    period?: string
+    date_from?: string
+    date_to?: string
+    velocity_days?: number
+    lead_days?: number
+    cover_days?: number
+  }) {
     loading.value = true
     error.value = null
     try {

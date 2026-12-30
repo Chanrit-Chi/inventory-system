@@ -1081,7 +1081,10 @@ export async function fetchAnalyticsReport(params?: {
  * GET /api/v1/reports/products
  */
 export async function fetchProductAnalytics(params?: {
-  period?: '7d' | '30d' | '90d' | 'year'
+  period?: 'today' | '7d' | '30d' | '90d' | 'year' | 'custom'
+  date_from?: string
+  date_to?: string
+  velocity_days?: number
   lead_days?: number
   cover_days?: number
 }): Promise<ApiResponse<import('../types').ProductAnalyticsReport>> {

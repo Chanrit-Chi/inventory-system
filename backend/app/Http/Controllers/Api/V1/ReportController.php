@@ -422,39 +422,65 @@ class ReportController extends BaseApiController
     /**
      * GET /api/v1/reports/products
      *
-     * Admin & Super Admin only: returns Top Selling, Trending (vs previous equal period),
-     * and per-product / per-size Restock Planner recommendations.
+     * Admin & Super Admin only: returns Top 25 Selling, Size Demand Breakdown,
+     * Trending (vs previous equal period), and product + per-size Restock Planner.
      */
     public function products(Request $request, BarcodeScannerService $scanner): JsonResponse
     {
         $period = (string) $request->input('period', '30d');
+        $velocityDays = max(1, min(180, (int) $request->input('velocity_days', 30)));
         $leadDays = max(1, min(90, (int) $request->input('lead_days', 7)));
-        $coverDays = max(7, min(120, (int) $request->input('cover_days', 21)));
+        $coverDays = max(7, min(180, (int) $request->input('cover_days', 30)));
 
-        switch ($period) {
-            case '7d':
-                $windowDays = 7;
-                break;
-            case '90d':
-                $windowDays = 90;
-                break;
-            case 'year':
-                $windowDays = max(1, (int) Carbon::now()->startOfYear()->diffInDays(Carbon::now()) + 1);
-                break;
-            case '30d':
-            default:
+        $rawFrom = $request->input('date_from');
+        $rawTo = $request->input('date_to');
+
+        if ($rawFrom && $rawTo) {
+            try {
+                $currentStart = Carbon::parse((string) $rawFrom)->startOfDay();
+                $currentEnd = Carbon::parse((string) $rawTo)->endOfDay();
+                if ($currentStart->gt($currentEnd)) {
+                    [$currentStart, $currentEnd] = [$currentEnd->copy()->startOfDay(), $currentStart->copy()->endOfDay()];
+                }
+                $period = 'custom';
+            } catch (\Throwable) {
+                $currentEnd = Carbon::now()->endOfDay();
+                $currentStart = Carbon::now()->subDays(29)->startOfDay();
                 $period = '30d';
-                $windowDays = 30;
-                break;
+            }
+        } else {
+            switch ($period) {
+                case 'today':
+                    $days = 1;
+                    break;
+                case '7d':
+                    $days = 7;
+                    break;
+                case '90d':
+                    $days = 90;
+                    break;
+                case 'year':
+                    $days = max(1, (int) Carbon::now()->startOfYear()->diffInDays(Carbon::now()) + 1);
+                    break;
+                case '30d':
+                default:
+                    $period = '30d';
+                    $days = 30;
+                    break;
+            }
+            $currentEnd = Carbon::now()->endOfDay();
+            $currentStart = Carbon::now()->subDays($days - 1)->startOfDay();
         }
 
-        $currentStart = Carbon::now()->subDays($windowDays - 1)->startOfDay();
-        $currentEnd = Carbon::now()->endOfDay();
+        $reportWindowDays = max(1, (int) $currentStart->copy()->startOfDay()->diffInDays($currentEnd->copy()->startOfDay()) + 1);
         $prevEnd = $currentStart->copy()->subSecond();
-        $prevStart = $currentStart->copy()->subDays($windowDays)->startOfDay();
-        $deadCutoff = Carbon::now()->subDays(60)->startOfDay();
+        $prevStart = $currentStart->copy()->subDays($reportWindowDays)->startOfDay();
 
-        // 1. Aggregate completed order items in current & previous periods (PostgreSQL + SQLite safe)
+        // Independent velocity lookback window ending on referenceEndDate (date_to)
+        $velocityEnd = $currentEnd->copy()->endOfDay();
+        $velocityStart = $velocityEnd->copy()->subDays($velocityDays - 1)->startOfDay();
+
+        // 1. Aggregate completed order items for report window, previous window, and velocity window
         $currentItems = OrderItem::query()
             ->join('orders', 'order_items.order_id', '=', 'orders.id')
             ->leftJoin('product_variants', 'order_items.variant_id', '=', 'product_variants.id')
@@ -484,7 +510,18 @@ class ReportController extends BaseApiController
             ])
             ->get();
 
-        // Last sold timestamp per variant (for 60-day dead-stock check)
+        $velocityItems = OrderItem::query()
+            ->join('orders', 'order_items.order_id', '=', 'orders.id')
+            ->where('orders.created_at', '>=', $velocityStart)
+            ->where('orders.created_at', '<=', $velocityEnd)
+            ->whereRaw("UPPER(TRIM(orders.status)) = 'COMPLETED'")
+            ->whereNotNull('order_items.variant_id')
+            ->select([
+                'order_items.variant_id',
+                'order_items.quantity',
+            ])
+            ->get();
+
         $lastSoldRows = OrderItem::query()
             ->join('orders', 'order_items.order_id', '=', 'orders.id')
             ->whereRaw("UPPER(TRIM(orders.status)) = 'COMPLETED'")
@@ -521,7 +558,13 @@ class ReportController extends BaseApiController
             $variantPrev[$vid] = ($variantPrev[$vid] ?? 0) + (int) $row->quantity;
         }
 
-        // 2. Load active products + active variants with attributes for natural size sorting
+        $variantVelocity = [];
+        foreach ($velocityItems as $row) {
+            $vid = (string) $row->variant_id;
+            $variantVelocity[$vid] = ($variantVelocity[$vid] ?? 0) + (int) $row->quantity;
+        }
+
+        // 2. Load active products (exclude descriptions containing 'no long') + active variants
         $products = Product::query()
             ->whereNull('deleted_at')
             ->where('is_active', true)
@@ -529,20 +572,41 @@ class ReportController extends BaseApiController
                 'category',
                 'variants' => fn ($q) => $q->whereNull('deleted_at')->where('is_active', true)->with('attributeValues.attribute'),
             ])
-            ->get();
+            ->get()
+            ->reject(fn (Product $p) => stripos((string) ($p->description ?? ''), 'no long') !== false);
 
         $priorityRank = [
-            'order_now' => 0,
-            'order_soon' => 1,
+            'restock_now' => 0,
+            'plan_ahead' => 1,
             'healthy' => 2,
-            'dead_stock' => 3,
+            'slow_overstock' => 3,
         ];
 
+        // Natural size sort order for Size Demand Breakdown & Zero-Stock Sizes
+        $naturalSizeOrder = [
+            'XXXS' => 1, '3XS' => 1, 'XXS' => 2, '2XS' => 2, 'XS' => 3,
+            'S' => 10, 'M' => 20, 'L' => 30, 'XL' => 40,
+            '2XL' => 50, 'XXL' => 50, '3XL' => 60, 'XXXL' => 60,
+            '4XL' => 70, '5XL' => 80, '6XL' => 90, '7XL' => 100,
+            'FREE' => 200, 'FREESIZE' => 200, 'OS' => 200,
+        ];
+        $sizeRank = function (string $label) use ($naturalSizeOrder): int {
+            $upper = strtoupper(trim($label));
+            if (isset($naturalSizeOrder[$upper])) {
+                return $naturalSizeOrder[$upper];
+            }
+            if (is_numeric($upper)) {
+                return 300 + (int) $upper;
+            }
+            return 900;
+        };
+
         $productRows = [];
-        $orderNowSkuCount = 0;
-        $orderSoonSkuCount = 0;
-        $deadStockSkuCount = 0;
-        $urgentProductsCount = 0;
+        $sizeDemandMap = [];
+        $restockNowCount = 0;
+        $planAheadCount = 0;
+        $slowOverstockCount = 0;
+        $reorderBudget = 0.0;
         $totalUnitsSold = 0;
         $totalRevenue = 0.0;
         $totalCogs = 0.0;
@@ -557,17 +621,14 @@ class ReportController extends BaseApiController
 
             $pUnits = 0;
             $pPrevUnits = 0;
+            $pRecentUnits = 0;
             $pRevenue = 0.0;
             $pCogs = 0.0;
             $pOnHand = 0;
-            $pSuggestedQty = 0;
-            $pSuggestedCost = 0.0;
-            $pUrgentSizes = 0;
-            $pOrderNowSizes = 0;
-            $pOrderSoonSizes = 0;
-            $pDeadSizes = 0;
-            $pWorstPriority = 'healthy';
-            $pMinDaysLeft = null;
+            $pSuggestedCostBase = 0.0;
+            $pCostWeightUnits = 0;
+            $pFirstBarcode = null;
+            $zeroStockSizes = [];
             $topSizeLabel = '—';
             $topSizeUnits = 0;
             $variantBreakdowns = [];
@@ -578,45 +639,40 @@ class ReportController extends BaseApiController
                 $unitCost = (float) ($v->cost_price ?? $v->cost_price_override ?? $p->cost_price ?? $p->purchase_price ?? 0);
                 $unitPrice = (float) ($v->selling_price ?? $v->selling_price_override ?? $p->selling_price ?? 0);
 
+                if (!$pFirstBarcode && !empty($v->barcode)) {
+                    $pFirstBarcode = (string) $v->barcode;
+                }
+
                 $cur = $variantCurrent[$vid] ?? ['units' => 0, 'revenue' => 0.0, 'cogs' => 0.0];
                 $vUnits = $cur['units'];
                 $vPrev = $variantPrev[$vid] ?? 0;
+                $vRecent = $variantVelocity[$vid] ?? 0;
                 $vRev = $cur['revenue'];
                 $vCogs = $cur['cogs'];
                 $vProfit = $vRev - $vCogs;
 
-                $dailyVelocity = $vUnits > 0 ? round($vUnits / $windowDays, 3) : 0.0;
-                $daysLeft = $dailyVelocity > 0 ? round($onHand / $dailyVelocity, 1) : null;
-                $restockInDays = $daysLeft !== null ? (int) floor($daysLeft - $leadDays) : null;
-                $restockDate = $restockInDays !== null
-                    ? Carbon::today()->addDays(max(0, $restockInDays))->format('Y-m-d')
+                $vRawRate = $vRecent / $velocityDays;
+                $vDailyVelocity = $vRecent > 0 ? round($vRawRate, 3) : 0.0;
+                $vDaysLeft = $vRawRate > 0 ? (int) round($onHand / $vRawRate) : null;
+                $vRestockInDays = $vDaysLeft !== null ? max(0, $vDaysLeft - $leadDays) : null;
+                $vRestockDate = $vRestockInDays !== null
+                    ? Carbon::today()->addDays($vRestockInDays)->format('Y-m-d')
                     : null;
-                $suggestedQty = $dailyVelocity > 0
-                    ? max(0, (int) ceil(($dailyVelocity * ($leadDays + $coverDays)) - $onHand))
+                $vSuggestedQty = $vRawRate > 0
+                    ? max(0, (int) ceil(($vRawRate * ($leadDays + $coverDays)) - $onHand))
                     : 0;
 
-                $lastSold = $lastSoldMap[$vid] ?? null;
-                $isDead = ($onHand > 0) && ($vUnits === 0) && (!$lastSold || $lastSold->lt($deadCutoff));
-
-                if ($dailyVelocity > 0 && $daysLeft !== null && $daysLeft <= $leadDays) {
-                    $vPriority = 'order_now';
-                    $orderNowSkuCount++;
-                    $pOrderNowSizes++;
-                    $pUrgentSizes++;
-                } elseif ($dailyVelocity > 0 && $daysLeft !== null && $daysLeft <= ($leadDays + 7)) {
-                    $vPriority = 'order_soon';
-                    $orderSoonSkuCount++;
-                    $pOrderSoonSizes++;
-                    $pUrgentSizes++;
-                } elseif ($isDead) {
-                    $vPriority = 'dead_stock';
-                    $deadStockSkuCount++;
-                    $pDeadSizes++;
+                // Variant-level status (same exact priority rules)
+                if ($vRecent === 0 && $onHand > 10) {
+                    $vPriority = 'slow_overstock';
+                } elseif ($vRawRate > 0 && ($onHand <= 0 || ($vDaysLeft !== null && $vDaysLeft <= $leadDays))) {
+                    $vPriority = 'restock_now';
+                } elseif (($vRawRate > 0 && $onHand <= ($vRawRate * ($leadDays + 7))) || ($onHand <= 3 && $vRecent > 0)) {
+                    $vPriority = 'plan_ahead';
                 } else {
                     $vPriority = 'healthy';
                 }
 
-                // Determine readable size / option label
                 $attrLabels = [];
                 if ($v->relationLoaded('attributeValues')) {
                     foreach ($v->attributeValues as $av) {
@@ -628,6 +684,14 @@ class ReportController extends BaseApiController
                 }
                 $sizeLabel = !empty($attrLabels) ? implode(' / ', $attrLabels) : ($v->name ?: $v->sku);
 
+                if ($onHand <= 0 && !in_array($sizeLabel, $zeroStockSizes, true)) {
+                    $zeroStockSizes[] = $sizeLabel;
+                }
+
+                if ($vUnits > 0) {
+                    $sizeDemandMap[$sizeLabel] = ($sizeDemandMap[$sizeLabel] ?? 0) + $vUnits;
+                }
+
                 if ($vUnits > $topSizeUnits) {
                     $topSizeUnits = $vUnits;
                     $topSizeLabel = $sizeLabel;
@@ -635,19 +699,16 @@ class ReportController extends BaseApiController
 
                 $pUnits += $vUnits;
                 $pPrevUnits += $vPrev;
+                $pRecentUnits += $vRecent;
                 $pRevenue += $vRev;
                 $pCogs += $vCogs;
                 $pOnHand += $onHand;
-                $pSuggestedQty += $suggestedQty;
-                $pSuggestedCost += $suggestedQty * $unitCost;
-
-                if ($daysLeft !== null && ($pMinDaysLeft === null || $daysLeft < $pMinDaysLeft)) {
-                    $pMinDaysLeft = $daysLeft;
+                if ($unitCost > 0) {
+                    $pSuggestedCostBase += $unitCost;
+                    $pCostWeightUnits++;
                 }
 
-                if ($priorityRank[$vPriority] < $priorityRank[$pWorstPriority]) {
-                    $pWorstPriority = $vPriority;
-                }
+                $lastSold = $lastSoldMap[$vid] ?? null;
 
                 $variantBreakdowns[] = [
                     'variant_id'      => $vid,
@@ -656,28 +717,47 @@ class ReportController extends BaseApiController
                     'barcode'         => $v->barcode,
                     'on_hand'         => $onHand,
                     'units_sold'      => $vUnits,
+                    'recent_sold'     => $vRecent,
                     'prev_units_sold' => $vPrev,
                     'revenue'         => (float) round($vRev, 2),
                     'gross_profit'    => (float) round($vProfit, 2),
                     'unit_cost'       => (float) round($unitCost, 2),
                     'unit_price'      => (float) round($unitPrice, 2),
-                    'daily_velocity'  => $dailyVelocity,
-                    'days_left'       => $daysLeft,
-                    'restock_in_days' => $restockInDays,
-                    'restock_date'    => $restockDate,
-                    'suggested_qty'   => $suggestedQty,
+                    'daily_velocity'  => $vDailyVelocity,
+                    'days_left'       => $vDaysLeft,
+                    'restock_in_days' => $vRestockInDays,
+                    'restock_date'    => $vRestockDate,
+                    'suggested_qty'   => $vSuggestedQty,
                     'priority'        => $vPriority,
                     'last_sold_at'    => $lastSold ? $lastSold->format('Y-m-d') : null,
                 ];
             }
 
-            // If all variants are dead_stock, product priority is dead_stock
-            if ($pOrderNowSizes === 0 && $pOrderSoonSizes === 0 && $pDeadSizes === count($sortedVariants) && $pDeadSizes > 0) {
-                $pWorstPriority = 'dead_stock';
-            }
+            // Product-level Restock Formula (exact match to Google Sheets Apps Script)
+            $pRawRate = $pRecentUnits / $velocityDays;
+            $pDailyRate = $pRecentUnits > 0 ? round($pRawRate, 3) : 0.0;
+            $pDaysLeft = $pRawRate > 0 ? (int) round($pOnHand / $pRawRate) : null;
+            $pSuggestedQty = $pRawRate > 0
+                ? max(0, (int) ceil(($pRawRate * ($leadDays + $coverDays)) - $pOnHand))
+                : 0;
+            $avgUnitCost = $pCostWeightUnits > 0
+                ? ($pSuggestedCostBase / $pCostWeightUnits)
+                : (float) ($p->cost_price ?? $p->purchase_price ?? 0);
+            $pSuggestedCost = $pSuggestedQty * $avgUnitCost;
 
-            if ($pUrgentSizes > 0) {
-                $urgentProductsCount++;
+            if ($pRecentUnits === 0 && $pOnHand > 10) {
+                $pPriority = 'slow_overstock';
+                $slowOverstockCount++;
+            } elseif ($pRawRate > 0 && ($pOnHand <= 0 || ($pDaysLeft !== null && $pDaysLeft <= $leadDays))) {
+                $pPriority = 'restock_now';
+                $restockNowCount++;
+                $reorderBudget += $pSuggestedCost;
+            } elseif (($pRawRate > 0 && $pOnHand <= ($pRawRate * ($leadDays + 7))) || ($pOnHand <= 3 && $pRecentUnits > 0)) {
+                $pPriority = 'plan_ahead';
+                $planAheadCount++;
+                $reorderBudget += $pSuggestedCost;
+            } else {
+                $pPriority = 'healthy';
             }
 
             $pProfit = $pRevenue - $pCogs;
@@ -705,11 +785,13 @@ class ReportController extends BaseApiController
             $productRows[] = [
                 'product_id'          => (string) $p->id,
                 'name'                => $p->name,
+                'barcode'             => $p->barcode ?: $pFirstBarcode,
                 'category'            => $p->category?->name ?? 'Uncategorized',
                 'image_url'           => $p->image_url,
                 'variants_count'      => count($variantBreakdowns),
                 'current_stock'       => $pOnHand,
                 'units_sold'          => $pUnits,
+                'recent_sold'         => $pRecentUnits,
                 'prev_units_sold'     => $pPrevUnits,
                 'growth_pct'          => $growthPct,
                 'trend_status'        => $trendStatus,
@@ -718,17 +800,26 @@ class ReportController extends BaseApiController
                 'gross_profit'        => (float) round($pProfit, 2),
                 'margin_pct'          => $pMarginPct,
                 'top_size'            => $topSizeLabel,
-                'daily_velocity'      => (float) round($pUnits / $windowDays, 3),
-                'min_days_left'       => $pMinDaysLeft,
-                'urgent_sizes_count'  => $pUrgentSizes,
-                'order_now_sizes'     => $pOrderNowSizes,
-                'order_soon_sizes'    => $pOrderSoonSizes,
+                'zero_stock_sizes'    => $zeroStockSizes,
+                'daily_velocity'      => $pDailyRate,
+                'days_left'           => $pDaysLeft,
                 'suggested_qty_total' => $pSuggestedQty,
                 'suggested_cost'      => (float) round($pSuggestedCost, 2),
-                'worst_priority'      => $pWorstPriority,
+                'restock_priority'    => $pPriority,
                 'variants'            => $variantBreakdowns,
             ];
         }
+
+        // Sort Size Demand Breakdown naturally (S -> 5XL)
+        $sizeDemand = [];
+        foreach ($sizeDemandMap as $label => $units) {
+            $sizeDemand[] = ['label' => (string) $label, 'units' => (int) $units];
+        }
+        usort($sizeDemand, function ($a, $b) use ($sizeRank) {
+            $ra = $sizeRank($a['label']);
+            $rb = $sizeRank($b['label']);
+            return $ra !== $rb ? $ra <=> $rb : strcasecmp($a['label'], $b['label']);
+        });
 
         $topSelling = $productRows;
         usort($topSelling, fn ($a, $b) => $b['units_sold'] <=> $a['units_sold'] ?: $b['revenue'] <=> $a['revenue']);
@@ -738,11 +829,11 @@ class ReportController extends BaseApiController
 
         $restockPlanner = $productRows;
         usort($restockPlanner, function ($a, $b) use ($priorityRank) {
-            $pa = $priorityRank[$a['worst_priority']] ?? 2;
-            $pb = $priorityRank[$b['worst_priority']] ?? 2;
+            $pa = $priorityRank[$a['restock_priority']] ?? 2;
+            $pb = $priorityRank[$b['restock_priority']] ?? 2;
             if ($pa !== $pb) return $pa <=> $pb;
-            $da = $a['min_days_left'] ?? 99999;
-            $db = $b['min_days_left'] ?? 99999;
+            $da = $a['days_left'] ?? 99999;
+            $db = $b['days_left'] ?? 99999;
             return $da <=> $db ?: $b['suggested_qty_total'] <=> $a['suggested_qty_total'];
         });
 
@@ -752,15 +843,19 @@ class ReportController extends BaseApiController
         return $this->successResponse([
             'summary' => [
                 'period'                 => $period,
-                'window_days'            => $windowDays,
+                'window_days'            => $reportWindowDays,
+                'velocity_days'          => $velocityDays,
                 'lead_days'              => $leadDays,
                 'cover_days'             => $coverDays,
                 'date_from'              => $currentStart->format('Y-m-d'),
                 'date_to'                => $currentEnd->format('Y-m-d'),
-                'order_now_count'        => $orderNowSkuCount,
-                'order_soon_count'       => $orderSoonSkuCount,
-                'urgent_products_count'  => $urgentProductsCount,
-                'dead_stock_count'       => $deadStockSkuCount,
+                'velocity_from'          => $velocityStart->format('Y-m-d'),
+                'velocity_to'            => $velocityEnd->format('Y-m-d'),
+                'restock_now_count'      => $restockNowCount,
+                'plan_ahead_count'       => $planAheadCount,
+                'slow_overstock_count'   => $slowOverstockCount,
+                'urgent_products_count'  => $restockNowCount + $planAheadCount,
+                'reorder_budget'         => (float) round($reorderBudget, 2),
                 'total_units_sold'       => $totalUnitsSold,
                 'total_revenue'          => (float) round($totalRevenue, 2),
                 'total_gross_profit'     => (float) round($totalGrossProfit, 2),
@@ -768,8 +863,9 @@ class ReportController extends BaseApiController
                 'suggested_total_units'  => $suggestedTotalUnits,
                 'suggested_restock_cost' => (float) round($suggestedRestockCost, 2),
             ],
-            'top_selling'     => array_slice($topSelling, 0, 50),
-            'trending'        => array_slice($trending, 0, 50),
+            'size_demand'     => $sizeDemand,
+            'top_selling'     => array_slice($topSelling, 0, 25),
+            'trending'        => array_slice($trending, 0, 25),
             'restock_planner' => $restockPlanner,
         ]);
     }

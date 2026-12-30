@@ -193,10 +193,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const fetchOrderSoonCount = useCallback(async () => {
     if (!canSeeProductAnalytics) return
     try {
-      const res = await fetchProductAnalytics({ period: '30d', lead_days: 7, cover_days: 21 })
+      const res = await fetchProductAnalytics({ period: '30d', velocity_days: 30, lead_days: 7, cover_days: 30 })
       if (res?.data?.summary) {
         setOrderSoonCount(
-          (res.data.summary.order_now_count || 0) + (res.data.summary.order_soon_count || 0)
+          (res.data.summary.restock_now_count || 0) + (res.data.summary.plan_ahead_count || 0)
         )
       }
     } catch {
@@ -326,8 +326,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
             <Ionicons name="time-outline" size={16} color="#B45309" />
             <Text style={{ fontSize: 12.5, color: '#92400E', fontWeight: '700' }}>
-              Order Soon ({orderSoonCount})
-              <Text style={{ fontWeight: '500' }}> sizes running low by sales speed</Text>
+              Restock Now ({orderSoonCount})
+              <Text style={{ fontWeight: '500' }}> products need attention</Text>
             </Text>
           </View>
           <Ionicons name="arrow-forward" size={14} color="#B45309" />

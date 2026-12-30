@@ -426,11 +426,11 @@ async function loadStats() {
 
     if (canSeeProductAnalytics.value) {
       try {
-        const repRes = await api.get('/reports/products', { params: { period: '30d', lead_days: 7, cover_days: 21 } })
+        const repRes = await api.get('/reports/products', { params: { period: '30d', velocity_days: 30, lead_days: 7, cover_days: 30 } })
         const repSummary = repRes.data?.data?.summary
         if (repSummary) {
-          orderNowCount.value = Number(repSummary.order_now_count || 0)
-          orderSoonCount.value = Number(repSummary.order_soon_count || 0)
+          orderNowCount.value = Number(repSummary.restock_now_count || 0)
+          orderSoonCount.value = Number(repSummary.plan_ahead_count || 0)
         }
       } catch {
         // Optional shortcut
@@ -529,11 +529,11 @@ onMounted(loadStats)
         <div class="flex items-center gap-2 flex-wrap">
           <RouterLink
             v-if="canSeeProductAnalytics && (orderNowCount + orderSoonCount) > 0"
-            to="/reports?tab=products&sub=restock"
+            to="/reports?tab=restock"
           >
             <Button variant="secondary" size="sm" class="gap-1.5 border-warning-border bg-warning-bg/60 text-warning-text hover:bg-warning-bg">
               <AlertTriangle :size="14" />
-              <span class="tabular-nums">Order Soon ({{ orderNowCount + orderSoonCount }})</span>
+              <span class="tabular-nums">Restock Now ({{ orderNowCount + orderSoonCount }})</span>
             </Button>
           </RouterLink>
           <Button
