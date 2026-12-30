@@ -892,48 +892,45 @@ function fmtMoney(amount: number): string {
 
                   <!-- Intake Quantity with Stepper Helpers -->
                   <TableCell>
-                    <div class="flex items-center justify-center gap-1">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        class="h-7 w-7 p-0 text-muted-foreground hover:text-foreground cursor-pointer"
-                        title="Minus 1"
-                        @click="restockStore.quickAdjustQty(item.tempId, -1)"
-                      >
-                        <Minus :size="12" />
-                      </Button>
+                    <div class="flex items-center justify-center gap-1.5">
+                      <div class="inline-flex items-center rounded-lg border border-border bg-surface overflow-hidden shrink-0">
+                        <button
+                          type="button"
+                          class="h-7 w-7 shrink-0 flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                          title="Minus 1"
+                          @click="restockStore.quickAdjustQty(item.tempId, -1)"
+                        >
+                          <Minus :size="12" />
+                        </button>
 
-                      <Input
-                        :id="`qty-input-${item.tempId}`"
-                        type="number"
-                        min="1"
-                        :model-value="item.quantity"
-                        class="h-7 w-16 bg-surface text-xs font-mono font-bold text-center"
-                        @change="restockStore.updateItemQty(item.tempId, parseInt(($event.target as HTMLInputElement).value) || 1)"
-                      />
+                        <input
+                          :id="`qty-input-${item.tempId}`"
+                          type="text"
+                          inputmode="numeric"
+                          pattern="[0-9]*"
+                          :value="item.quantity"
+                          class="h-7 w-12 shrink-0 border-x border-border bg-transparent text-xs font-mono font-bold text-center text-foreground tabular-nums focus:outline-none focus:bg-card"
+                          @change="restockStore.updateItemQty(item.tempId, parseInt(($event.target as HTMLInputElement).value, 10) || 1)"
+                        />
 
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        class="h-7 w-7 p-0 text-muted-foreground hover:text-foreground cursor-pointer"
-                        title="Plus 1"
-                        @click="restockStore.quickAdjustQty(item.tempId, 1)"
-                      >
-                        <Plus :size="12" />
-                      </Button>
+                        <button
+                          type="button"
+                          class="h-7 w-7 shrink-0 flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                          title="Plus 1"
+                          @click="restockStore.quickAdjustQty(item.tempId, 1)"
+                        >
+                          <Plus :size="12" />
+                        </button>
+                      </div>
 
-                      <Button
+                      <button
                         type="button"
-                        variant="ghost"
-                        size="sm"
-                        class="h-7 px-1.5 text-xs font-mono text-muted-foreground hover:text-primary hover:bg-primary/10 cursor-pointer"
+                        class="h-7 px-2 shrink-0 rounded-lg border border-border/70 bg-muted/40 text-xs font-mono font-medium text-muted-foreground hover:text-primary hover:border-primary/40 hover:bg-primary/10 transition-colors cursor-pointer"
                         title="Add 5"
                         @click="restockStore.quickAdjustQty(item.tempId, 5)"
                       >
                         +5
-                      </Button>
+                      </button>
                     </div>
                   </TableCell>
 

@@ -106,8 +106,6 @@ function handleRestockProduct(product: Product) {
   for (const v of targets) {
     const cost = parseFloat(String(v.cost_price || product.purchase_price || product.cost_price || 0)) || 0
     const selling = parseFloat(String(v.selling_price || 0)) || undefined
-    const needed = Math.max(1, (v.reorder_level || 0) - (v.quantity_on_hand || 0) + 5)
-
     restockStore.addItem({
       variant_id: v.id,
       product_id: product.id,
@@ -115,7 +113,7 @@ function handleRestockProduct(product: Product) {
       sku: v.sku || 'SKU',
       product_name: targets.length > 1 ? `${product.name} (${v.sku})` : product.name,
       scanned_barcode: v.barcode || null,
-      quantity: needed,
+      quantity: 1,
       unit_cost: cost,
       selling_price: selling,
       current_stock: v.quantity_on_hand ?? 0,
@@ -133,8 +131,6 @@ function handleRestockVariant(product: Product, v: Variant) {
 
   const cost = parseFloat(String(v.cost_price || product.purchase_price || product.cost_price || 0)) || 0
   const selling = parseFloat(String(v.selling_price || 0)) || undefined
-  const needed = Math.max(1, (v.reorder_level || 0) - (v.quantity_on_hand || 0) + 5)
-
   restockStore.addItem({
     variant_id: v.id,
     product_id: product.id,
@@ -142,7 +138,7 @@ function handleRestockVariant(product: Product, v: Variant) {
     sku: v.sku || 'SKU',
     product_name: `${product.name} (${v.sku})`,
     scanned_barcode: v.barcode || null,
-    quantity: needed,
+    quantity: 1,
     unit_cost: cost,
     selling_price: selling,
     current_stock: v.quantity_on_hand ?? 0,

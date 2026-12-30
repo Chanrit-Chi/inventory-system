@@ -3,12 +3,15 @@ import {
   ScrollView,
   RefreshControl,
   Alert,
+  TouchableOpacity,
+  View,
+  Text,
 } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useIsFocused } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { tokens } from '../theme/tokens'
-import { getDashboardSummary, fetchMyPerformance } from '../api/endpoints'
+import { getDashboardSummary, fetchMyPerformance, fetchProductAnalytics } from '../api/endpoints'
 import { usePermissions } from '../hooks/usePermissions'
 import { useAuth } from '../context/AuthContext'
 import { StaffDetailModal } from '../components/StaffDetailModal'
@@ -27,6 +30,7 @@ export interface HomeScreenProps {
   onNavigate: (tab: TabType) => void
   onOpenStockIn?: () => void
   onOpenStockAdjustment?: () => void
+  onOpenReportsProducts?: (subTab?: 'top' | 'trending' | 'restock') => void
   onSelectOrder?: (order: Order) => void
   storeName?: string
   staffName?: string
@@ -36,12 +40,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onNavigate,
   onOpenStockIn,
   onOpenStockAdjustment,
+  onOpenReportsProducts,
 }) => {
   const { can, canAccessTab } = usePermissions()
   const { currentUser } = useAuth()
   const isFocused = useIsFocused()
   const [summary, setSummary] = useState<DashboardSummary | null>(null)
   const [dashboardError, setDashboardError] = useState<string | null>(null)
+  const [orderSoonCount, setOrderSoonCount] = useState<number>(0)
   const [myPerformance, setMyPerformance] = useState<StaffPerformance | null>(null)
   const [myPerfPeriod, setMyPerfPeriod] = useState<'today' | '7d' | 'month'>('today')
   const [myPerfModalOpen, setMyPerfModalOpen] = useState(false)
@@ -54,6 +60,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       currentUser?.role === 'ADMIN' ||
       currentUser?.role === 'SUPER_ADMIN' ||
       currentUser?.role === 'MANAGER'
+    )
+  }, [currentUser?.role, can])
+
+  const canSeeProductAnalytics = useMemo(() => {
+    return (
+      currentUser?.role === 'ADMIN' ||
+      currentUser?.role === 'SUPER_ADMIN' ||
+      Boolean(can('reports:products'))
     )
   }, [currentUser?.role, can])
 
@@ -176,14 +190,31 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     }
   }, [])
 
+  const fetchOrderSoonCount = useCallback(async () => {
+    if (!canSeeProductAnalytics) return
+    try {
+      const res = await fetchProductAnalytics({ period: '30d', lead_days: 7, cover_days: 21 })
+      if (res?.data?.summary) {
+        setOrderSoonCount(
+          (res.data.summary.order_now_count || 0) + (res.data.summary.order_soon_count || 0)
+        )
+      }
+    } catch {
+      // Non-blocking shortcut
+    }
+  }, [canSeeProductAnalytics])
+
   useEffect(() => {
     if (isFocused) {
       if (canViewFinancials) {
         fetchDashboardData()
       }
+      if (canSeeProductAnalytics) {
+        fetchOrderSoonCount()
+      }
       fetchMyPerformanceData(myPerfPeriod)
     }
-  }, [isFocused, myPerfPeriod, canViewFinancials, fetchDashboardData, fetchMyPerformanceData])
+  }, [isFocused, myPerfPeriod, canViewFinancials, canSeeProductAnalytics, fetchDashboardData, fetchOrderSoonCount, fetchMyPerformanceData])
 
   const handleLowStockPress = useCallback(() => {
     if (can('products:read')) {
@@ -206,8 +237,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     if (canViewFinancials) {
       tasks.push(fetchDashboardData())
     }
+    if (canSeeProductAnalytics) {
+      tasks.push(fetchOrderSoonCount())
+    }
     await Promise.all(tasks)
-  }, [myPerfPeriod, canViewFinancials, fetchDashboardData, fetchMyPerformanceData])
+  }, [myPerfPeriod, canViewFinancials, canSeeProductAnalytics, fetchDashboardData, fetchOrderSoonCount, fetchMyPerformanceData])
 
   return (
     <ScrollView
@@ -264,6 +298,41 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         canReadProducts={Boolean(can('products:read'))}
         onPress={handleLowStockPress}
       />
+
+      {/* Admin-Only Demand-Based Restock Shortcut */}
+      {Boolean(canSeeProductAnalytics && orderSoonCount > 0) && (
+        <TouchableOpacity
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            backgroundColor: '#FEF3C7',
+            borderColor: '#FDE68A',
+            borderWidth: 1,
+            borderRadius: 14,
+            paddingHorizontal: 12,
+            paddingVertical: 10,
+            marginBottom: 10,
+          }}
+          onPress={() => {
+            if (onOpenReportsProducts) {
+              onOpenReportsProducts('restock')
+            } else {
+              onNavigate('reports')
+            }
+          }}
+          activeOpacity={0.85}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+            <Ionicons name="time-outline" size={16} color="#B45309" />
+            <Text style={{ fontSize: 12.5, color: '#92400E', fontWeight: '700' }}>
+              Order Soon ({orderSoonCount})
+              <Text style={{ fontWeight: '500' }}> sizes running low by sales speed</Text>
+            </Text>
+          </View>
+          <Ionicons name="arrow-forward" size={14} color="#B45309" />
+        </TouchableOpacity>
+      )}
 
       {/* Quick Operations Grid */}
       <QuickOperationsGrid

@@ -129,6 +129,11 @@ export const QuotationsScreen: React.FC<QuotationsScreenProps> = ({
     setScannerOpen,
     loading: isScanning,
     handleScanCode: handleScanBarcodeForQuotation,
+    suggestions: scanSuggestions,
+    suggestionsQuery: scanSuggestionsQuery,
+    selectSuggestion: selectScanSuggestion,
+    clearSuggestions: clearScanSuggestions,
+    lastFeedback: scanFeedback,
   } = useBarcodeScan({
     mode: 'custom',
     blockInactive: true,
@@ -575,11 +580,19 @@ export const QuotationsScreen: React.FC<QuotationsScreenProps> = ({
       {/* Barcode Camera Scanner Modal */}
       <CameraScannerModal
         visible={scannerOpen}
-        onClose={() => setScannerOpen(false)}
+        onClose={() => {
+          clearScanSuggestions()
+          setScannerOpen(false)
+        }}
         onScanCode={async (code) => {
-          await handleScanBarcodeForQuotation(code)
+          return await handleScanBarcodeForQuotation(code)
         }}
         isLoading={isScanning}
+        feedback={scanFeedback}
+        suggestions={scanSuggestions}
+        suggestionsQuery={scanSuggestionsQuery}
+        onSelectSuggestion={selectScanSuggestion}
+        onDismissSuggestions={clearScanSuggestions}
       />
 
       {/* Product Catalog Selection Modal */}

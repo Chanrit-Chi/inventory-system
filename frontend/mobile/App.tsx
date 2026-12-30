@@ -120,7 +120,7 @@ export default function App() {
 
 import { NavigationContainer } from '@react-navigation/native'
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
-import { AppProvider, useAppActions } from './src/context/AppContext'
+import { AppProvider, useAppActions, ReportsRouteTarget } from './src/context/AppContext'
 
 const Tab = createBottomTabNavigator()
 
@@ -176,6 +176,11 @@ const ScreenWrapper = React.memo(({ ScreenComponent }: { ScreenComponent: any })
       onOpenPurchaseOrder={actions.onOpenPurchaseOrder}
       onOpenPurchaseOrders={actions.onOpenPurchaseOrders}
       initialSubTab={actions.productsSubTab}
+      reportsRouteTarget={actions.reportsRouteTarget}
+      onOpenReportsProducts={(subTab: 'top' | 'trending' | 'restock' = 'restock') => {
+        actions.onOpenReportsProducts?.(subTab)
+        navigation.navigate('reports')
+      }}
       onOpenScanner={actions.onOpenScanner}
       onSelectOrder={actions.onSelectOrder}
       onConvertQuoteToCart={actions.onConvertQuoteToCart}
@@ -450,6 +455,13 @@ function AppShell() {
   const [productsSubTab, setProductsSubTab] = useState<'catalog' | 'movements' | 'purchaseOrders'>(
     'catalog'
   )
+  const [reportsRouteTarget, setReportsRouteTarget] = useState<ReportsRouteTarget | null>(null)
+  const handleOpenReportsProducts = useCallback(
+    (subTab: 'top' | 'trending' | 'restock' = 'restock') => {
+      setReportsRouteTarget({ tab: 'products', subTab, nonce: Date.now() })
+    },
+    []
+  )
 
   // Order updates state
   const [orderRefreshTrigger, setOrderRefreshTrigger] = useState(0)
@@ -470,6 +482,10 @@ function AppShell() {
     pickerVariants,
     closePicker,
     handleScanCode,
+    suggestions: scanSuggestions,
+    suggestionsQuery: scanSuggestionsQuery,
+    selectSuggestion: selectScanSuggestion,
+    clearSuggestions: clearScanSuggestions,
     lastFeedback: scanFeedback,
   } = useBarcodeScan({
     mode: 'cart',
@@ -658,6 +674,8 @@ function AppShell() {
       onOpenPurchaseOrder: modalManager.openPurchaseOrder,
       productsSubTab: productsSubTab,
       setProductsSubTab: setProductsSubTab,
+      reportsRouteTarget: reportsRouteTarget,
+      onOpenReportsProducts: handleOpenReportsProducts,
       onSelectOrder: handleSelectOrder,
       onConvertQuoteToCart: handleConvertQuoteToCart,
       onCheckoutStateChange: setIsCheckoutActive,
@@ -675,6 +693,8 @@ function AppShell() {
       handleOpenScanner,
       modalManager,
       productsSubTab,
+      reportsRouteTarget,
+      handleOpenReportsProducts,
       handleSelectOrder,
       handleConvertQuoteToCart,
       handleSelectCustomerForPOS,
@@ -787,9 +807,12 @@ function AppShell() {
           {Boolean(scannerOpen) && (
             <CameraScannerModal
               visible={scannerOpen}
-              onClose={() => setScannerOpen(false)}
+              onClose={() => {
+                clearScanSuggestions()
+                setScannerOpen(false)
+              }}
               onScanCode={async (code: string) => {
-                await handleScanCode(code)
+                return await handleScanCode(code)
               }}
               isLoading={scanLoading}
               scannedItems={cartContext.cart.map((item) => ({
@@ -806,11 +829,16 @@ function AppShell() {
               onRemoveItem={(id) => cartContext.removeFromCart(id)}
               primaryActionLabel="Go to Register"
               onPrimaryAction={() => {
+                clearScanSuggestions()
                 setScannerOpen(false)
                 cartContext.requestOpenCheckout()
                 setActiveTab('pos')
               }}
               feedback={scanFeedback}
+              suggestions={scanSuggestions}
+              suggestionsQuery={scanSuggestionsQuery}
+              onSelectSuggestion={selectScanSuggestion}
+              onDismissSuggestions={clearScanSuggestions}
             />
           )}
 
@@ -820,6 +848,7 @@ function AppShell() {
               visible={modalManager.stockInOpen}
               product={modalManager.stockInProduct}
               variant={modalManager.stockInVariant}
+              prefillItems={modalManager.stockInPrefillItems}
               onClose={modalManager.closeStockIn}
               pendingPurchaseOrders={purchaseOrderContext.pendingPurchaseOrders}
               onLinkPoReceived={purchaseOrderContext.markPoReceived}

@@ -119,6 +119,11 @@ export const InvoicesScreen: React.FC<InvoicesScreenProps> = () => {
     setScannerOpen,
     loading: isScanning,
     handleScanCode: handleScanBarcodeForInvoice,
+    suggestions: scanSuggestions,
+    suggestionsQuery: scanSuggestionsQuery,
+    selectSuggestion: selectScanSuggestion,
+    clearSuggestions: clearScanSuggestions,
+    lastFeedback: scanFeedback,
   } = useBarcodeScan({
     mode: 'custom',
     blockInactive: true,
@@ -621,11 +626,19 @@ export const InvoicesScreen: React.FC<InvoicesScreenProps> = () => {
       {/* Barcode Camera Scanner Modal */}
       <CameraScannerModal
         visible={scannerOpen}
-        onClose={() => setScannerOpen(false)}
+        onClose={() => {
+          clearScanSuggestions()
+          setScannerOpen(false)
+        }}
         onScanCode={async (code) => {
-          await handleScanBarcodeForInvoice(code)
+          return await handleScanBarcodeForInvoice(code)
         }}
         isLoading={isScanning}
+        feedback={scanFeedback}
+        suggestions={scanSuggestions}
+        suggestionsQuery={scanSuggestionsQuery}
+        onSelectSuggestion={selectScanSuggestion}
+        onDismissSuggestions={clearScanSuggestions}
       />
 
       {/* Printer Picker Station Modal */}

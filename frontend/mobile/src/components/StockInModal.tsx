@@ -17,7 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { tokens } from '../theme/tokens'
 import { restockInventory, scanBarcode, getProducts, fetchSuppliers } from '../api/endpoints'
-import type { RestockPayload, Product, ProductVariant, ScannedVariant, PurchaseOrder, ScannedAttributeValue, Supplier } from '../types'
+import type { RestockPayload, Product, ProductVariant, ScannedVariant, PurchaseOrder, ScannedAttributeValue, Supplier, StockInPrefillItem } from '../types'
 import { CameraScannerModal } from './CameraScannerModal'
 import { ProductPickerModal, SelectedProductItem } from './ProductPickerModal'
 import { ProductGroupHeader } from './ProductGroupHeader'
@@ -48,6 +48,7 @@ export interface StockInModalProps {
   visible: boolean
   product?: Product | null
   variant?: ProductVariant | ScannedVariant | null
+  prefillItems?: StockInPrefillItem[] | null
   onClose: () => void
   onSuccess?: () => void
   onOpenScanner?: () => void
@@ -59,6 +60,7 @@ export const StockInModal: React.FC<StockInModalProps> = ({
   visible,
   product,
   variant,
+  prefillItems,
   onClose,
   onSuccess,
   onOpenScanner,
@@ -243,7 +245,30 @@ export const StockInModal: React.FC<StockInModalProps> = ({
       const isRealVariant = variant && typeof variant === 'object' && typeof variant.id === 'string' && variant.id.length > 0 && !('nativeEvent' in variant)
       const isRealProduct = product && typeof product === 'object' && typeof product.id === 'string' && typeof product.name === 'string' && product.name.length > 0 && !('nativeEvent' in product)
 
-      if (isRealVariant) {
+      if (Array.isArray(prefillItems) && prefillItems.length > 0) {
+        const now = Date.now()
+        setItems(
+          prefillItems.map((it, idx) => ({
+            id: `prefill-${it.variant_id}-${idx}-${now}`,
+            variant_id: it.variant_id,
+            productId: it.product_id,
+            parentProductName: it.parent_product_name,
+            name: it.name,
+            sku: it.sku,
+            barcode: it.barcode ?? null,
+            category: it.category || 'Inventory',
+            expected_qty: Math.max(1, it.quantity || 1),
+            received_qty: Math.max(1, it.quantity || 1),
+            unit_cost: Number(it.unit_cost || 0),
+            current_stock: it.current_stock ?? 0,
+          }))
+        )
+        setSelectedPoId(null)
+        setPoNumber('')
+        setSupplierName('')
+        setNotes('Prefilled from Restock Planner')
+        setShowManualNotes(true)
+      } else if (isRealVariant) {
         const purchaseCost = parseFloat(String((variant as ProductVariant)?.cost_price_override || product?.purchase_price || '0')) || 0
         const attrSummary = variant.attribute_values?.map((av) => av.value_name || av.attribute?.name).filter(Boolean).join(' / ')
         const displayName = (variant as ProductVariant).name || (attrSummary ? `${product?.name || 'Product'} (${attrSummary})` : `${product?.name || 'Product'} - ${variant.sku}`)
@@ -306,7 +331,7 @@ export const StockInModal: React.FC<StockInModalProps> = ({
         setShowManualNotes(false)
       }
     }
-  }, [visible, product, variant, selectedPoId, loadCatalogProducts])
+  }, [visible, product, variant, prefillItems, selectedPoId, loadCatalogProducts])
 
   const handleOpenCatalog = useCallback(() => {
     setCatalogOpen(true)
@@ -366,6 +391,10 @@ export const StockInModal: React.FC<StockInModalProps> = ({
     setScannerOpen,
     loading: scanLoading,
     handleScanCode,
+    suggestions: scanSuggestions,
+    suggestionsQuery: scanSuggestionsQuery,
+    selectSuggestion: selectScanSuggestion,
+    clearSuggestions: clearScanSuggestions,
     lastFeedback: scanFeedback,
     triggerFeedback,
   } = useBarcodeScan({
@@ -683,9 +712,12 @@ export const StockInModal: React.FC<StockInModalProps> = ({
 
         <CameraScannerModal
           visible={scannerOpen}
-          onClose={() => setScannerOpen(false)}
+          onClose={() => {
+            clearScanSuggestions()
+            setScannerOpen(false)
+          }}
           onScanCode={async (code) => {
-            await handleScanCode(code)
+            return await handleScanCode(code)
           }}
           isLoading={scanLoading}
           title="Stock Intake Scanner"
@@ -704,8 +736,15 @@ export const StockInModal: React.FC<StockInModalProps> = ({
           onRemoveItem={(id) => handleRemoveItem(id)}
           primaryActionLabel="Done & Review Intake"
           primaryActionIcon="checkmark-circle-outline"
-          onPrimaryAction={() => setScannerOpen(false)}
+          onPrimaryAction={() => {
+            clearScanSuggestions()
+            setScannerOpen(false)
+          }}
           feedback={scanFeedback}
+          suggestions={scanSuggestions}
+          suggestionsQuery={scanSuggestionsQuery}
+          onSelectSuggestion={selectScanSuggestion}
+          onDismissSuggestions={clearScanSuggestions}
         />
 
         {/* Product Catalog Selection Modal */}

@@ -1077,6 +1077,19 @@ export async function fetchAnalyticsReport(params?: {
 }
 
 /**
+ * Fetch Admin-only product analytics & per-size restock planner
+ * GET /api/v1/reports/products
+ */
+export async function fetchProductAnalytics(params?: {
+  period?: '7d' | '30d' | '90d' | 'year'
+  lead_days?: number
+  cover_days?: number
+}): Promise<ApiResponse<import('../types').ProductAnalyticsReport>> {
+  const response = await apiClient.get<ApiResponse<import('../types').ProductAnalyticsReport>>('/reports/products', { params })
+  return response.data
+}
+
+/**
  * Fetch all quotations with optional search & status filter
  * GET /api/v1/quotations
  */

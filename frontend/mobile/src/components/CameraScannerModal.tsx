@@ -1270,6 +1270,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E2E8F0',
     ...tokens.shadows.card,
+    elevation: 50,
     gap: 8,
   },
   floatingManualInput: {
@@ -1646,6 +1647,7 @@ const styles = StyleSheet.create({
     right: tokens.spacing.md,
     bottom: tokens.spacing.md,
     zIndex: 45,
+    elevation: 45,
     justifyContent: 'flex-start',
   },
   suggestionsCard: {

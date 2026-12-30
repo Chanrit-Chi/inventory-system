@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Switch,
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   useWindowDimensions,
@@ -120,6 +121,31 @@ export function ProductFormModal({
   const [activeOptionName, setActiveOptionName] = React.useState<string | null>(null)
   const [addOptionPickerOpen, setAddOptionPickerOpen] = React.useState(false)
 
+  const openAddOptionPicker = () => {
+    Keyboard.dismiss()
+    setAddOptionPickerOpen(true)
+  }
+
+  const openOptionValuesPicker = (optionName: string) => {
+    Keyboard.dismiss()
+    setActiveOptionName(optionName)
+  }
+
+  const openAttrDropdown = (attrId: string) => {
+    Keyboard.dismiss()
+    setActiveDropdownAttrId(attrId)
+  }
+
+  const openNewCategoryModal = () => {
+    Keyboard.dismiss()
+    setNewCatModalOpen(true)
+  }
+
+  const openNewAttributeModal = () => {
+    Keyboard.dismiss()
+    setNewAttrModalOpen(true)
+  }
+
   const onFormError = (errors: Record<string, { message?: string }>) => {
     const firstKey = Object.keys(errors)[0]
     const msg = errors[firstKey]?.message || 'Please review required fields in product form.'
@@ -136,7 +162,7 @@ export function ProductFormModal({
           style={[
             styles.modalSheet,
             {
-              height: sheetHeight,
+              flex: 1,
               maxHeight: sheetHeight,
               width: '100%',
               paddingBottom: 0,
@@ -318,7 +344,7 @@ export function ProductFormModal({
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryPickerRow}>
               <TouchableOpacity
                 style={styles.addCategoryChipBtn}
-                onPress={() => setNewCatModalOpen(true)}
+                onPress={openNewCategoryModal}
               >
                 <Ionicons name="add-circle" size={14} color={tokens.colors.onPrimary} />
                 <Text style={styles.addCategoryChipBtnText}>+ New Category</Text>
@@ -367,7 +393,7 @@ export function ProductFormModal({
                 <Text style={styles.alignedFormLabel}>Product Options</Text>
                 <TouchableOpacity
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, backgroundColor: '#EFF6FF', borderRadius: 6 }}
-                  onPress={() => setAddOptionPickerOpen(true)}
+                  onPress={openAddOptionPicker}
                   activeOpacity={0.7}
                 >
                   <Ionicons name="add-circle" size={14} color="#2563EB" />
@@ -378,7 +404,7 @@ export function ProductFormModal({
               {productOptions.length === 0 ? (
                 <TouchableOpacity
                   style={{ padding: 10, borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0', borderStyle: 'dashed', alignItems: 'center', backgroundColor: '#F8FAFC' }}
-                  onPress={() => setAddOptionPickerOpen(true)}
+                  onPress={openAddOptionPicker}
                   activeOpacity={0.7}
                 >
                   <Text style={{ fontSize: 12, color: tokens.colors.secondary }}>+ Add options (e.g. Color, Material, Flavor, Fit)</Text>
@@ -405,7 +431,7 @@ export function ProductFormModal({
 
                       <TouchableOpacity
                         style={styles.attrDropdownTrigger}
-                        onPress={() => setActiveOptionName(opt.name)}
+                        onPress={() => openOptionValuesPicker(opt.name)}
                         activeOpacity={0.7}
                       >
                         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 6 }}>
@@ -515,7 +541,7 @@ export function ProductFormModal({
                   <Text style={styles.sectionHeaderInner}>Attributes & Options</Text>
                   <TouchableOpacity
                     style={styles.addCategoryChipBtn}
-                    onPress={() => setNewAttrModalOpen(true)}
+                    onPress={openNewAttributeModal}
                   >
                     <Ionicons name="add-circle" size={14} color={tokens.colors.onPrimary} />
                     <Text style={styles.addCategoryChipBtnText}>+ New Attribute</Text>
@@ -589,7 +615,7 @@ export function ProductFormModal({
                         {/* Value Selection Dropdown Trigger */}
                         <TouchableOpacity
                           style={styles.attrDropdownTrigger}
-                          onPress={() => setActiveDropdownAttrId(attr.id)}
+                          onPress={() => openAttrDropdown(attr.id)}
                           activeOpacity={0.7}
                         >
                           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 6 }}>
@@ -960,6 +986,7 @@ export function ProductFormModal({
                         key={attr.id}
                         style={styles.dropdownOptionRow}
                         onPress={() => {
+                          Keyboard.dismiss()
                           handleAddProductOption(attr.name)
                           setAddOptionPickerOpen(false)
                           setActiveOptionName(attr.name)

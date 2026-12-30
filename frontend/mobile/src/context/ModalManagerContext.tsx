@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useCallback, useMemo, ReactNode } from 'react'
-import type { Product, Order, Customer, ProductVariant } from '../types'
+import type { Product, Order, Customer, ProductVariant, StockInPrefillItem } from '../types'
 
 // Modal types
 type ModalType =
@@ -23,6 +23,7 @@ interface StockInModalState extends BaseModalState {
   type: 'stockIn'
   product: Product | null
   variant: ProductVariant | null
+  prefillItems: StockInPrefillItem[] | null
 }
 
 interface StockAdjustmentModalState extends BaseModalState {
@@ -73,7 +74,8 @@ interface ModalManagerContextValue {
   stockInOpen: boolean
   stockInProduct: Product | null
   stockInVariant: ProductVariant | null
-  openStockIn: (product?: Product | null, variant?: ProductVariant | null) => void
+  stockInPrefillItems: StockInPrefillItem[] | null
+  openStockIn: (product?: Product | null, variant?: ProductVariant | null, prefillItems?: StockInPrefillItem[] | null) => void
   closeStockIn: () => void
 
   // Stock Adjustment
@@ -113,7 +115,7 @@ interface ModalManagerContextValue {
 
 const initialModals: Record<ModalType, BaseModalState & Partial<ModalState>> = {
   scanner: { type: 'scanner', visible: false },
-  stockIn: { type: 'stockIn', visible: false, product: null, variant: null },
+  stockIn: { type: 'stockIn', visible: false, product: null, variant: null, prefillItems: null },
   stockAdjustment: { type: 'stockAdjustment', visible: false, product: null, variant: null },
   purchaseOrder: { type: 'purchaseOrder', visible: false, mode: 'list' },
   auth: { type: 'auth', visible: false },
@@ -131,6 +133,7 @@ export function ModalManagerProvider({ children }: { children: ReactNode }) {
   const [stockInOpen, setStockInOpen] = useState(false)
   const [stockInProduct, setStockInProduct] = useState<Product | null>(null)
   const [stockInVariant, setStockInVariant] = useState<ProductVariant | null>(null)
+  const [stockInPrefillItems, setStockInPrefillItems] = useState<StockInPrefillItem[] | null>(null)
 
   // Stock Adjustment
   const [stockAdjOpen, setStockAdjOpen] = useState(false)
@@ -159,9 +162,10 @@ export function ModalManagerProvider({ children }: { children: ReactNode }) {
   }, [])
 
   // Stock In
-  const openStockIn = useCallback((product?: Product | null, variant?: ProductVariant | null) => {
+  const openStockIn = useCallback((product?: Product | null, variant?: ProductVariant | null, prefillItems?: StockInPrefillItem[] | null) => {
     setStockInProduct(product && isValidEntity(product) ? product : null)
     setStockInVariant(variant && isValidEntity(variant) ? variant : null)
+    setStockInPrefillItems(Array.isArray(prefillItems) && prefillItems.length > 0 ? prefillItems : null)
     setStockInOpen(true)
   }, [isValidEntity])
 
@@ -169,6 +173,7 @@ export function ModalManagerProvider({ children }: { children: ReactNode }) {
     setStockInOpen(false)
     setStockInProduct(null)
     setStockInVariant(null)
+    setStockInPrefillItems(null)
   }, [])
 
   // Stock Adjustment
@@ -241,7 +246,7 @@ export function ModalManagerProvider({ children }: { children: ReactNode }) {
 
   const modals = useMemo<Record<ModalType, BaseModalState & Partial<ModalState>>>(() => ({
     scanner: { type: 'scanner', visible: scannerOpen },
-    stockIn: { type: 'stockIn', visible: stockInOpen, product: stockInProduct, variant: stockInVariant },
+    stockIn: { type: 'stockIn', visible: stockInOpen, product: stockInProduct, variant: stockInVariant, prefillItems: stockInPrefillItems },
     stockAdjustment: { type: 'stockAdjustment', visible: stockAdjOpen, product: stockAdjProduct, variant: stockAdjVariant },
     purchaseOrder: { type: 'purchaseOrder', visible: purchaseOrderModalOpen, mode: poModalConfig.mode, supplierId: poModalConfig.supplierId },
     auth: { type: 'auth', visible: authModalOpen },
@@ -264,6 +269,7 @@ export function ModalManagerProvider({ children }: { children: ReactNode }) {
     stockInOpen,
     stockInProduct,
     stockInVariant,
+    stockInPrefillItems,
     openStockIn,
     closeStockIn,
     stockAdjOpen,
@@ -291,7 +297,7 @@ export function ModalManagerProvider({ children }: { children: ReactNode }) {
   }), [
     modals,
     scannerOpen, setScannerOpen,
-    stockInOpen, stockInProduct, stockInVariant, openStockIn, closeStockIn,
+    stockInOpen, stockInProduct, stockInVariant, stockInPrefillItems, openStockIn, closeStockIn,
     stockAdjOpen, stockAdjProduct, stockAdjVariant, openStockAdjustment, closeStockAdjustment,
     purchaseOrderModalOpen, poModalConfig, openPurchaseOrder, closePurchaseOrder,
     authModalOpen, openAuthModal, closeAuthModal,

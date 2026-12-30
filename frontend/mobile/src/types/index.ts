@@ -19,6 +19,91 @@ export interface PaginationMeta {
   last_page: number
 }
 
+export interface StockInPrefillItem {
+  variant_id: string
+  product_id?: string
+  parent_product_name?: string
+  name: string
+  sku: string
+  barcode?: string | null
+  category?: string
+  quantity: number
+  unit_cost: number
+  current_stock?: number
+}
+
+export interface ProductAnalyticsVariant {
+  variant_id: string
+  sku: string
+  label: string
+  barcode?: string | null
+  on_hand: number
+  units_sold: number
+  prev_units_sold: number
+  revenue: number
+  gross_profit: number
+  unit_cost: number
+  unit_price: number
+  daily_velocity: number
+  days_left: number | null
+  restock_in_days: number | null
+  restock_date: string | null
+  suggested_qty: number
+  priority: 'order_now' | 'order_soon' | 'healthy' | 'dead_stock'
+  last_sold_at: string | null
+}
+
+export interface ProductAnalyticsRow {
+  product_id: string
+  name: string
+  category: string
+  image_url?: string | null
+  variants_count: number
+  current_stock: number
+  units_sold: number
+  prev_units_sold: number
+  growth_pct: number
+  trend_status: 'rising' | 'steady' | 'cooling' | 'new'
+  revenue: number
+  cogs: number
+  gross_profit: number
+  margin_pct: number
+  top_size: string
+  daily_velocity: number
+  min_days_left: number | null
+  urgent_sizes_count: number
+  order_now_sizes: number
+  order_soon_sizes: number
+  suggested_qty_total: number
+  suggested_cost: number
+  worst_priority: 'order_now' | 'order_soon' | 'healthy' | 'dead_stock'
+  variants: ProductAnalyticsVariant[]
+}
+
+export interface ProductAnalyticsReport {
+  summary: {
+    period: string
+    window_days: number
+    lead_days: number
+    cover_days: number
+    date_from: string
+    date_to: string
+    order_now_count: number
+    order_soon_count: number
+    urgent_products_count: number
+    dead_stock_count: number
+    total_units_sold: number
+    total_revenue: number
+    total_gross_profit: number
+    avg_margin_pct: number
+    suggested_total_units: number
+    suggested_restock_cost: number
+  }
+  top_selling: ProductAnalyticsRow[]
+  trending: ProductAnalyticsRow[]
+  restock_planner: ProductAnalyticsRow[]
+}
+
 export interface ApiResponse<T> {
   success: boolean
   data: T

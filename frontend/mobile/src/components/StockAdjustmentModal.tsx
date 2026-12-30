@@ -290,6 +290,10 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
     setScannerOpen,
     loading: scanLoading,
     handleScanCode,
+    suggestions: scanSuggestions,
+    suggestionsQuery: scanSuggestionsQuery,
+    selectSuggestion: selectScanSuggestion,
+    clearSuggestions: clearScanSuggestions,
     lastFeedback: scanFeedback,
   } = useBarcodeScan({
     mode: 'stock-adj',
@@ -921,9 +925,15 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
         title="Stock Adjustment Scanner"
         primaryActionLabel="Done & Review"
         primaryActionIcon="checkmark-circle-outline"
-        onClose={() => setScannerOpen(false)}
-        onPrimaryAction={() => setScannerOpen(false)}
-        onScanCode={async (code) => { await handleScanCode(code) }}
+        onClose={() => {
+          clearScanSuggestions()
+          setScannerOpen(false)
+        }}
+        onPrimaryAction={() => {
+          clearScanSuggestions()
+          setScannerOpen(false)
+        }}
+        onScanCode={async (code) => { return await handleScanCode(code) }}
         scannedItems={items.map((it) => ({
           id: it.id,
           name: it.product_name + (it.variant_name ? ` (${it.variant_name})` : ''),
@@ -943,6 +953,10 @@ export const StockAdjustmentModal: React.FC<StockAdjustmentModalProps> = ({
           showToast('Removed item from adjustment')
         }}
         feedback={scanFeedback}
+        suggestions={scanSuggestions}
+        suggestionsQuery={scanSuggestionsQuery}
+        onSelectSuggestion={selectScanSuggestion}
+        onDismissSuggestions={clearScanSuggestions}
       />
     </Modal>
   )

@@ -1,7 +1,13 @@
 import React, { createContext, useContext, ReactNode } from 'react';
-import type { Order, Product, ProductVariant, Customer, PurchaseOrder, UserAccount, TabType, QuotationItem, CartItem } from '../types';
+import type { Order, Product, ProductVariant, Customer, PurchaseOrder, UserAccount, TabType, QuotationItem, CartItem, StockInPrefillItem } from '../types';
 import type { useCart } from '../hooks/useCart';
 import type { useOfflineQueue } from '../hooks/useOfflineQueue';
+
+export interface ReportsRouteTarget {
+  tab: 'overview' | 'products';
+  subTab: 'top' | 'trending' | 'restock';
+  nonce: number;
+}
 
 export interface CartCheckoutPreset {
   discount?: number | string;
@@ -14,12 +20,14 @@ export interface CartCheckoutPreset {
 export interface AppContextType {
   onNavigate: (tab: TabType) => void;
   onOpenScanner: () => void;
-  onOpenStockIn: (product?: Product, variant?: ProductVariant) => void;
+  onOpenStockIn: (product?: Product | null, variant?: ProductVariant | null, prefillItems?: StockInPrefillItem[] | null) => void;
   onOpenStockAdjustment: (product?: Product, variant?: ProductVariant) => void;
   onOpenPurchaseOrder: (opts?: { mode?: 'list' | 'create'; supplierId?: string }) => void;
   onOpenPurchaseOrders?: () => void;
   productsSubTab?: 'catalog' | 'movements' | 'purchaseOrders';
   setProductsSubTab?: (tab: 'catalog' | 'movements' | 'purchaseOrders') => void;
+  reportsRouteTarget?: ReportsRouteTarget | null;
+  onOpenReportsProducts?: (subTab?: 'top' | 'trending' | 'restock') => void;
   onSelectOrder: (order: Order) => void;
   onConvertQuoteToCart: (quoteItems: QuotationItem[], quoteNumber?: string, preset?: CartCheckoutPreset) => void;
   onCheckoutStateChange: (isActive: boolean) => void;

@@ -323,6 +323,10 @@ export const PurchaseOrderModal: React.FC<PurchaseOrderModalProps> = ({
     setScannerOpen,
     loading: scanLoading,
     handleScanCode,
+    suggestions: scanSuggestions,
+    suggestionsQuery: scanSuggestionsQuery,
+    selectSuggestion: selectScanSuggestion,
+    clearSuggestions: clearScanSuggestions,
     lastFeedback: scanFeedback,
     triggerFeedback,
   } = useBarcodeScan({
@@ -670,9 +674,15 @@ export const PurchaseOrderModal: React.FC<PurchaseOrderModalProps> = ({
         subtitle={`${poItems.reduce((sum, it) => sum + (it.quantity || 1), 0)} items • Tap list to pause & edit`}
         primaryActionLabel="Done & Review"
         primaryActionIcon="checkmark-circle-outline"
-        onClose={() => setScannerOpen(false)}
-        onPrimaryAction={() => setScannerOpen(false)}
-        onScanCode={async (code) => { await handleScanCode(code) }}
+        onClose={() => {
+          clearScanSuggestions()
+          setScannerOpen(false)
+        }}
+        onPrimaryAction={() => {
+          clearScanSuggestions()
+          setScannerOpen(false)
+        }}
+        onScanCode={async (code) => { return await handleScanCode(code) }}
         isLoading={scanLoading}
         scannedItems={poItems.map((it) => ({
           id: it.id,
@@ -687,6 +697,10 @@ export const PurchaseOrderModal: React.FC<PurchaseOrderModalProps> = ({
         onUpdateItemQuantity={(id, delta) => handleUpdateItemQty(id, delta)}
         onRemoveItem={(id) => setPoItems((prev) => prev.filter((it) => it.id !== id))}
         feedback={scanFeedback}
+        suggestions={scanSuggestions}
+        suggestionsQuery={scanSuggestionsQuery}
+        onSelectSuggestion={selectScanSuggestion}
+        onDismissSuggestions={clearScanSuggestions}
       />
 
         {/* Product Catalog Picker Modal */}
