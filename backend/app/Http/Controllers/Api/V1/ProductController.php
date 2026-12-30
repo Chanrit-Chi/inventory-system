@@ -172,9 +172,10 @@ class ProductController extends BaseApiController
         $perPage = min((int) $request->input('per_page', 15), 2000);
         $products = $query->paginate($perPage > 0 ? $perPage : 15);
 
-        $products->getCollection()->each(function (Product $p) use ($request) {
+        $canViewCosts = $this->canViewCosts($request->user());
+        $products->getCollection()->each(function (Product $p) use ($canViewCosts) {
             $this->sortProductVariants($p);
-            if (!$this->canViewCosts($request->user())) {
+            if (!$canViewCosts) {
                 $this->redactProductCosts($p);
             }
         });

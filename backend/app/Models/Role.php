@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Cache;
 
 class Role extends Model
 {
@@ -160,6 +161,53 @@ class Role extends Model
         }
 
         return self::matchPermissionSlugs($this->getPermissionsArray(), $permission);
+    }
+
+    /**
+     * Get cached permission slugs for a role by ID or slug (60 min TTL).
+     * Returns null when no matching Role row exists in DB (allowing caller fallback).
+     *
+     * @return array<int, string>|null
+     */
+    public static function getCachedPermissionsFor(?string $roleId, ?string $roleSlug): ?array
+    {
+        $slugUpper = $roleSlug ? strtoupper(trim($roleSlug)) : null;
+        if ($roleId) {
+            $cacheKey = "role_perms:id:{$roleId}";
+            $sentinel = Cache::remember($cacheKey, 3600, function () use ($roleId) {
+                $role = self::with('permissions:id,slug')->find($roleId);
+                return $role ? ['found' => true, 'slugs' => $role->getPermissionsArray()] : ['found' => false, 'slugs' => []];
+            });
+            if (!empty($sentinel['found'])) {
+                return $sentinel['slugs'];
+            }
+        }
+
+        if ($slugUpper) {
+            $cacheKey = "role_perms:slug:{$slugUpper}";
+            $sentinel = Cache::remember($cacheKey, 3600, function () use ($slugUpper) {
+                $role = self::with('permissions:id,slug')->where('slug', $slugUpper)->first();
+                return $role ? ['found' => true, 'slugs' => $role->getPermissionsArray()] : ['found' => false, 'slugs' => []];
+            });
+            if (!empty($sentinel['found'])) {
+                return $sentinel['slugs'];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Flush cached permissions for a role immediately after permission changes.
+     */
+    public static function flushPermissionsCache(?string $roleId, ?string $roleSlug): void
+    {
+        if ($roleId) {
+            Cache::forget("role_perms:id:{$roleId}");
+        }
+        if ($roleSlug) {
+            Cache::forget('role_perms:slug:' . strtoupper(trim($roleSlug)));
+        }
     }
 
     /**

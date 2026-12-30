@@ -139,6 +139,7 @@ class RoleController extends BaseApiController
             $role->permissions()->sync($permissionIds);
         });
 
+        Role::flushPermissionsCache((string) $role->id, (string) $role->slug);
         $role->load('permissions');
 
         return $this->successResponse([

@@ -33,6 +33,24 @@ class Product extends Model
         'is_composite',
     ];
 
+    protected static function booted(): void
+    {
+        $flush = function (Product $product) {
+            if (
+                $product->wasRecentlyCreated
+                || $product->wasChanged(['name', 'sku', 'barcode', 'is_active', 'deleted_at'])
+                || !$product->exists
+                || $product->trashed()
+            ) {
+                \App\Services\BarcodeScannerService::flushIndexCache();
+            }
+        };
+
+        static::saved($flush);
+        static::deleted(fn () => \App\Services\BarcodeScannerService::flushIndexCache());
+        static::restored(fn () => \App\Services\BarcodeScannerService::flushIndexCache());
+    }
+
     protected function casts(): array
     {
         return [

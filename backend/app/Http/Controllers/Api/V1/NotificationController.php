@@ -329,10 +329,14 @@ class NotificationController extends BaseApiController
     {
         $user = $request->user();
         $rawNotifications = $this->collectSystemNotifications($user);
+        $activeKeys = array_values(array_unique(array_filter(array_column($rawNotifications, 'id'))));
 
-        $userStates = UserNotificationState::where('user_id', $user->id)
-            ->get()
-            ->keyBy('notification_key');
+        $userStates = empty($activeKeys)
+            ? collect()
+            : UserNotificationState::where('user_id', $user->id)
+                ->whereIn('notification_key', $activeKeys)
+                ->get(['notification_key', 'is_read', 'is_dismissed'])
+                ->keyBy('notification_key');
 
         $result = [];
         foreach ($rawNotifications as $item) {
@@ -364,10 +368,14 @@ class NotificationController extends BaseApiController
     {
         $user = $request->user();
         $rawNotifications = $this->collectSystemNotifications($user);
+        $activeKeys = array_values(array_unique(array_filter(array_column($rawNotifications, 'id'))));
 
-        $userStates = UserNotificationState::where('user_id', $user->id)
-            ->get()
-            ->keyBy('notification_key');
+        $userStates = empty($activeKeys)
+            ? collect()
+            : UserNotificationState::where('user_id', $user->id)
+                ->whereIn('notification_key', $activeKeys)
+                ->get(['notification_key', 'is_read', 'is_dismissed'])
+                ->keyBy('notification_key');
 
         $unreadCount = 0;
         foreach ($rawNotifications as $item) {

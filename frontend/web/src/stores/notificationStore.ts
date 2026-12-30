@@ -180,7 +180,7 @@ export const useNotificationStore = defineStore('notification', () => {
   /**
    * Start polling with window visibility awareness.
    */
-  function startPolling(intervalMs = 30000) {
+  function startPolling(intervalMs = 120000) {
     if (isPolling.value) return
     isPolling.value = true
 

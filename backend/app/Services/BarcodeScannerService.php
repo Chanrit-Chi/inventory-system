@@ -6,9 +6,81 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class BarcodeScannerService
 {
+    private const INDEX_CACHE_KEY = 'barcode_scan_index_v1';
+
+    /**
+     * Invalidate the lightweight barcode/suggestion scan index cache.
+     */
+    public static function flushIndexCache(): void
+    {
+        Cache::forget(self::INDEX_CACHE_KEY);
+    }
+
+    /**
+     * Lightweight cached scan index (only id, product_id, name, sku, barcode)
+     * to avoid full-table Postgres scans on every prefix match or suggestion miss.
+     *
+     * @return array{products: array<string, array{id: string, name: string, sku: string, barcode: string}>, variants: array<int, array{id: string, product_id: string, name: string, sku: string, barcode: string}>, variants_by_product: array<string, array<int, array{id: string, product_id: string, name: string, sku: string, barcode: string}>>}
+     */
+    private function getScanIndex(): array
+    {
+        return Cache::remember(self::INDEX_CACHE_KEY, 600, function () {
+            $activeFlag = DB::getDriverName() === 'sqlite' ? 1 : true;
+
+            $productRows = DB::table('products')
+                ->where('is_active', $activeFlag)
+                ->whereNull('deleted_at')
+                ->select(['id', 'name', 'sku', 'barcode'])
+                ->get();
+
+            $products = [];
+            foreach ($productRows as $p) {
+                $id = (string) $p->id;
+                $products[$id] = [
+                    'id'      => $id,
+                    'name'    => (string) ($p->name ?? ''),
+                    'sku'     => (string) ($p->sku ?? ''),
+                    'barcode' => (string) ($p->barcode ?? ''),
+                ];
+            }
+
+            $variantRows = DB::table('product_variants')
+                ->where('is_active', $activeFlag)
+                ->whereNull('deleted_at')
+                ->select(['id', 'product_id', 'name', 'sku', 'barcode'])
+                ->get();
+
+            $variants = [];
+            $variantsByProduct = [];
+            foreach ($variantRows as $v) {
+                $pid = (string) $v->product_id;
+                if (!isset($products[$pid])) {
+                    continue;
+                }
+                $entry = [
+                    'id'         => (string) $v->id,
+                    'product_id' => $pid,
+                    'name'       => (string) ($v->name ?? ''),
+                    'sku'        => (string) ($v->sku ?? ''),
+                    'barcode'    => (string) ($v->barcode ?? ''),
+                ];
+                $variants[] = $entry;
+                $variantsByProduct[$pid][] = $entry;
+            }
+
+            return [
+                'products'            => $products,
+                'variants'            => $variants,
+                'variants_by_product' => $variantsByProduct,
+            ];
+        });
+    }
+
     /**
      * Clothing/apparel natural size order map (case-insensitive, trimmed).
      *
@@ -112,98 +184,90 @@ class BarcodeScannerService
         }
 
         // 4. Longest Prefix Match (e.g. Tag "BX6200201" matches Master Product barcode "BX62002")
-        // Minimum prefix length of 4 characters to prevent false-positive over-matching
+        // Minimum prefix length of 4 characters to prevent false-positive over-matching.
+        // Uses the lightweight cached scan index so misses never full-scan products/variants in Postgres.
         if (mb_strlen($code, 'UTF-8') >= 4) {
+            $index = $this->getScanIndex();
+
             // 4a. Check master products where scanned code starts with product.barcode
-            $candidateProducts = Product::whereNotNull('barcode')
-                ->where('barcode', '!=', '')
-                ->where('is_active', true)
-                ->whereNull('deleted_at')
-                ->with([
-                    'variants' => fn ($q) => $q->where('is_active', true)->whereNull('deleted_at'),
-                    'variants.attributeValues.attribute',
-                ])
-                ->get()
-                ->filter(function (Product $p) use ($lower) {
-                    $pCode = mb_strtolower(trim((string) $p->barcode), 'UTF-8');
+            $bestProductId = null;
+            $bestProductLen = 0;
+            foreach ($index['products'] as $p) {
+                $pCode = mb_strtolower(trim($p['barcode']), 'UTF-8');
+                $pLen = mb_strlen($pCode, 'UTF-8');
+                if ($pLen >= 4 && str_starts_with($lower, $pCode) && $pLen > $bestProductLen) {
+                    $bestProductLen = $pLen;
+                    $bestProductId = $p['id'];
+                }
+            }
 
-                    return mb_strlen($pCode, 'UTF-8') >= 4 && str_starts_with($lower, $pCode);
-                })
-                ->sortByDesc(fn (Product $p) => mb_strlen(trim((string) $p->barcode), 'UTF-8'))
-                ->values();
+            if ($bestProductId !== null) {
+                $bestMatch = Product::where('is_active', true)
+                    ->whereNull('deleted_at')
+                    ->with([
+                        'variants' => fn ($q) => $q->where('is_active', true)->whereNull('deleted_at'),
+                        'variants.attributeValues.attribute',
+                    ])
+                    ->find($bestProductId);
 
-            if ($candidateProducts->isNotEmpty()) {
-                /** @var Product $bestMatch */
-                $bestMatch = $candidateProducts->first();
-                $sortedVariants = $this->sortVariants($bestMatch->variants);
-                $bestMatch->setRelation('variants', $sortedVariants);
+                if ($bestMatch !== null) {
+                    $sortedVariants = $this->sortVariants($bestMatch->variants);
+                    $bestMatch->setRelation('variants', $sortedVariants);
 
-                return [
-                    'type'     => 'product',
-                    'product'  => $bestMatch,
-                    'variants' => $sortedVariants,
-                ];
+                    return [
+                        'type'     => 'product',
+                        'product'  => $bestMatch,
+                        'variants' => $sortedVariants,
+                    ];
+                }
             }
 
             // 4b. Check variants where scanned code starts with variant.barcode or variant.sku
-            $candidateVariants = ProductVariant::where(function ($q) {
-                $q->where(fn ($sub) => $sub->whereNotNull('barcode')->where('barcode', '!=', ''))
-                    ->orWhere(fn ($sub) => $sub->whereNotNull('sku')->where('sku', '!=', ''));
-            })
-                ->where('is_active', true)
-                ->whereNull('deleted_at')
-                ->whereHas('product', fn ($q) => $q->where('is_active', true)->whereNull('deleted_at'))
-                ->with(['product', 'attributeValues.attribute'])
-                ->get()
-                ->map(function (ProductVariant $v) use ($lower) {
-                    $vBarcode = mb_strtolower(trim((string) $v->barcode), 'UTF-8');
-                    $vSku = mb_strtolower(trim((string) $v->sku), 'UTF-8');
+            $bestVariantId = null;
+            $bestVariantScore = null;
+            foreach ($index['variants'] as $v) {
+                $vBarcode = mb_strtolower(trim($v['barcode']), 'UTF-8');
+                $vSku = mb_strtolower(trim($v['sku']), 'UTF-8');
 
-                    $barcodeLen = ($vBarcode !== '' && mb_strlen($vBarcode, 'UTF-8') >= 4 && str_starts_with($lower, $vBarcode))
-                        ? mb_strlen($vBarcode, 'UTF-8')
-                        : 0;
-                    $skuLen = ($vSku !== '' && mb_strlen($vSku, 'UTF-8') >= 4 && str_starts_with($lower, $vSku))
-                        ? mb_strlen($vSku, 'UTF-8')
-                        : 0;
+                $barcodeLen = ($vBarcode !== '' && mb_strlen($vBarcode, 'UTF-8') >= 4 && str_starts_with($lower, $vBarcode))
+                    ? mb_strlen($vBarcode, 'UTF-8')
+                    : 0;
+                $skuLen = ($vSku !== '' && mb_strlen($vSku, 'UTF-8') >= 4 && str_starts_with($lower, $vSku))
+                    ? mb_strlen($vSku, 'UTF-8')
+                    : 0;
 
-                    if ($barcodeLen === 0 && $skuLen === 0) {
-                        return null;
-                    }
+                if ($barcodeLen === 0 && $skuLen === 0) {
+                    continue;
+                }
 
-                    // Prefer barcode over sku on equal length
-                    if ($barcodeLen >= $skuLen) {
-                        return [
-                            'variant'   => $v,
-                            'len'       => $barcodeLen,
-                            'isBarcode' => 1,
-                        ];
-                    }
+                $score = $barcodeLen >= $skuLen
+                    ? ['len' => $barcodeLen, 'isBarcode' => 1]
+                    : ['len' => $skuLen, 'isBarcode' => 0];
 
+                if (
+                    $bestVariantScore === null
+                    || $score['len'] > $bestVariantScore['len']
+                    || ($score['len'] === $bestVariantScore['len'] && $score['isBarcode'] > $bestVariantScore['isBarcode'])
+                ) {
+                    $bestVariantScore = $score;
+                    $bestVariantId = $v['id'];
+                }
+            }
+
+            if ($bestVariantId !== null) {
+                $bestVariant = ProductVariant::where('is_active', true)
+                    ->whereNull('deleted_at')
+                    ->whereHas('product', fn ($q) => $q->where('is_active', true)->whereNull('deleted_at'))
+                    ->with(['product', 'attributeValues.attribute'])
+                    ->find($bestVariantId);
+
+                if ($bestVariant !== null) {
                     return [
-                        'variant'   => $v,
-                        'len'       => $skuLen,
-                        'isBarcode' => 0,
+                        'type'    => 'variant',
+                        'variant' => $bestVariant,
+                        'product' => $bestVariant->product,
                     ];
-                })
-                ->filter()
-                ->sort(function (array $a, array $b) {
-                    if ($a['len'] !== $b['len']) {
-                        return $b['len'] <=> $a['len'];
-                    }
-
-                    return $b['isBarcode'] <=> $a['isBarcode'];
-                })
-                ->values();
-
-            if ($candidateVariants->isNotEmpty()) {
-                /** @var ProductVariant $bestVariant */
-                $bestVariant = $candidateVariants->first()['variant'];
-
-                return [
-                    'type'    => 'variant',
-                    'variant' => $bestVariant,
-                    'product' => $bestVariant->product,
-                ];
+                }
             }
         }
 
@@ -244,22 +308,20 @@ class BarcodeScannerService
             return $variant;
         }
 
-        $matchedId = ProductVariant::select(['id', 'barcode', 'sku'])
-            ->where(function ($q) {
-                $q->where(fn ($sub) => $sub->whereNotNull('barcode')->where('barcode', '!=', ''))
-                    ->orWhere(fn ($sub) => $sub->whereNotNull('sku')->where('sku', '!=', ''));
-            })
-            ->where('is_active', true)
-            ->whereNull('deleted_at')
-            ->whereHas('product', fn ($q) => $q->where('is_active', true)->whereNull('deleted_at'))
-            ->get()
-            ->first(function (ProductVariant $v) use ($lower) {
-                $vBarcode = mb_strtolower(trim((string) $v->barcode), 'UTF-8');
-                $vSku = mb_strtolower(trim((string) $v->sku), 'UTF-8');
+        // PostgreSQL LOWER() already folds Unicode, so only run the mb_strtolower fallback on SQLite or non-ASCII queries.
+        if (DB::getDriverName() === 'pgsql' && preg_match('/[^\x00-\x7F]/', $lower) === 0) {
+            return null;
+        }
 
-                return ($vBarcode !== '' && $vBarcode === $lower)
-                    || ($vSku !== '' && $vSku === $lower);
-            })?->id;
+        $matchedId = null;
+        foreach ($this->getScanIndex()['variants'] as $v) {
+            $vBarcode = mb_strtolower(trim($v['barcode']), 'UTF-8');
+            $vSku = mb_strtolower(trim($v['sku']), 'UTF-8');
+            if (($vBarcode !== '' && $vBarcode === $lower) || ($vSku !== '' && $vSku === $lower)) {
+                $matchedId = $v['id'];
+                break;
+            }
+        }
 
         if ($matchedId === null) {
             return null;
@@ -291,13 +353,18 @@ class BarcodeScannerService
             return $product;
         }
 
-        $matchedId = Product::select(['id', 'barcode'])
-            ->whereNotNull('barcode')
-            ->where('barcode', '!=', '')
-            ->where('is_active', true)
-            ->whereNull('deleted_at')
-            ->get()
-            ->first(fn (Product $p) => mb_strtolower(trim((string) $p->barcode), 'UTF-8') === $lower)?->id;
+        // PostgreSQL LOWER() already folds Unicode, so only run the mb_strtolower fallback on SQLite or non-ASCII queries.
+        if (DB::getDriverName() === 'pgsql' && preg_match('/[^\x00-\x7F]/', $lower) === 0) {
+            return null;
+        }
+
+        $matchedId = null;
+        foreach ($this->getScanIndex()['products'] as $p) {
+            if (mb_strtolower(trim($p['barcode']), 'UTF-8') === $lower) {
+                $matchedId = $p['id'];
+                break;
+            }
+        }
 
         if ($matchedId === null) {
             return null;
@@ -320,33 +387,25 @@ class BarcodeScannerService
     private function findSuggestions(string $code, string $lower): array
     {
         $queryLen = mb_strlen($lower, 'UTF-8');
+        $index = $this->getScanIndex();
 
-        $products = Product::where('is_active', true)
-            ->whereNull('deleted_at')
-            ->with([
-                'variants' => fn ($q) => $q->where('is_active', true)->whereNull('deleted_at'),
-                'variants.attributeValues.attribute',
-            ])
-            ->get();
+        $ranked = [];
 
-        $entries = [];
-
-        foreach ($products as $product) {
-            $sortedVariants = $this->sortVariants($product->variants);
-            $product->setRelation('variants', $sortedVariants);
+        foreach ($index['products'] as $pid => $product) {
+            $productVariants = $index['variants_by_product'][$pid] ?? [];
 
             $productScore = $this->evaluateFieldsScore([
-                ['value' => $product->barcode, 'isCode' => true],
-                ['value' => $product->sku, 'isCode' => true],
-                ['value' => $product->name, 'isCode' => false],
+                ['value' => $product['barcode'], 'isCode' => true],
+                ['value' => $product['sku'], 'isCode' => true],
+                ['value' => $product['name'], 'isCode' => false],
             ], $lower, $queryLen);
 
             $matchedVariants = [];
-            foreach ($sortedVariants as $variant) {
+            foreach ($productVariants as $variant) {
                 $variantScore = $this->evaluateFieldsScore([
-                    ['value' => $variant->barcode, 'isCode' => true],
-                    ['value' => $variant->sku, 'isCode' => true],
-                    ['value' => $variant->name, 'isCode' => false],
+                    ['value' => $variant['barcode'], 'isCode' => true],
+                    ['value' => $variant['sku'], 'isCode' => true],
+                    ['value' => $variant['name'], 'isCode' => false],
                 ], $lower, $queryLen);
 
                 if ($variantScore !== null) {
@@ -361,10 +420,8 @@ class BarcodeScannerService
                 continue;
             }
 
-            // Parent product matched, OR 2+ variants of same product matched -> emit 'product' entry
             if ($productScore !== null || count($matchedVariants) >= 2) {
-                // Exclude type: 'product' candidates with 0 active variants
-                if ($sortedVariants->isEmpty()) {
+                if ($productVariants === []) {
                     continue;
                 }
 
@@ -375,45 +432,30 @@ class BarcodeScannerService
                     }
                 }
 
-                $entries[] = [
-                    'score' => $bestScore,
-                    'name'  => (string) $product->name,
-                    'item'  => [
-                        'type'     => 'product',
-                        'product'  => $product,
-                        'variant'  => null,
-                        'variants' => $sortedVariants,
-                    ],
+                $ranked[] = [
+                    'score'      => $bestScore,
+                    'name'       => $product['name'],
+                    'type'       => 'product',
+                    'product_id' => $pid,
+                    'variant_id' => null,
                 ];
             } else {
-                // Only 1 specific ProductVariant matched and parent Product did not
                 $mv = $matchedVariants[0];
-                /** @var ProductVariant $matchedVariant */
-                $matchedVariant = $mv['variant'];
-
-                // Attach clean parent product without variants relation to avoid circular JSON serialization
-                $productForVariant = clone $product;
-                $productForVariant->unsetRelation('variants');
-                $matchedVariant->setRelation('product', $productForVariant);
-
-                $entries[] = [
-                    'score' => $mv['score'],
-                    'name'  => (string) ($matchedVariant->name ?: $product->name),
-                    'item'  => [
-                        'type'     => 'variant',
-                        'product'  => $productForVariant,
-                        'variant'  => $matchedVariant,
-                        'variants' => [],
-                    ],
+                $ranked[] = [
+                    'score'      => $mv['score'],
+                    'name'       => $mv['variant']['name'] !== '' ? $mv['variant']['name'] : $product['name'],
+                    'type'       => 'variant',
+                    'product_id' => $pid,
+                    'variant_id' => $mv['variant']['id'],
                 ];
             }
         }
 
-        if ($entries === []) {
+        if ($ranked === []) {
             return [];
         }
 
-        usort($entries, function (array $a, array $b) {
+        usort($ranked, function (array $a, array $b) {
             $cmp = $this->compareScoreTuples($a['score'], $b['score']);
             if ($cmp !== 0) {
                 return $cmp;
@@ -422,10 +464,60 @@ class BarcodeScannerService
             return mb_strtolower($a['name'], 'UTF-8') <=> mb_strtolower($b['name'], 'UTF-8');
         });
 
-        return array_map(
-            fn (array $entry) => $entry['item'],
-            array_slice($entries, 0, 10)
-        );
+        $top = array_slice($ranked, 0, 10);
+        $topProductIds = array_values(array_unique(array_column($top, 'product_id')));
+
+        // Fetch full Eloquent models ONLY for the <=10 winning products (instead of all 334+ products).
+        $loadedProducts = Product::whereIn('id', $topProductIds)
+            ->where('is_active', true)
+            ->whereNull('deleted_at')
+            ->with([
+                'variants' => fn ($q) => $q->where('is_active', true)->whereNull('deleted_at'),
+                'variants.attributeValues.attribute',
+            ])
+            ->get()
+            ->keyBy(fn (Product $p) => (string) $p->id);
+
+        $results = [];
+        foreach ($top as $entry) {
+            /** @var Product|null $product */
+            $product = $loadedProducts->get($entry['product_id']);
+            if (!$product) {
+                continue;
+            }
+
+            $sortedVariants = $this->sortVariants($product->variants);
+            if ($entry['type'] === 'product') {
+                if ($sortedVariants->isEmpty()) {
+                    continue;
+                }
+                $productClone = clone $product;
+                $productClone->setRelation('variants', $sortedVariants);
+                $results[] = [
+                    'type'     => 'product',
+                    'product'  => $productClone,
+                    'variant'  => null,
+                    'variants' => $sortedVariants,
+                ];
+            } else {
+                $matchedVariant = $sortedVariants->first(fn (ProductVariant $v) => (string) $v->id === $entry['variant_id']);
+                if (!$matchedVariant) {
+                    continue;
+                }
+                $productForVariant = clone $product;
+                $productForVariant->unsetRelation('variants');
+                $variantClone = clone $matchedVariant;
+                $variantClone->setRelation('product', $productForVariant);
+                $results[] = [
+                    'type'     => 'variant',
+                    'product'  => $productForVariant,
+                    'variant'  => $variantClone,
+                    'variants' => [],
+                ];
+            }
+        }
+
+        return $results;
     }
 
     /**

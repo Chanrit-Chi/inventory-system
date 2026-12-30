@@ -236,7 +236,7 @@ function onWindowClick(e: MouseEvent) {
 
 onMounted(() => {
   window.addEventListener('click', onWindowClick)
-  notificationStore.startPolling(30000)
+  notificationStore.startPolling(120000)
 })
 
 onUnmounted(() => {

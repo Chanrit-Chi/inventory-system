@@ -172,6 +172,40 @@ class User extends Authenticatable
     }
 
     /**
+     * Resolve permission slugs for this user's role using Laravel Cache
+     * so repeated hasPermission() checks do zero extra SQL queries while
+     * immediately respecting Role::flushPermissionsCache().
+     *
+     * @return array<int, string>
+     */
+    private function resolveGrantedPermissions(): array
+    {
+        $roleName = strtoupper(trim((string) $this->role));
+        if ($roleName === 'SUPER_ADMIN') {
+            return ['*'];
+        }
+
+        $roleId = !empty($this->attributes['role_id']) ? (string) $this->attributes['role_id'] : '';
+
+        // If roleRelation with permissions is already eager-loaded, use it directly without hitting cache/DB.
+        if ($this->relationLoaded('roleRelation') && $this->roleRelation) {
+            if ($this->roleRelation->relationLoaded('permissions')) {
+                return $this->roleRelation->getPermissionsArray();
+            }
+            $roleId = (string) $this->roleRelation->id;
+            $roleName = strtoupper(trim((string) ($this->roleRelation->slug ?: $roleName)));
+        }
+
+        $cached = Role::getCachedPermissionsFor($roleId !== '' ? $roleId : null, $roleName !== '' ? $roleName : null);
+        if ($cached !== null) {
+            return $cached;
+        }
+
+        // Only fall back to canonical role defaults when no Role row exists in DB (e.g. unseeded unit/feature tests).
+        return Role::DEFAULT_PERMISSIONS[$roleName] ?? [];
+    }
+
+    /**
      * Check if user has a specific permission or wildcard access.
      */
     public function hasPermission(string $permission): bool
@@ -181,21 +215,7 @@ class User extends Authenticatable
             return true;
         }
 
-        $role = $this->relationLoaded('roleRelation') ? $this->roleRelation : null;
-        if (!$role && !empty($this->attributes['role_id'])) {
-            $role = Role::with('permissions')->find($this->attributes['role_id']);
-        }
-        if (!$role && $roleName) {
-            $role = Role::with('permissions')->where('slug', $roleName)->first();
-        }
-
-        if ($role) {
-            return $role->hasPermission($permission);
-        }
-
-        // Only fall back to canonical role defaults when no Role row exists in DB (e.g. unseeded unit/feature tests).
-        $fallbackGrants = Role::DEFAULT_PERMISSIONS[$roleName] ?? [];
-        return Role::matchPermissionSlugs($fallbackGrants, $permission);
+        return Role::matchPermissionSlugs($this->resolveGrantedPermissions(), $permission);
     }
 
     /**
@@ -205,24 +225,7 @@ class User extends Authenticatable
      */
     public function getPermissionsArray(): array
     {
-        $roleName = strtoupper(trim((string) $this->role));
-        if ($roleName === 'SUPER_ADMIN') {
-            return ['*'];
-        }
-
-        $role = $this->relationLoaded('roleRelation') ? $this->roleRelation : null;
-        if (!$role && !empty($this->attributes['role_id'])) {
-            $role = Role::with('permissions')->find($this->attributes['role_id']);
-        }
-        if (!$role && $roleName) {
-            $role = Role::with('permissions')->where('slug', $roleName)->first();
-        }
-
-        if ($role) {
-            return $role->getPermissionsArray();
-        }
-
-        return Role::DEFAULT_PERMISSIONS[$roleName] ?? [];
+        return $this->resolveGrantedPermissions();
     }
 
     public function orders(): HasMany

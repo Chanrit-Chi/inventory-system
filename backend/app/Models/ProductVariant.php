@@ -31,6 +31,20 @@ class ProductVariant extends Model
         'is_active',
     ];
 
+    protected static function booted(): void
+    {
+        static::saved(function (ProductVariant $variant) {
+            if (
+                $variant->wasRecentlyCreated
+                || $variant->wasChanged(['product_id', 'name', 'sku', 'barcode', 'is_active', 'deleted_at'])
+            ) {
+                \App\Services\BarcodeScannerService::flushIndexCache();
+            }
+        });
+        static::deleted(fn () => \App\Services\BarcodeScannerService::flushIndexCache());
+        static::restored(fn () => \App\Services\BarcodeScannerService::flushIndexCache());
+    }
+
     protected function casts(): array
     {
         return [
