@@ -920,8 +920,10 @@ class ImportService
             }
 
             $folder = 'products';
-            $filename = Str::uuid() . '.' . $extension;
+            $optimized = app(ImageOptimizationService::class)->optimizeToWebp($body, $extension, $folder, 1000, 78);
+            $filename = Str::uuid() . '.' . $optimized['extension'];
             $storagePath = $folder . '/' . $filename;
+            $putOptions = ['ContentType' => $optimized['mime']];
 
             // Determine target disk (same precedence as MediaController: supabase -> r2 -> public)
             $useSupabase = !empty(config('filesystems.disks.supabase.key'))
@@ -934,7 +936,7 @@ class ImportService
 
             if ($useSupabase) {
                 try {
-                    Storage::disk('supabase')->put($storagePath, $body);
+                    Storage::disk('supabase')->put($storagePath, $optimized['bytes'], $putOptions);
                     $baseUrl = config('filesystems.disks.supabase.url');
                     return $baseUrl ? rtrim($baseUrl, '/') . '/' . ltrim($storagePath, '/') : Storage::disk('supabase')->url($storagePath);
                 } catch (\Throwable $e) {
@@ -944,7 +946,7 @@ class ImportService
 
             if ($useR2) {
                 try {
-                    Storage::disk('r2')->put($storagePath, $body);
+                    Storage::disk('r2')->put($storagePath, $optimized['bytes'], $putOptions);
                     $baseUrl = config('filesystems.disks.r2.url');
                     return $baseUrl ? rtrim($baseUrl, '/') . '/' . ltrim($storagePath, '/') : Storage::disk('r2')->url($storagePath);
                 } catch (\Throwable $e) {
@@ -953,7 +955,7 @@ class ImportService
             }
 
             // Default: local public disk
-            Storage::disk('public')->put($storagePath, $body);
+            Storage::disk('public')->put($storagePath, $optimized['bytes']);
             return Storage::disk('public')->url($storagePath);
 
         } catch (\Throwable $e) {

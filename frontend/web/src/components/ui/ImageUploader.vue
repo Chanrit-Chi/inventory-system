@@ -115,6 +115,77 @@ function handleFileChange(e: Event) {
   target.value = ''
 }
 
+async function compressToWebp(file: File, maxDimension = 1000, quality = 0.8): Promise<File> {
+  const folderNorm = props.folder.toLowerCase().trim()
+  if (
+    folderNorm === 'qr' ||
+    folderNorm === 'bank_qrs' ||
+    file.type === 'image/gif' ||
+    file.size < 4096 ||
+    typeof document === 'undefined' ||
+    typeof Image === 'undefined'
+  ) {
+    return file
+  }
+
+  return await new Promise<File>((resolve) => {
+    const objectUrl = URL.createObjectURL(file)
+    const img = new Image()
+    let settled = false
+    const done = (result: File) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      URL.revokeObjectURL(objectUrl)
+      resolve(result)
+    }
+    const timer = setTimeout(() => done(file), 2000)
+
+    img.onload = () => {
+      try {
+        const origW = img.naturalWidth || img.width
+        const origH = img.naturalHeight || img.height
+        if (!origW || !origH) return done(file)
+
+        let targetW = origW
+        let targetH = origH
+        if (origW > maxDimension || origH > maxDimension) {
+          const ratio = Math.min(maxDimension / origW, maxDimension / origH)
+          targetW = Math.max(1, Math.round(origW * ratio))
+          targetH = Math.max(1, Math.round(origH * ratio))
+        }
+
+        const canvas = document.createElement('canvas')
+        canvas.width = targetW
+        canvas.height = targetH
+        const ctx = canvas.getContext('2d')
+        if (!ctx) return done(file)
+
+        ctx.drawImage(img, 0, 0, targetW, targetH)
+        canvas.toBlob(
+          (blob) => {
+            if (!blob || blob.size === 0) return done(file)
+            if (file.type === 'image/webp' && targetW === origW && targetH === origH && blob.size >= file.size) {
+              return done(file)
+            }
+            if (targetW === origW && targetH === origH && blob.size >= file.size) {
+              return done(file)
+            }
+            const baseName = file.name.replace(/\.[^.]+$/, '') || 'image'
+            done(new File([blob], `${baseName}.webp`, { type: 'image/webp', lastModified: Date.now() }))
+          },
+          'image/webp',
+          quality
+        )
+      } catch {
+        done(file)
+      }
+    }
+    img.onerror = () => done(file)
+    img.src = objectUrl
+  })
+}
+
 async function processFile(file: File) {
   uploadError.value = null
   imageLoadError.value = false
@@ -134,9 +205,12 @@ async function processFile(file: File) {
     return
   }
 
-  activeFile.value = file
-  currentFileName.value = file.name
-  currentFileSize.value = formatBytes(file.size)
+  // Compress to WebP client-side before upload (skips QR codes, GIFs, and unsupported test envs)
+  const uploadTarget = await compressToWebp(file)
+
+  activeFile.value = uploadTarget
+  currentFileName.value = uploadTarget.name
+  currentFileSize.value = formatBytes(uploadTarget.size)
 
   // Clean previous local object URL
   if (localPreviewUrl.value && localPreviewUrl.value.startsWith('blob:')) {
@@ -144,10 +218,10 @@ async function processFile(file: File) {
   }
 
   // Create immediate local preview
-  localPreviewUrl.value = URL.createObjectURL(file)
-  emit('file-selected', file)
+  localPreviewUrl.value = URL.createObjectURL(uploadTarget)
+  emit('file-selected', uploadTarget)
 
-  await uploadFile(file)
+  await uploadFile(uploadTarget)
 }
 
 async function uploadFile(file: File) {

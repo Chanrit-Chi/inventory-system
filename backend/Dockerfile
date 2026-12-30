@@ -19,6 +19,7 @@ RUN apk add --no-cache \
     libzip-dev \
     libpng-dev \
     libjpeg-turbo-dev \
+    libwebp-dev \
     freetype-dev \
     postgresql-dev \
     icu-dev \
@@ -26,8 +27,11 @@ RUN apk add --no-cache \
     libxml2-dev \
     bash
 
-# Configure and install all required PHP extensions (including Excel/Flysystem requirements)
-RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
+# Install PostgreSQL 17 client for matching Supabase pg_dump backups
+RUN apk add --no-cache postgresql17-client || apk add --no-cache postgresql-client
+
+# Configure and install all required PHP extensions (including WebP & Excel/Flysystem requirements)
+RUN docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install -j$(nproc) \
         pdo \
         pdo_pgsql \

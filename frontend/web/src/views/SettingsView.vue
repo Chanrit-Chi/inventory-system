@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useToast } from '@/composables/useToast'
 import api from '@/api/axios'
 import {
@@ -487,6 +487,47 @@ async function clearCache() {
 // Account State
 // ============================================================================
 const currentUser = ref<CurrentUser | null>(null)
+const isAdmin = computed(() => {
+  const role = String(currentUser.value?.role || '').toUpperCase().trim()
+  return role === 'ADMIN' || role === 'SUPER_ADMIN'
+})
+const backupDownloading = ref(false)
+const backupFormat = ref<'sql' | 'json' | null>(null)
+
+async function downloadDatabaseBackup(format: 'sql' | 'json') {
+  if (backupDownloading.value) return
+  backupDownloading.value = true
+  backupFormat.value = format
+  try {
+    const res = await api.get('/admin/backups/download', {
+      params: { format },
+      responseType: 'blob',
+      timeout: 180000,
+    })
+    const disposition = String(res.headers?.['content-disposition'] || '')
+    const match = disposition.match(/filename="?([^"]+)"?/i)
+    const fallbackName = `kc-inventory-backup-${new Date().toISOString().slice(0, 10)}.${format}.gz`
+    const filename = match?.[1] || fallbackName
+
+    const blob = new Blob([res.data], { type: 'application/gzip' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+
+    toast.success(`Backup downloaded: ${filename}`)
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Failed to download backup.'
+    toast.error(msg)
+  } finally {
+    backupDownloading.value = false
+    backupFormat.value = null
+  }
+}
 const accountLoading = ref(false)
 const showPasswordModal = ref(false)
 const passwordSaving = ref(false)
@@ -975,8 +1016,12 @@ const userInitials = (name: string | undefined): string => {
       :health-status="healthStatus"
       :health-loading="healthLoading"
       :cache-clearing="cacheClearing"
+      :is-admin="isAdmin"
+      :backup-downloading="backupDownloading"
+      :backup-format="backupFormat"
       @check-health="checkBackendHealth"
       @clear-cache="clearCache"
+      @download-backup="downloadDatabaseBackup"
     />
 
     <!-- ===================== Account Tab ===================== -->

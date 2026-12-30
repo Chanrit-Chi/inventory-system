@@ -191,7 +191,7 @@ export function useProductForm({
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const asset = result.assets[0]
         setSelectedPhotoUri(asset.uri)
-        const compressed = await compressProductImage(asset.uri, 1800, 0.85)
+        const compressed = await compressProductImage(asset.uri)
         setSelectedPhotoFile(compressed)
         uploadPhotoImmediately(compressed)
       }
@@ -215,7 +215,7 @@ export function useProductForm({
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const asset = result.assets[0]
         setSelectedPhotoUri(asset.uri)
-        const compressed = await compressProductImage(asset.uri, 1800, 0.85)
+        const compressed = await compressProductImage(asset.uri)
         setSelectedPhotoFile(compressed)
         uploadPhotoImmediately(compressed)
       }

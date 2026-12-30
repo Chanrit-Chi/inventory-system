@@ -1,0 +1,72 @@
+name: Supabase Daily DB Backup
+
+on:
+  schedule:
+    # Runs daily at 02:00 AM Cambodia time (19:00 UTC)
+    - cron: '0 19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    name: Dump PostgreSQL Backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Verify SUPABASE_DB_URL secret is configured
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::Missing repository secret SUPABASE_DB_URL. Add it in Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo apt-get update -qq
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+          pg_dump --version
+
+      - name: Create compressed SQL backup
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          # Switch Supabase transaction pooler port 6543 -> session port 5432 if pasted directly
+          DB_URL="${SUPABASE_DB_URL/:6543\//:5432\/}"
+          TIMESTAMP="$(date -u +'%Y-%m-%d_%H%M%S')"
+          FILE="kc-inventory-backup-${TIMESTAMP}.sql.gz"
+          echo "BACKUP_FILE=${FILE}" >> "$GITHUB_ENV"
+
+          pg_dump "$DB_URL" \
+            --schema=public \
+            --no-owner \
+            --no-acl \
+            --clean \
+            --if-exists \
+            --format=plain \
+            | gzip -6 > "$FILE"
+
+          gzip -t "$FILE"
+          SIZE_BYTES=$(stat -c%s "$FILE")
+          echo "Created ${FILE} (${SIZE_BYTES} bytes)"
+          if [ "$SIZE_BYTES" -lt 1024 ]; then
+            echo "::error::Backup file looks unexpectedly small (${SIZE_BYTES} bytes)."
+            exit 1
+          fi
+
+      - name: Upload private backup artifact (30-day retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: supabase-backup-${{ github.run_id }}
+          path: ${{ env.BACKUP_FILE }}
+          retention-days: 30
+          if-no-files-found: error

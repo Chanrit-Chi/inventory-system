@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Server, Database, RefreshCw } from 'lucide-vue-next'
+import { Server, Database, RefreshCw, Download } from 'lucide-vue-next'
 import {
   Button,
   Badge,
@@ -28,12 +28,16 @@ interface Props {
   }
   healthLoading?: boolean
   cacheClearing?: boolean
+  isAdmin?: boolean
+  backupDownloading?: boolean
+  backupFormat?: 'sql' | 'json' | null
 }
 
 defineProps<Props>()
 const emit = defineEmits<{
   (e: 'check-health'): void
   (e: 'clear-cache'): void
+  (e: 'download-backup', format: 'sql' | 'json'): void
 }>()
 </script>
 
@@ -111,6 +115,44 @@ const emit = defineEmits<{
         >
           <RefreshCw :size="13" :class="{ 'animate-spin': healthLoading }" />
           <span>{{ healthLoading ? 'Checking…' : 'Run Health Check' }}</span>
+        </Button>
+      </div>
+    </Card>
+
+    <Card v-if="isAdmin" class="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <h3 class="font-display font-bold text-base text-foreground">Manual Database Backup</h3>
+          <Badge variant="neutral" class="font-mono text-[10px]">Admin Only</Badge>
+        </div>
+        <p class="text-xs text-muted-foreground mt-0.5">
+          Download a compressed copy of your live Supabase PostgreSQL database anytime (.sql.gz for full restore, or .json.gz for inspection).
+        </p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <Button
+          id="btn-download-backup-sql"
+          variant="primary"
+          size="sm"
+          class="text-xs gap-1.5"
+          :disabled="backupDownloading"
+          @click="emit('download-backup', 'sql')"
+        >
+          <span v-if="backupDownloading && backupFormat === 'sql'" class="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+          <Download v-else :size="13" />
+          <span>{{ backupDownloading && backupFormat === 'sql' ? 'Preparing…' : 'Download SQL Backup' }}</span>
+        </Button>
+        <Button
+          id="btn-download-backup-json"
+          variant="outline"
+          size="sm"
+          class="text-xs gap-1.5"
+          :disabled="backupDownloading"
+          @click="emit('download-backup', 'json')"
+        >
+          <span v-if="backupDownloading && backupFormat === 'json'" class="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+          <Download v-else :size="13" />
+          <span>{{ backupDownloading && backupFormat === 'json' ? 'Exporting…' : 'JSON (.gz)' }}</span>
         </Button>
       </div>
     </Card>

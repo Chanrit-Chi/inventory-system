@@ -332,10 +332,11 @@ Route::prefix('v1')->group(function () {
         });
 
         // ============================================================
-        // 5b. Price Calculator & Product Analytics (Admin & Super Admin only)
+        // 5b. Price Calculator, Product Analytics & Manual Backups (Admin & Super Admin only)
         // ============================================================
         Route::middleware('role:ADMIN,SUPER_ADMIN')->group(function () {
             Route::get('/reports/products',                           [ReportController::class, 'products']);
+            Route::get('/admin/backups/download',                     [\App\Http\Controllers\Api\V1\BackupController::class, 'download']);
             Route::get('/price-calculations',                         [PriceCalculationController::class, 'index']);
             Route::post('/price-calculations',                        [PriceCalculationController::class, 'store']);
             Route::match(['put', 'patch'], '/price-calculations/{id}', [PriceCalculationController::class, 'update'])->whereUuid('id');
