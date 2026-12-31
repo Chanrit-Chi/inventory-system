@@ -44,20 +44,27 @@ class OrderController extends BaseApiController
         ])
             ->whereNull('deleted_at');
 
-        if ($request->filled('status')) {
-            $query->where('status', strtoupper($request->input('status')));
-        }
-
         if ($request->filled('channel_id')) {
             $query->where('channel_id', $request->input('channel_id'));
         }
 
+        $tz = 'Asia/Phnom_Penh';
         if ($request->filled('date_from')) {
-            $query->whereDate('created_at', '>=', $request->input('date_from'));
+            try {
+                $startUtc = \Carbon\Carbon::parse($request->input('date_from'), $tz)->startOfDay()->utc();
+                $query->where('created_at', '>=', $startUtc);
+            } catch (\Throwable) {
+                return $this->errorResponse('Invalid date_from parameter.', null, 422);
+            }
         }
 
         if ($request->filled('date_to')) {
-            $query->whereDate('created_at', '<=', $request->input('date_to'));
+            try {
+                $endUtc = \Carbon\Carbon::parse($request->input('date_to'), $tz)->endOfDay()->utc();
+                $query->where('created_at', '<=', $endUtc);
+            } catch (\Throwable) {
+                return $this->errorResponse('Invalid date_to parameter.', null, 422);
+            }
         }
 
         if ($request->filled('search')) {
@@ -94,14 +101,20 @@ class OrderController extends BaseApiController
             });
         }
 
+        // Scope KPI strip to active date / channel / search filters (independent of active status tab)
+        $statsBase = (clone $query)->setEagerLoads([]);
+        $stats = [
+            'gross_sales'      => (float) (clone $statsBase)->whereRaw("UPPER(TRIM(status)) != 'CANCELLED'")->sum('total_amount'),
+            'completed_orders' => (int) (clone $statsBase)->whereRaw("UPPER(TRIM(status)) = 'COMPLETED'")->count(),
+            'pending_orders'   => (int) (clone $statsBase)->whereRaw("UPPER(TRIM(status)) IN ('PENDING', 'PROCESSING')")->count(),
+        ];
+
+        if ($request->filled('status')) {
+            $query->where('status', strtoupper($request->input('status')));
+        }
+
         $perPage = min((int) $request->input('per_page', 15), 100);
         $orders = $query->latest()->paginate($perPage > 0 ? $perPage : 15);
-
-        $stats = [
-            'gross_sales'      => (float) Order::whereNull('deleted_at')->whereRaw("UPPER(TRIM(status)) != 'CANCELLED'")->sum('total_amount'),
-            'completed_orders' => (int) Order::whereNull('deleted_at')->whereRaw("UPPER(TRIM(status)) = 'COMPLETED'")->count(),
-            'pending_orders'   => (int) Order::whereNull('deleted_at')->whereRaw("UPPER(TRIM(status)) IN ('PENDING', 'PROCESSING')")->count(),
-        ];
 
         return $this->paginatedResponse($orders, null, $stats);
     }
@@ -132,31 +145,39 @@ class OrderController extends BaseApiController
     {
         $tz = 'Asia/Phnom_Penh';
         $todayKh = \Carbon\Carbon::now($tz)->toDateString();
+        $isAllTime = $request->boolean('all_time');
 
-        $dateFrom = $request->input('date_from') ?: $request->input('date') ?: $todayKh;
-        $dateTo   = $request->input('date_to') ?: $request->input('date') ?: $dateFrom;
+        $ordersQuery = Order::with(['payments'])
+            ->whereNull('deleted_at')
+            ->whereRaw("UPPER(TRIM(status)) != 'CANCELLED'");
 
-        try {
-            $startUtc = \Carbon\Carbon::parse($dateFrom, $tz)->startOfDay()->utc();
-            $endUtc   = \Carbon\Carbon::parse($dateTo, $tz)->endOfDay()->utc();
-            $normFrom = \Carbon\Carbon::parse($dateFrom, $tz)->toDateString();
-            $normTo   = \Carbon\Carbon::parse($dateTo, $tz)->toDateString();
-        } catch (\Throwable) {
-            return $this->errorResponse('Invalid date parameter.', null, 422);
+        if ($isAllTime) {
+            $normFrom = '';
+            $normTo = '';
+        } else {
+            $dateFrom = $request->input('date_from') ?: $request->input('date') ?: $todayKh;
+            $dateTo   = $request->input('date_to') ?: $request->input('date') ?: $dateFrom;
+
+            try {
+                $startUtc = \Carbon\Carbon::parse($dateFrom, $tz)->startOfDay()->utc();
+                $endUtc   = \Carbon\Carbon::parse($dateTo, $tz)->endOfDay()->utc();
+                $normFrom = \Carbon\Carbon::parse($dateFrom, $tz)->toDateString();
+                $normTo   = \Carbon\Carbon::parse($dateTo, $tz)->toDateString();
+            } catch (\Throwable) {
+                return $this->errorResponse('Invalid date parameter.', null, 422);
+            }
+
+            $ordersQuery->whereBetween('created_at', [$startUtc, $endUtc]);
         }
 
-        $orders = Order::with(['payments'])
-            ->whereNull('deleted_at')
-            ->whereRaw("UPPER(TRIM(status)) != 'CANCELLED'")
-            ->whereBetween('created_at', [$startUtc, $endUtc])
-            ->get();
+        $orders = $ordersQuery->get();
 
         $breakdown = self::computePaymentBreakdown($orders);
 
         return $this->successResponse([
             'date_from'    => $normFrom,
             'date_to'      => $normTo,
-            'is_today'     => $normFrom === $todayKh && $normTo === $todayKh,
+            'is_today'     => !$isAllTime && $normFrom === $todayKh && $normTo === $todayKh,
             'total_orders' => $orders->count(),
             'total_amount' => $breakdown['total_amount'],
             'methods'      => $breakdown['methods'],
@@ -1391,6 +1412,593 @@ class OrderController extends BaseApiController
                 );
             } catch (\Throwable $e) {
                 Log::warning('[OrderController] Partial cancel Telegram alert failed: ' . $e->getMessage());
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * POST /api/v1/orders/{id}/revise
+     * Single atomic transaction to edit order items (size, color/options, qty +/- or 0 to remove)
+     * plus discount, delivery cost, address, notes, payment method, and seller (Admin/Super Admin only).
+     * Checks live variant stock inside row locks, records StockMovement & OrderReturn rows,
+     * recalculates total/payment/customer spent, and sends ONE consolidated Telegram alert.
+     */
+    public function revise(Request $request, string $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'items'                   => ['nullable', 'array'],
+            'items.*.order_item_id'   => ['required_with:items', 'string', 'uuid', 'distinct'],
+            'items.*.variant_id'      => ['required_with:items', 'string', 'uuid'],
+            'items.*.quantity'        => ['required_with:items', 'integer', 'min:0', 'max:9999'],
+            'items.*.options'         => ['nullable', 'array'],
+            'discount'                => ['nullable', 'numeric', 'min:0'],
+            'delivery_cost'           => ['nullable', 'numeric', 'min:0'],
+            'delivery_address'        => ['nullable', 'string', 'max:500'],
+            'notes'                   => ['nullable', 'string', 'max:2000'],
+            'payment_method'          => ['nullable', 'string', 'max:100'],
+            'seller_id'               => ['nullable', 'string', 'uuid'],
+            'reason'                  => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $user = $request->user();
+        $actorRole = strtoupper(trim((string) ($user?->role ?? '')));
+        $isPrivileged = in_array($actorRole, ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], true);
+        $canEditItems = $isPrivileged || ($user && method_exists($user, 'hasPermission') && (
+            $user->hasPermission('orders:cancel')
+            || $user->hasPermission('orders:*')
+            || $user->hasPermission('sales:*')
+            || $user->hasPermission('*')
+        ));
+        $canReassignSeller = in_array($actorRole, ['SUPER_ADMIN', 'ADMIN'], true);
+
+        $telegramPayload = null;
+
+        $result = DB::transaction(function () use (
+            $validated,
+            $user,
+            $isPrivileged,
+            $canEditItems,
+            $canReassignSeller,
+            $id,
+            &$telegramPayload
+        ) {
+            $order = Order::where('id', $id)
+                ->lockForUpdate()
+                ->with(['items.product', 'items.variant.attributeValues.attribute', 'payments', 'customer', 'channel', 'seller:id,name,role', 'user:id,name'])
+                ->findOrFail($id);
+
+            $currentStatus = strtolower($order->status instanceof \App\Enums\OrderStatus ? $order->status->value : (string) $order->status);
+            if (!in_array($currentStatus, ['completed', 'pending'], true)) {
+                return $this->errorResponse(
+                    "Cannot edit an order with status '{$currentStatus}'.",
+                    null,
+                    422
+                );
+            }
+
+            $formatLabel = static function (?ProductVariant $variant, array $opts): string {
+                $parts = [];
+                if ($variant && $variant->relationLoaded('attributeValues') && $variant->attributeValues->isNotEmpty()) {
+                    foreach ($variant->attributeValues as $av) {
+                        if ($av->value_name) {
+                            $parts[] = $av->value_name;
+                        }
+                    }
+                } elseif ($variant?->name) {
+                    $parts[] = $variant->name;
+                } elseif ($variant?->sku) {
+                    $parts[] = $variant->sku;
+                }
+                foreach ($opts as $k => $v) {
+                    $val = trim((string) $v);
+                    if ($val !== '') {
+                        $parts[] = is_string($k) ? "{$k}: {$val}" : $val;
+                    }
+                }
+                return !empty($parts) ? implode(' / ', $parts) : 'Default';
+            };
+
+            $normOpts = static function (array $opts): string {
+                $clean = [];
+                foreach ($opts as $k => $v) {
+                    if ($v !== null && trim((string) $v) !== '') {
+                        $clean[(string) $k] = trim((string) $v);
+                    }
+                }
+                ksort($clean);
+                return json_encode($clean) ?: '{}';
+            };
+
+            $oldSubtotal = $order->items->isEmpty()
+                ? round((float) ($order->subtotal ?? $order->total_amount ?? $order->final_amount ?? 0), 2)
+                : round((float) $order->items->sum(fn ($it) => (float) $it->unit_price * (int) $it->quantity), 2);
+            $oldDiscount = $this->resolveOrderDiscount($order);
+            $oldDelivery = round((float) ($order->delivery_cost ?? 0), 2);
+            $oldTaxRate  = (float) ($order->tax_rate ?? 0);
+            $oldTaxAmt   = round((float) ($order->tax_amount ?? 0), 2);
+            $oldTotal    = round((float) ($order->total_amount ?? $order->final_amount ?? 0), 2);
+
+            $itemsById = $order->items->keyBy('id');
+            $itemPlan = [];
+            $variantIdsToLock = [];
+            $anyItemChanged = false;
+
+            if (!empty($validated['items'])) {
+                foreach ($validated['items'] as $reqItem) {
+                    $itemId = (string) $reqItem['order_item_id'];
+                    /** @var OrderItem|null $orderItem */
+                    $orderItem = $itemsById->get($itemId);
+                    if (!$orderItem) {
+                        return $this->errorResponse('Order line item not found on this order.', null, 422);
+                    }
+
+                    $oldVariantId = (string) ($orderItem->variant_id ?? '');
+                    $newVariantId = (string) $reqItem['variant_id'];
+                    $oldQty = (int) $orderItem->quantity;
+                    $newQty = (int) $reqItem['quantity'];
+                    $oldOpts = is_array($orderItem->options) ? $orderItem->options : [];
+                    $hasNewOpts = array_key_exists('options', $reqItem) && $reqItem['options'] !== null;
+                    $newOpts = $hasNewOpts
+                        ? array_filter($reqItem['options'], fn ($v) => $v !== null && trim((string) $v) !== '')
+                        : $oldOpts;
+
+                    $variantChanged = $oldVariantId !== $newVariantId;
+                    $qtyChanged = $oldQty !== $newQty;
+                    $optionsChanged = $hasNewOpts && $normOpts($newOpts) !== $normOpts($oldOpts);
+
+                    if ($variantChanged || $qtyChanged || $optionsChanged) {
+                        $anyItemChanged = true;
+                        if ($oldVariantId !== '') {
+                            $variantIdsToLock[] = $oldVariantId;
+                        }
+                        if ($newQty > 0 && $newVariantId !== '') {
+                            $variantIdsToLock[] = $newVariantId;
+                        }
+                        $itemPlan[$itemId] = [
+                            'order_item'      => $orderItem,
+                            'old_variant_id'  => $oldVariantId,
+                            'new_variant_id'  => $newVariantId,
+                            'old_qty'         => $oldQty,
+                            'new_qty'         => $newQty,
+                            'old_opts'        => $oldOpts,
+                            'new_opts'        => $newOpts,
+                            'variant_changed' => $variantChanged,
+                            'qty_changed'     => $qtyChanged,
+                            'options_changed' => $optionsChanged,
+                        ];
+                    }
+                }
+            }
+
+            if ($anyItemChanged && !$canEditItems) {
+                return $this->errorResponse(
+                    'Unauthorized to modify order items. orders:cancel permission required.',
+                    null,
+                    403
+                );
+            }
+
+            $reason = trim((string) ($validated['reason'] ?? ''));
+            if ($anyItemChanged && $reason === '') {
+                return $this->errorResponse('Please select or enter a reason for modifying order items.', null, 422);
+            }
+
+            // Lock all touched variants in deterministic UUID order (prevents deadlocks)
+            $variantIdsToLock = array_values(array_unique(array_filter($variantIdsToLock)));
+            sort($variantIdsToLock);
+            $lockedVariants = !empty($variantIdsToLock)
+                ? ProductVariant::whereIn('id', $variantIdsToLock)
+                    ->lockForUpdate()
+                    ->with(['attributeValues.attribute', 'product'])
+                    ->get()
+                    ->keyBy('id')
+                : collect();
+
+            // Validate product identity & compute exact net stock delta per variant_id
+            $netDeltaByVariant = [];
+            foreach ($itemPlan as $plan) {
+                $orderItem = $plan['order_item'];
+                $oldVariant = $plan['old_variant_id'] ? $lockedVariants->get($plan['old_variant_id']) : null;
+                $newVariant = $plan['new_qty'] > 0 && $plan['new_variant_id'] ? $lockedVariants->get($plan['new_variant_id']) : null;
+
+                if ($plan['new_qty'] > 0 && $plan['variant_changed']) {
+                    if (!$newVariant) {
+                        return $this->errorResponse('Selected replacement size/variant was not found.', null, 404);
+                    }
+                    $expectedProductId = (string) ($orderItem->product_id ?? $oldVariant?->product_id ?? '');
+                    if ($expectedProductId !== '' && (string) $newVariant->product_id !== $expectedProductId) {
+                        return $this->errorResponse('Replacement size/variant must belong to the same product.', null, 422);
+                    }
+                }
+
+                if ($plan['variant_changed'] || $plan['qty_changed']) {
+                    if ($plan['old_variant_id'] !== '') {
+                        $netDeltaByVariant[$plan['old_variant_id']] = ($netDeltaByVariant[$plan['old_variant_id']] ?? 0) + $plan['old_qty'];
+                    }
+                    if ($plan['new_qty'] > 0 && $plan['new_variant_id'] !== '') {
+                        $netDeltaByVariant[$plan['new_variant_id']] = ($netDeltaByVariant[$plan['new_variant_id']] ?? 0) - $plan['new_qty'];
+                    }
+                }
+            }
+
+            // Strictly block any stock increase when insufficient stock is on hand
+            foreach ($netDeltaByVariant as $vid => $delta) {
+                if ($delta < 0) {
+                    $v = $lockedVariants->get($vid);
+                    $needed = abs($delta);
+                    $available = (int) ($v?->quantity_on_hand ?? 0);
+                    if (!$v || $available < $needed) {
+                        $label = $v ? $formatLabel($v, []) : 'selected size';
+                        $pName = $v?->product?->name ?? 'Product';
+                        return $this->errorResponse(
+                            "Not enough stock for {$pName} ({$label}). Available: {$available}, additional needed: {$needed}.",
+                            null,
+                            422
+                        );
+                    }
+                }
+            }
+
+            // Helper to resolve replacement variant price respecting selling_price_override
+            $resolveVariantUnitPrice = static function (?ProductVariant $v, float $fallback): float {
+                if (!$v) {
+                    return round($fallback, 2);
+                }
+                if ($v->selling_price_override !== null && (float) $v->selling_price_override > 0) {
+                    return round((float) $v->selling_price_override, 2);
+                }
+                if ($v->selling_price !== null && (float) $v->selling_price > 0) {
+                    return round((float) $v->selling_price, 2);
+                }
+                return round($fallback, 2);
+            };
+
+            // Preview remaining subtotal across ALL items
+            $newSubtotal = 0.0;
+            $remainingUnits = 0;
+            foreach ($order->items as $item) {
+                $iid = (string) $item->id;
+                if (isset($itemPlan[$iid])) {
+                    $plan = $itemPlan[$iid];
+                    if ($plan['new_qty'] <= 0) {
+                        continue;
+                    }
+                    $newVar = $lockedVariants->get($plan['new_variant_id']);
+                    $unitPrice = $plan['variant_changed']
+                        ? $resolveVariantUnitPrice($newVar, (float) $item->unit_price)
+                        : round((float) $item->unit_price, 2);
+                    $newSubtotal += round($unitPrice * $plan['new_qty'], 2);
+                    $remainingUnits += $plan['new_qty'];
+                } else {
+                    $newSubtotal += round((float) $item->unit_price * (int) $item->quantity, 2);
+                    $remainingUnits += (int) $item->quantity;
+                }
+            }
+            $newSubtotal = $order->items->isEmpty() ? $oldSubtotal : round($newSubtotal, 2);
+            $allRemoved = $anyItemChanged && $order->items->isNotEmpty() && $remainingUnits === 0;
+
+            $discountProvided = array_key_exists('discount', $validated) && $validated['discount'] !== null;
+            $deliveryProvided = array_key_exists('delivery_cost', $validated) && $validated['delivery_cost'] !== null;
+
+            if ($allRemoved) {
+                $newDiscount = 0.0;
+                $newDelivery = 0.0;
+                $newTaxAmt   = 0.0;
+                $newTotal    = 0.0;
+            } else {
+                $newDiscount = $discountProvided
+                    ? round((float) $validated['discount'], 2)
+                    : min($oldDiscount, $newSubtotal);
+                if ($discountProvided && $newDiscount > $newSubtotal) {
+                    return $this->errorResponse(
+                        'Discount ($' . number_format($newDiscount, 2) . ') cannot exceed new subtotal ($' . number_format($newSubtotal, 2) . ').',
+                        null,
+                        422
+                    );
+                }
+                $newDelivery = $deliveryProvided ? round((float) $validated['delivery_cost'], 2) : $oldDelivery;
+                $newTaxable  = max(0.0, round($newSubtotal - $newDiscount, 2));
+                $newTaxAmt   = $oldTaxRate > 0
+                    ? round($newTaxable * ($oldTaxRate / 100), 2)
+                    : ($oldTaxAmt > 0 && $oldSubtotal > 0
+                        ? round($oldTaxAmt * ($newSubtotal / $oldSubtotal), 2)
+                        : 0.0);
+                $newTotal = max(0.0, round($newTaxable + $newTaxAmt + $newDelivery, 2));
+            }
+
+            // Payment method guard (3-day Seller window in Cambodia time)
+            $paymentChanged = false;
+            $oldPayMethod = '';
+            $newPayMethod = '';
+            $firstPayment = $order->payments->first();
+            if (!empty($validated['payment_method']) && $firstPayment instanceof Payment) {
+                $oldPayMethod = trim((string) ($firstPayment->payment_method ?? ''));
+                $newPayMethod = trim((string) $validated['payment_method']);
+                if (strcasecmp($oldPayMethod, $newPayMethod) !== 0) {
+                    if (!$isPrivileged) {
+                        $orderDay = $order->created_at?->copy()->setTimezone('Asia/Phnom_Penh')->toDateString();
+                        $cutoffDay = now()->setTimezone('Asia/Phnom_Penh')->subDays(2)->toDateString();
+                        if (!$orderDay || $orderDay < $cutoffDay) {
+                            return $this->errorResponse(
+                                'Sellers can only change payment method within 3 days. Please contact a Manager or Admin with a reason for older orders.',
+                                null,
+                                403
+                            );
+                        }
+                    }
+                    $paymentChanged = true;
+                }
+            }
+
+            $changeLines = [];
+            $refundTotal = max(0.0, round($oldTotal - $newTotal, 2));
+
+            // Apply net stock deltas & log StockMovements
+            foreach ($netDeltaByVariant as $vid => $delta) {
+                if ($delta === 0) {
+                    continue;
+                }
+                $v = $lockedVariants->get($vid);
+                if (!$v) {
+                    continue;
+                }
+                $before = (int) $v->quantity_on_hand;
+                $after = $before + $delta;
+                if ($delta > 0) {
+                    $v->increment('quantity_on_hand', $delta);
+                } else {
+                    $v->decrement('quantity_on_hand', abs($delta));
+                }
+                $vLabel = $formatLabel($v, []);
+                $pName = $v->product?->name ?? 'Product';
+                StockMovement::create([
+                    'variant_id'      => $v->id,
+                    'product_id'      => $v->product_id,
+                    'movement_type'   => $delta > 0
+                        ? ($allRemoved ? 'CANCELLATION_REVERSAL' : MovementType::RETURN->value)
+                        : MovementType::SALE->value,
+                    'quantity_change' => $delta,
+                    'quantity_before' => $before,
+                    'quantity_after'  => $after,
+                    'reference_id'    => $order->order_number,
+                    'notes'           => "Order edit — {$pName} ({$vLabel}) " . ($delta > 0 ? "+{$delta}" : (string) $delta) . ($reason !== '' ? ": {$reason}" : ''),
+                    'user_id'         => $user?->id,
+                ]);
+            }
+
+            // Apply item changes + OrderReturn rows for reduced/removed items
+            foreach ($itemPlan as $plan) {
+                /** @var OrderItem $orderItem */
+                $orderItem = $plan['order_item'];
+                $oldVar = $lockedVariants->get($plan['old_variant_id']);
+                $newVar = $lockedVariants->get($plan['new_variant_id']);
+                $oldLabel = $formatLabel($oldVar, $plan['old_opts']);
+                $newLabel = $formatLabel($newVar ?: $oldVar, $plan['new_opts']);
+                $prodName = $orderItem->product?->name ?? $oldVar?->product?->name ?? $newVar?->product?->name ?? 'Product';
+
+                if ($plan['new_qty'] <= 0) {
+                    $lineRefund = round((float) $orderItem->unit_price * $plan['old_qty'], 2);
+                    OrderReturn::create([
+                        'order_id'           => $order->id,
+                        'order_item_id'      => $orderItem->id,
+                        'product_id'         => $orderItem->product_id ?? $oldVar?->product_id,
+                        'variant_id'         => $orderItem->variant_id,
+                        'product_name'       => $prodName,
+                        'sku'                => $oldVar?->sku,
+                        'variant_label'      => $oldLabel,
+                        'quantity_returned'  => $plan['old_qty'],
+                        'unit_price'         => round((float) $orderItem->unit_price, 2),
+                        'line_refund'        => $lineRefund,
+                        'order_refund_total' => $refundTotal,
+                        'discount_before'    => $oldDiscount,
+                        'discount_after'     => $newDiscount,
+                        'delivery_refunded'  => $allRemoved ? $oldDelivery : max(0.0, $oldDelivery - $newDelivery),
+                        'tax_refunded'       => max(0.0, round($oldTaxAmt - $newTaxAmt, 2)),
+                        'reason'             => $reason,
+                        'cancelled_by'       => $user?->id,
+                        'created_at'         => now(),
+                    ]);
+                    $changeLines[] = "Removed {$plan['old_qty']}× {$prodName} ({$oldLabel})";
+                    $orderItem->delete();
+                    continue;
+                }
+
+                // Log OrderReturn when reducing qty (same variant or swapped with fewer units)
+                if ($plan['new_qty'] < $plan['old_qty']) {
+                    $retQty = $plan['old_qty'] - $plan['new_qty'];
+                    OrderReturn::create([
+                        'order_id'           => $order->id,
+                        'order_item_id'      => $orderItem->id,
+                        'product_id'         => $orderItem->product_id ?? $oldVar?->product_id,
+                        'variant_id'         => $orderItem->variant_id,
+                        'product_name'       => $prodName,
+                        'sku'                => $oldVar?->sku,
+                        'variant_label'      => $oldLabel,
+                        'quantity_returned'  => $retQty,
+                        'unit_price'         => round((float) $orderItem->unit_price, 2),
+                        'line_refund'        => round((float) $orderItem->unit_price * $retQty, 2),
+                        'order_refund_total' => $refundTotal,
+                        'discount_before'    => $oldDiscount,
+                        'discount_after'     => $newDiscount,
+                        'delivery_refunded'  => max(0.0, $oldDelivery - $newDelivery),
+                        'tax_refunded'       => max(0.0, round($oldTaxAmt - $newTaxAmt, 2)),
+                        'reason'             => $reason,
+                        'cancelled_by'       => $user?->id,
+                        'created_at'         => now(),
+                    ]);
+                }
+
+                $unitPrice = $plan['variant_changed']
+                    ? $resolveVariantUnitPrice($newVar, (float) $orderItem->unit_price)
+                    : round((float) $orderItem->unit_price, 2);
+                $newLineTotal = round($unitPrice * $plan['new_qty'], 2);
+
+                $orderItem->update([
+                    'variant_id'   => $plan['new_variant_id'],
+                    'quantity'     => $plan['new_qty'],
+                    'unit_price'   => $unitPrice,
+                    'total_price'  => $newLineTotal,
+                    'subtotal'     => $newLineTotal,
+                    'final_amount' => $newLineTotal,
+                    'options'      => !empty($plan['new_opts']) ? $plan['new_opts'] : null,
+                ]);
+
+                if ($plan['variant_changed'] || $plan['options_changed']) {
+                    if ($plan['qty_changed']) {
+                        $changeLines[] = "{$prodName}: {$plan['old_qty']}× {$oldLabel} → {$plan['new_qty']}× {$newLabel}";
+                    } else {
+                        $changeLines[] = "{$prodName} ({$plan['new_qty']}×): {$oldLabel} → {$newLabel}";
+                    }
+                } elseif ($plan['qty_changed']) {
+                    $changeLines[] = "{$prodName} ({$oldLabel}): qty {$plan['old_qty']} → {$plan['new_qty']}";
+                }
+            }
+
+            if (abs($newDiscount - $oldDiscount) >= 0.005) {
+                $changeLines[] = 'Discount: $' . number_format($oldDiscount, 2) . ' → $' . number_format($newDiscount, 2);
+            }
+            if (abs($newDelivery - $oldDelivery) >= 0.005) {
+                $changeLines[] = 'Delivery: $' . number_format($oldDelivery, 2) . ' → $' . number_format($newDelivery, 2);
+            }
+            if ($paymentChanged) {
+                $changeLines[] = "Payment: {$oldPayMethod} → {$newPayMethod}";
+            }
+
+            $baseNotes = array_key_exists('notes', $validated) ? trim((string) ($validated['notes'] ?? '')) : trim((string) ($order->notes ?? ''));
+            if (!empty($changeLines)) {
+                $stamp = now()->setTimezone('Asia/Phnom_Penh')->format('d M H:i');
+                $actorName = $user?->name ?: 'Staff';
+                $reasonSuffix = ($allRemoved && $reason !== '') ? " — {$reason}" : '';
+                $auditLine = '[Edited: ' . implode('; ', $changeLines) . "{$reasonSuffix} by {$actorName} • {$stamp}]";
+                $mergedNotes = $baseNotes !== '' ? "{$baseNotes}\n{$auditLine}" : $auditLine;
+                $order->notes = $mergedNotes;
+                $order->note = $mergedNotes;
+            } elseif (array_key_exists('notes', $validated)) {
+                $order->notes = $validated['notes'];
+                $order->note = $validated['notes'];
+            }
+
+            if (array_key_exists('delivery_address', $validated)) {
+                $order->delivery_address = $validated['delivery_address'];
+            }
+            if ($canReassignSeller && array_key_exists('seller_id', $validated)) {
+                $order->seller_id = $validated['seller_id'];
+            }
+
+            $order->subtotal = $newSubtotal;
+            $order->discount = $newDiscount;
+            $order->discount_amount = $newDiscount;
+            $order->delivery_cost = $newDelivery;
+            $order->tax_amount = $newTaxAmt;
+            $order->total_amount = $newTotal;
+            $order->final_amount = $newTotal;
+
+            if ($allRemoved) {
+                $order->status = \App\Enums\OrderStatus::CANCELLED->value;
+                $order->payment_status = 'CANCELLED';
+            }
+            $order->save();
+
+            if ($firstPayment instanceof Payment) {
+                $payUpdates = [];
+                if ($paymentChanged) {
+                    $payUpdates['payment_method'] = $newPayMethod;
+                }
+                if (!$allRemoved && abs((float) $firstPayment->amount - $newTotal) >= 0.005) {
+                    $payUpdates['amount'] = $newTotal;
+                }
+                if (!empty($payUpdates)) {
+                    $firstPayment->update($payUpdates);
+                }
+                if (!$allRemoved && $order->payments->count() > 1) {
+                    $order->payments->slice(1)->each(function ($p) {
+                        $p->update(['amount' => 0]);
+                    });
+                }
+            }
+
+            if ($order->customer_id && (abs($newTotal - $oldTotal) >= 0.005 || $allRemoved)) {
+                $customer = Customer::where('id', $order->customer_id)->lockForUpdate()->first();
+                if ($customer) {
+                    $cUpdates = [
+                        'total_spent' => max(0.0, round((float) $customer->total_spent + ($newTotal - $oldTotal), 2)),
+                    ];
+                    if ($allRemoved) {
+                        $cUpdates['total_purchased'] = max(0, (int) $customer->total_purchased - 1);
+                    }
+                    $customer->update($cUpdates);
+                }
+            }
+
+            if (!empty($changeLines)) {
+                try {
+                    app(\App\Services\AuditLogService::class)->log(
+                        'order',
+                        (string) $order->id,
+                        'ORDER_REVISED',
+                        'Orders',
+                        (string) $order->order_number,
+                        $user?->name ?? 'Staff',
+                        $user?->role ?? 'SELLER',
+                        implode('; ', $changeLines),
+                        [
+                            'old_total' => $oldTotal,
+                            'new_total' => $newTotal,
+                            'reason'    => $reason,
+                        ]
+                    );
+                } catch (\Throwable) {
+                    // Do not fail order save on audit write issue
+                }
+            }
+
+            if ($allRemoved) {
+                \App\Events\OrderStatusChanged::dispatch($order, $currentStatus, 'cancelled');
+                \App\Events\OrderCancelled::dispatch($order, $reason, $user?->id);
+            } elseif (!empty($changeLines)) {
+                $telegramPayload = [
+                    'order'     => $order,
+                    'changes'   => $changeLines,
+                    'old_total' => $oldTotal,
+                    'new_total' => $newTotal,
+                    'actor'     => $user?->name,
+                    'reason'    => $reason,
+                ];
+            }
+
+            $fresh = Order::with([
+                'customer',
+                'channel',
+                'items.product',
+                'items.variant.attributeValues.attribute',
+                'returns.cancelledByUser:id,name,role',
+                'payments',
+                'user:id,name',
+                'seller:id,name,role',
+            ])->findOrFail($order->id);
+
+            return $this->successResponse(
+                $fresh,
+                $allRemoved
+                    ? "All items removed — order #{$fresh->order_number} cancelled."
+                    : "Order #{$fresh->order_number} updated successfully."
+            );
+        });
+
+        if ($telegramPayload !== null) {
+            try {
+                $this->telegramService->notifyOrderRevised(
+                    $telegramPayload['order'],
+                    $telegramPayload['changes'],
+                    $telegramPayload['old_total'],
+                    $telegramPayload['new_total'],
+                    $telegramPayload['actor'],
+                    $telegramPayload['reason']
+                );
+            } catch (\Throwable $e) {
+                Log::warning('[OrderController] Order revise Telegram alert failed: ' . $e->getMessage());
             }
         }
 

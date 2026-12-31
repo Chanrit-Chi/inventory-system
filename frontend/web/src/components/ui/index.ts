@@ -89,6 +89,7 @@ export { default as Calendar } from './Calendar.vue'
 export { default as RangeCalendar } from './RangeCalendar.vue'
 export { default as DatePicker } from './DatePicker.vue'
 export { default as DateRangePicker } from './DateRangePicker.vue'
+export { default as MetaDateRangePicker } from './MetaDateRangePicker.vue'
 
 // Select Helper
 export { default as SelectField, type SelectOption } from './SelectField.vue'

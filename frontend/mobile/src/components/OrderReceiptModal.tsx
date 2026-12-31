@@ -11,6 +11,7 @@ import {
   Alert,
   TextInput,
   ActivityIndicator,
+  KeyboardAvoidingView,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
@@ -32,8 +33,7 @@ import { useAuth } from '../context/AuthContext'
 import { usePermissions } from '../hooks/usePermissions'
 import { useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '../api/queryKeys'
-import { PartialCancelModal } from './order/PartialCancelModal'
-import { SwapOrderItemModal } from './order/SwapOrderItemModal'
+import { UnifiedOrderEditForm } from './order/UnifiedOrderEditForm'
 import ViewShot, { captureRef } from 'react-native-view-shot'
 import * as Sharing from 'expo-sharing'
 
@@ -92,9 +92,6 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
   const canReassignSeller = ['ADMIN', 'SUPER_ADMIN'].includes(
     String(currentUser?.role || '').trim().toUpperCase()
   )
-  const [showPartialCancelModal, setShowPartialCancelModal] = useState(false)
-  const [editModalTab, setEditModalTab] = useState<'info' | 'swap'>('info')
-  const [editPaymentMethod, setEditPaymentMethod] = useState('ABA QR')
   const bounceAnim = useRef(new Animated.Value(0)).current
   const [localOrder, setLocalOrder] = useState<Order | null>(order)
   const [isUpdating, setIsUpdating] = useState(false)
@@ -104,10 +101,6 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
   const [selectedCancelReason, setSelectedCancelReason] = useState(CANCELLATION_REASONS[0])
   const [customCancelNotes, setCustomCancelNotes] = useState('')
   const [selectedMethod, setSelectedMethod] = useState('ABA QR')
-  const [editNotes, setEditNotes] = useState('')
-  const [editAddress, setEditAddress] = useState('')
-  const [editDiscountText, setEditDiscountText] = useState('0.00')
-  const [editDiscountError, setEditDiscountError] = useState<string | null>(null)
   const [editSeller, setEditSeller] = useState<{ id: string; name: string; role?: string; email?: string; isActive?: boolean } | null>(null)
   const [staffUsers, setStaffUsers] = useState<UserAccount[]>([])
   const [sellerPickerOpen, setSellerPickerOpen] = useState(false)
@@ -207,14 +200,7 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
   useEffect(() => {
     setLocalOrder(order)
     if (order) {
-      setEditNotes(order.notes || '')
-      setEditAddress(order.delivery_address || '')
       setEditSeller(order.seller || null)
-      const d = parseFloat(String(order.discount ?? 0)) || 0
-      const da = parseFloat(String(order.discount_amount ?? 0)) || 0
-      setEditDiscountText((d > 0 ? d : da).toFixed(2))
-      setEditDiscountError(null)
-      setEditPaymentMethod(order.payments?.[0]?.payment_method || 'ABA QR')
     }
   }, [order])
 
@@ -236,14 +222,7 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
       }).start()
       const current = order
       if (current) {
-        setEditNotes(current.notes || current.note || '')
-        setEditAddress(current.delivery_address || '')
         setSelectedMethod(current.payments?.[0]?.payment_method || 'ABA QR')
-        const d = parseFloat(String(current.discount ?? 0)) || 0
-        const da = parseFloat(String(current.discount_amount ?? 0)) || 0
-        setEditDiscountText((d > 0 ? d : da).toFixed(2))
-        setEditDiscountError(null)
-        setEditPaymentMethod(current.payments?.[0]?.payment_method || 'ABA QR')
       }
     }
   }, [visible, bounceAnim, order, canReassignSeller])
@@ -400,32 +379,8 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
   const rawOrderDiscountAmount = typeof activeOrder.discount_amount === 'number' ? activeOrder.discount_amount : parseFloat(String(activeOrder.discount_amount || '0')) || 0
   const receiptDiscount = rawOrderDiscount > 0 ? rawOrderDiscount : rawOrderDiscountAmount
   const receiptDeliveryCost = typeof activeOrder.delivery_cost === 'number' ? activeOrder.delivery_cost : parseFloat(String(activeOrder.delivery_cost || '0')) || 0
-  const editDiscountSubtotal =
-    items.length > 0
-      ? Math.round(
-          items.reduce(
-            (sum, it) => sum + (parseFloat(String(it.unit_price)) || 0) * (Number(it.quantity) || 0),
-            0
-          ) * 100
-        ) / 100
-      : receiptSubtotal
-  const parsedEditDiscount = (() => {
-    const trimmed = editDiscountText.trim()
-    if (!trimmed) return 0
-    const n = parseFloat(trimmed)
-    return isNaN(n) ? NaN : Math.round(n * 100) / 100
-  })()
-  const editTaxRate = parseFloat(String(activeOrder.tax_rate ?? 0)) || 0
-  const editPreviewTotal = (() => {
-    if (isNaN(parsedEditDiscount) || parsedEditDiscount < 0 || parsedEditDiscount > editDiscountSubtotal) {
-      return null
-    }
-    const taxable = Math.max(0, Math.round((editDiscountSubtotal - parsedEditDiscount) * 100) / 100)
-    const tax = editTaxRate > 0 ? Math.round(taxable * (editTaxRate / 100) * 100) / 100 : receiptTax
-    return Math.max(0, Math.round((taxable + tax + receiptDeliveryCost) * 100) / 100)
-  })()
   const deliveryCompany = activeOrder.delivery_company
-  const deliveryAddress = activeOrder.delivery_address || editAddress
+  const deliveryAddress = activeOrder.delivery_address
 
   const handleShareReceipt = async () => {
     try {
@@ -503,84 +458,6 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
     } catch (err: unknown) {
       const error = err as { message?: string }
       showToast(error?.message || 'Failed to cancel order.', 'error')
-    } finally {
-      setIsUpdating(false)
-    }
-  }
-
-  const handleSaveDetails = async () => {
-    const discountChanged =
-      canCancelOrder &&
-      !isCancelled &&
-      (isNaN(parsedEditDiscount) || Math.abs(parsedEditDiscount - receiptDiscount) >= 0.005)
-
-    if (canCancelOrder && !isCancelled) {
-      if (isNaN(parsedEditDiscount) || parsedEditDiscount < 0) {
-        setEditDiscountError('Enter a valid discount amount ($0.00 or higher).')
-        return
-      }
-      if (parsedEditDiscount > editDiscountSubtotal) {
-        setEditDiscountError(`Discount cannot exceed subtotal ($${editDiscountSubtotal.toFixed(2)}).`)
-        return
-      }
-    }
-
-    try {
-      setIsUpdating(true)
-      setEditDiscountError(null)
-      let updatedOrder: Order | void
-      if (onUpdateOrder) {
-        const updatePayload: {
-          notes?: string
-          delivery_address?: string
-          seller_id?: string | null
-          discount?: number
-          payment_method?: string
-        } = {
-          notes: editNotes,
-          delivery_address: editAddress,
-        }
-        if (canReassignSeller) {
-          updatePayload.seller_id = editSeller?.id || null
-        }
-        if (discountChanged) {
-          updatePayload.discount = parsedEditDiscount
-        }
-        const paymentChanged =
-          canChangePaymentMethod &&
-          editPaymentMethod.trim() !== '' &&
-          editPaymentMethod.trim().toLowerCase() !== paymentMethod.trim().toLowerCase()
-        if (paymentChanged) {
-          updatePayload.payment_method = editPaymentMethod.trim()
-        }
-        updatedOrder = await onUpdateOrder(activeOrder.id, updatePayload)
-      }
-      setLocalOrder((prev) => {
-        if (updatedOrder) return updatedOrder
-        return prev
-          ? {
-              ...prev,
-              notes: editNotes,
-              delivery_address: editAddress,
-              ...(canReassignSeller
-                ? { seller: editSeller, seller_id: editSeller?.id || null }
-                : {}),
-              ...(discountChanged
-                ? {
-                    discount: parsedEditDiscount,
-                    discount_amount: parsedEditDiscount,
-                    ...(editPreviewTotal !== null ? { total_amount: editPreviewTotal } : {}),
-                  }
-                : {}),
-            }
-          : null
-      })
-      setShowEditModal(false)
-      showToast(`Order #${activeOrder.order_number} details updated.`, 'success')
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to update details.'
-      setEditDiscountError(msg)
-      showToast(msg, 'error')
     } finally {
       setIsUpdating(false)
     }
@@ -718,15 +595,12 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
                     testID="btn-edit-order"
                     style={[styles.editInfoIconBtn, { flex: 1, justifyContent: 'center' }]}
                     onPress={() => {
-                      setEditDiscountText(receiptDiscount.toFixed(2))
-                      setEditDiscountError(null)
-                      setEditPaymentMethod(activeOrder.payments?.[0]?.payment_method || 'ABA QR')
-                      setEditModalTab('info')
+                      setEditSeller(activeOrder.seller || null)
                       setShowEditModal(true)
                     }}
                     activeOpacity={0.7}
                     accessibilityRole="button"
-                    accessibilityLabel="Edit Order Details"
+                    accessibilityLabel="Edit Order"
                   >
                     <Ionicons name="create-outline" size={13} color={tokens.colors.primary} />
                     <Text style={styles.editInfoBtnText}>Edit</Text>
@@ -749,33 +623,17 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
                       )}
                     </TouchableOpacity>
                   ) : canCancelOrder ? (
-                    <>
-                      {items.length > 0 && (
-                        <TouchableOpacity
-                          testID="btn-partial-cancel-order"
-                          style={[styles.partialCancelOutlineBtn, { flex: 1, justifyContent: 'center' }]}
-                          onPress={() => setShowPartialCancelModal(true)}
-                          disabled={isUpdating}
-                          activeOpacity={0.7}
-                          accessibilityRole="button"
-                          accessibilityLabel="Partial Cancel Order"
-                        >
-                          <Ionicons name="return-up-back-outline" size={13} color="#B45309" />
-                          <Text style={styles.partialCancelText}>Partial</Text>
-                        </TouchableOpacity>
-                      )}
-                      <TouchableOpacity
-                        style={[styles.cancelOrderOutlineBtn, { flex: 1, justifyContent: 'center' }]}
-                        onPress={handleOpenCancelModal}
-                        disabled={isUpdating}
-                        activeOpacity={0.7}
-                        accessibilityRole="button"
-                        accessibilityLabel="Cancel Order"
-                      >
-                        <Ionicons name="close-circle-outline" size={13} color={tokens.colors.statusError} />
-                        <Text style={styles.cancelOrderText}>Cancel</Text>
-                      </TouchableOpacity>
-                    </>
+                    <TouchableOpacity
+                      style={[styles.cancelOrderOutlineBtn, { flex: 1, justifyContent: 'center' }]}
+                      onPress={handleOpenCancelModal}
+                      disabled={isUpdating}
+                      activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityLabel="Cancel Order"
+                    >
+                      <Ionicons name="close-circle-outline" size={13} color={tokens.colors.statusError} />
+                      <Text style={styles.cancelOrderText}>Cancel</Text>
+                    </TouchableOpacity>
                   ) : null}
                 </View>
               )}
@@ -1006,8 +864,11 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
           animationType="fade"
           onRequestClose={() => setShowEditModal(false)}
         >
-          <View style={styles.subModalOverlay}>
-            <View style={styles.subModalContent}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.subModalOverlay}
+          >
+            <View style={[styles.subModalContent, { maxHeight: '92%' }]}>
               <View style={styles.subModalHeader}>
                 <View style={styles.subModalTitleRow}>
                   <View style={styles.subModalIconBox}>
@@ -1026,292 +887,28 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
                 </TouchableOpacity>
               </View>
 
-              {/* Tab Switcher: Order Info vs Swap Size / Option */}
-              {Boolean(!isCancelled && canCancelOrder && items.length > 0) && (
-                <View style={styles.editTabBar}>
-                  <TouchableOpacity
-                    testID="tab-edit-order-info"
-                    style={[styles.editTabBtn, editModalTab === 'info' && styles.editTabBtnActive]}
-                    onPress={() => setEditModalTab('info')}
-                    activeOpacity={0.8}
-                  >
-                    <Ionicons
-                      name="create-outline"
-                      size={14}
-                      color={editModalTab === 'info' ? tokens.colors.primaryContainer : tokens.colors.secondary}
-                    />
-                    <Text style={[styles.editTabText, editModalTab === 'info' && styles.editTabTextActive]}>
-                      Order Info
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    testID="tab-edit-swap-size"
-                    style={[styles.editTabBtn, editModalTab === 'swap' && styles.editTabBtnActive]}
-                    onPress={() => setEditModalTab('swap')}
-                    activeOpacity={0.8}
-                  >
-                    <Ionicons
-                      name="swap-horizontal-outline"
-                      size={14}
-                      color={editModalTab === 'swap' ? tokens.colors.primaryContainer : tokens.colors.secondary}
-                    />
-                    <Text style={[styles.editTabText, editModalTab === 'swap' && styles.editTabTextActive]}>
-                      Swap Size / Color
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-
-              {editModalTab === 'swap' && !isCancelled && canCancelOrder && items.length > 0 ? (
-                <SwapOrderItemModal
-                  visible={showEditModal}
-                  order={activeOrder}
-                  embedded
-                  onClose={() => setShowEditModal(false)}
-                  onSuccess={(updatedOrder, message) => {
-                    setLocalOrder(updatedOrder)
-                    setShowEditModal(false)
-                    showToast(message || 'Item swapped and stock updated.', 'success')
-                    queryClient.invalidateQueries({ queryKey: queryKeys.orders.all })
-                    queryClient.invalidateQueries({ queryKey: queryKeys.products.all })
-                    queryClient.invalidateQueries({ queryKey: queryKeys.inventory.all })
-                    queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all })
-                    queryClient.invalidateQueries({ queryKey: queryKeys.customers.all })
-                  }}
-                  onError={(msg) => showToast(msg, 'error')}
-                />
-              ) : (
-                <>
-              <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Order Notes / Remarks</Text>
-                  <TextInput
-                    style={[styles.textInput, styles.textArea]}
-                    placeholder="Add special instructions, notes, or tags..."
-                    placeholderTextColor={tokens.colors.secondary}
-                    value={editNotes}
-                    onChangeText={setEditNotes}
-                    multiline
-                    numberOfLines={3}
-                  />
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Delivery Address / Location</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="Enter delivery destination or table..."
-                    placeholderTextColor={tokens.colors.secondary}
-                    value={editAddress}
-                    onChangeText={setEditAddress}
-                  />
-                </View>
-
-                {/* Order Discount ($ — Update or Remove) */}
-                {Boolean(canCancelOrder && !isCancelled) && (
-                  <View style={styles.inputGroup}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                      <Text style={[styles.inputLabel, { marginBottom: 0 }]}>
-                        Order Discount ($)
-                      </Text>
-                      {!isNaN(parsedEditDiscount) && parsedEditDiscount > 0 && (
-                        <TouchableOpacity
-                          testID="btn-clear-order-discount"
-                          onPress={() => {
-                            setEditDiscountText('0.00')
-                            setEditDiscountError(null)
-                          }}
-                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                        >
-                          <Text style={{ fontSize: 12, fontWeight: '700', color: tokens.colors.statusError }}>
-                            Remove ($0)
-                          </Text>
-                        </TouchableOpacity>
-                      )}
-                    </View>
-                    <TextInput
-                      testID="input-edit-order-discount"
-                      style={[
-                        styles.textInput,
-                        editDiscountError ? { borderColor: tokens.colors.statusError } : null,
-                      ]}
-                      placeholder="0.00"
-                      placeholderTextColor={tokens.colors.secondary}
-                      keyboardType="decimal-pad"
-                      value={editDiscountText}
-                      onChangeText={(t) => {
-                        setEditDiscountText(t)
-                        setEditDiscountError(null)
-                      }}
-                    />
-                    {editDiscountError ? (
-                      <Text style={{ fontSize: 11.5, color: tokens.colors.statusError, marginTop: 4, fontWeight: '600' }}>
-                        {editDiscountError}
-                      </Text>
-                    ) : editPreviewTotal !== null ? (
-                      <Text style={{ fontSize: 11.5, color: tokens.colors.secondary, marginTop: 4 }}>
-                        Subtotal ${editDiscountSubtotal.toFixed(2)}
-                        {receiptDeliveryCost > 0 ? ` • Delivery $${receiptDeliveryCost.toFixed(2)}` : ''}
-                        {' • '}
-                        <Text style={{ fontWeight: '700', color: tokens.colors.onBackground }}>
-                          New Total ${editPreviewTotal.toFixed(2)}
-                        </Text>
-                      </Text>
-                    ) : (
-                      <Text style={{ fontSize: 11.5, color: tokens.colors.statusError, marginTop: 4 }}>
-                        Max discount is ${editDiscountSubtotal.toFixed(2)}.
-                      </Text>
-                    )}
-                  </View>
-                )}
-
-                {/* Payment Method (3 days for Sellers, anytime for Admin/Super Admin/Manager) */}
-                {Boolean(!isCancelled && (activeOrder.payments?.length ?? 0) > 0) && (
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.inputLabel}>Payment Method</Text>
-                    {canChangePaymentMethod ? (
-                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                        {PAYMENT_METHODS.map((pm) => {
-                          const isSelected = editPaymentMethod.toLowerCase() === pm.id.toLowerCase()
-                          return (
-                            <TouchableOpacity
-                              key={pm.id}
-                              testID={`btn-edit-pm-${pm.id}`}
-                              style={{
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                gap: 5,
-                                paddingHorizontal: 10,
-                                paddingVertical: 6,
-                                borderRadius: tokens.borderRadius.pill,
-                                borderWidth: 1,
-                                borderColor: isSelected ? tokens.colors.primaryContainer : tokens.colors.borderSubtle,
-                                backgroundColor: isSelected ? tokens.colors.primaryContainer : tokens.colors.surfaceAlt,
-                              }}
-                              onPress={() => setEditPaymentMethod(pm.id)}
-                              activeOpacity={0.8}
-                            >
-                              <Ionicons
-                                name={pm.icon}
-                                size={13}
-                                color={isSelected ? '#FFFFFF' : pm.color}
-                              />
-                              <Text
-                                style={{
-                                  fontSize: 11.5,
-                                  fontWeight: '700',
-                                  color: isSelected ? '#FFFFFF' : tokens.colors.onBackground,
-                                }}
-                              >
-                                {pm.id}
-                              </Text>
-                            </TouchableOpacity>
-                          )
-                        })}
-                      </View>
-                    ) : (
-                      <View
-                        style={[
-                          styles.textInput,
-                          {
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            gap: 8,
-                            paddingHorizontal: 12,
-                            backgroundColor: tokens.colors.surfaceAlt,
-                          },
-                        ]}
-                      >
-                        <Ionicons name="lock-closed-outline" size={14} color={tokens.colors.secondary} />
-                        <Text style={{ fontSize: 12, color: tokens.colors.secondary, flex: 1 }}>
-                          {paymentMethod} — older than 3 days. Please contact a Manager or Admin with a reason to update.
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                )}
-
-                {/* Recorded Seller (Admin / Super Admin Reassignment Only) */}
-                {canReassignSeller ? (
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.inputLabel}>Recorded Seller</Text>
-                    <TouchableOpacity
-                      testID="btn-order-reassign-seller"
-                      style={[
-                        styles.textInput,
-                        {
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          paddingHorizontal: 12,
-                        },
-                      ]}
-                      onPress={() => setSellerPickerOpen(true)}
-                      activeOpacity={0.8}
-                    >
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        <Ionicons name="person-outline" size={16} color={tokens.colors.primary} />
-                        <Text style={{ ...tokens.typography.body, color: tokens.colors.onBackground }}>
-                          {editSeller?.name || 'Unassigned / General Register'}
-                        </Text>
-                      </View>
-                      <Text style={{ fontSize: 12, fontWeight: '700', color: tokens.colors.primary }}>
-                        Change
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                ) : (
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.inputLabel}>Recorded By</Text>
-                    <View
-                      style={[
-                        styles.textInput,
-                        {
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 8,
-                          paddingHorizontal: 12,
-                          backgroundColor: tokens.colors.surfaceAlt,
-                        },
-                      ]}
-                    >
-                      <Ionicons name="person-outline" size={15} color={tokens.colors.secondary} />
-                      <Text style={{ ...tokens.typography.body, color: tokens.colors.secondary }}>
-                        {activeOrder.seller?.name || activeOrder.user?.name || 'General Register'}
-                      </Text>
-                    </View>
-                  </View>
-                )}
-              </ScrollView>
-
-              <View style={styles.subModalActions}>
-                <TouchableOpacity
-                  style={styles.subModalCancelBtn}
-                  onPress={() => setShowEditModal(false)}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.subModalCancelText}>Cancel</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.subModalConfirmBtn}
-                  onPress={handleSaveDetails}
-                  disabled={isUpdating}
-                  activeOpacity={0.8}
-                >
-                  {isUpdating ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <>
-                      <Ionicons name="save-outline" size={18} color="#FFFFFF" />
-                      <Text style={styles.subModalConfirmText}>Save Changes</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-              </View>
-                </>
-              )}
+              <UnifiedOrderEditForm
+                order={activeOrder}
+                canEditItems={!isCancelled && canCancelOrder}
+                canChangePaymentMethod={canChangePaymentMethod}
+                canReassignSeller={canReassignSeller}
+                selectedSeller={editSeller}
+                onOpenSellerPicker={() => setSellerPickerOpen(true)}
+                onClose={() => setShowEditModal(false)}
+                onSuccess={(updatedOrder, message) => {
+                  setLocalOrder(updatedOrder)
+                  setShowEditModal(false)
+                  showToast(message || `Order #${activeOrder.order_number} updated.`, 'success')
+                  queryClient.invalidateQueries({ queryKey: queryKeys.orders.all })
+                  queryClient.invalidateQueries({ queryKey: queryKeys.products.all })
+                  queryClient.invalidateQueries({ queryKey: queryKeys.inventory.all })
+                  queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all })
+                  queryClient.invalidateQueries({ queryKey: queryKeys.customers.all })
+                }}
+                onError={(msg) => showToast(msg, 'error')}
+              />
             </View>
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
 
         {/* 3. Cancel Order Sub-Modal */}
@@ -1480,22 +1077,6 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
           />
         </View>
       </SafeAreaView>
-
-      {/* Partial Cancel / Return Modal */}
-      <PartialCancelModal
-        visible={showPartialCancelModal}
-        order={activeOrder}
-        onClose={() => setShowPartialCancelModal(false)}
-        onSuccess={(updatedOrder, message) => {
-          setLocalOrder(updatedOrder)
-          showToast(message || 'Partial cancellation saved and stock restored.', 'success')
-          queryClient.invalidateQueries({ queryKey: queryKeys.orders.all })
-          queryClient.invalidateQueries({ queryKey: queryKeys.products.all })
-          queryClient.invalidateQueries({ queryKey: queryKeys.inventory.all })
-          queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all })
-        }}
-        onError={(msg) => showToast(msg, 'error')}
-      />
 
       {/* Seller Picker for Editing Order (Admin / Super Admin Only) */}
       {Boolean(canReassignSeller) && (

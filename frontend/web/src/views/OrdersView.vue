@@ -6,6 +6,11 @@ import { getOrderStatus } from '@/utils/orderStatus'
 import { usePrintStore } from '@/stores/printStore'
 import { useToast } from '@/composables/useToast'
 import { usePermissions } from '@/composables/usePermissions'
+import {
+  getPresetRange,
+  formatDateRangeLabel,
+  type DatePresetKey,
+} from '@/utils/datePresets'
 import PartialCancelOrderDialog from '@/components/orders/PartialCancelOrderDialog.vue'
 import SwapOrderItemDialog from '@/components/orders/SwapOrderItemDialog.vue'
 import api from '@/api/axios'
@@ -18,7 +23,6 @@ import {
   Check,
   User,
   MapPin,
-  Calendar,
   AlertCircle,
   Ban,
   RotateCcw,
@@ -51,7 +55,7 @@ import {
   TableCell,
   EmptyState,
   Skeleton,
-  DatePicker,
+  MetaDateRangePicker,
   SelectField,
   LoadMoreTrigger,
 } from '@/components/ui'
@@ -313,20 +317,22 @@ const otherBanksTotal = computed(() =>
   otherBankMethods.value.reduce((sum, m) => sum + (Number(m.total) || 0), 0)
 )
 const paymentSummaryLabel = computed(() => {
-  if (dateFrom.value || dateTo.value) {
-    const from = dateFrom.value || dateTo.value
-    const to = dateTo.value || dateFrom.value
-    return from === to ? `Whole Store • ${from}` : `Whole Store • ${from} → ${to}`
+  if (datePreset.value === 'allTime' || (!dateFrom.value && !dateTo.value)) {
+    return 'Whole Store • All time'
   }
-  return 'Whole Store • Today'
+  return `Whole Store • ${formatDateRangeLabel(dateFrom.value, dateTo.value, datePreset.value)}`
 })
 
 async function loadPaymentSummary() {
   paymentSummaryLoading.value = true
   try {
     const params: Record<string, string> = {}
-    if (dateFrom.value) params.date_from = dateFrom.value
-    if (dateTo.value) params.date_to = dateTo.value
+    if (datePreset.value === 'allTime' || (!dateFrom.value && !dateTo.value)) {
+      params.all_time = '1'
+    } else {
+      if (dateFrom.value) params.date_from = dateFrom.value
+      if (dateTo.value) params.date_to = dateTo.value
+    }
     const res = await api.get('/orders/daily-payment-summary', { params })
     paymentSummary.value = res.data?.data ?? null
   } catch {
@@ -336,11 +342,13 @@ async function loadPaymentSummary() {
   }
 }
 
+const initialTodayRange = getPresetRange('today')
 const search = ref('')
 const selectedChannel = ref('')
 const selectedStatus = ref('')
-const dateFrom = ref('')
-const dateTo = ref('')
+const datePreset = ref<DatePresetKey>('today')
+const dateFrom = ref(initialTodayRange.dateFrom)
+const dateTo = ref(initialTodayRange.dateTo)
 const page = ref(1)
 
 const channelOptions = computed(() => [
@@ -427,12 +435,21 @@ function onFilterChange() {
   loadPaymentSummary()
 }
 
+function onDateRangeApply(payload: { dateFrom: string; dateTo: string; preset: DatePresetKey }) {
+  datePreset.value = payload.preset
+  dateFrom.value = payload.dateFrom
+  dateTo.value = payload.dateTo
+  onFilterChange()
+}
+
 function resetFilters() {
+  const todayRange = getPresetRange('today')
   search.value = ''
   selectedChannel.value = ''
   selectedStatus.value = ''
-  dateFrom.value = ''
-  dateTo.value = ''
+  datePreset.value = 'today'
+  dateFrom.value = todayRange.dateFrom
+  dateTo.value = todayRange.dateTo
   page.value = 1
   loadOrders(false)
   loadPaymentSummary()
@@ -768,12 +785,13 @@ defineExpose({
           @change="onFilterChange"
         />
 
-        <div class="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Calendar :size="13" />
-          <DatePicker id="order-date-from" v-model="dateFrom" placeholder="From" class="h-8 w-32 text-xs" @change="onFilterChange" />
-          <span>–</span>
-          <DatePicker id="order-date-to" v-model="dateTo" placeholder="To" class="h-8 w-32 text-xs" @change="onFilterChange" />
-        </div>
+        <MetaDateRangePicker
+          id="order-date-range"
+          v-model:preset="datePreset"
+          v-model:date-from="dateFrom"
+          v-model:date-to="dateTo"
+          @apply="onDateRangeApply"
+        />
       </div>
 
       <Button id="btn-reset-orders" variant="ghost" size="sm" class="h-8 text-xs px-2.5 self-start lg:self-auto" @click="resetFilters">

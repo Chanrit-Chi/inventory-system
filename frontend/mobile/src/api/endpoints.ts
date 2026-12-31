@@ -682,6 +682,22 @@ export async function swapOrderItem(
 }
 
 /**
+ * Atomically revise an order in a single transaction: edit items (size/color/qty +/- or 0 to remove),
+ * discount, delivery cost, address, notes, payment method, and seller (Admin/Super Admin only).
+ * POST /api/v1/orders/{id}/revise
+ */
+export async function reviseOrder(
+  orderId: string,
+  payload: import('../types').ReviseOrderPayload
+): Promise<{ data: Order; message?: string }> {
+  const response = await apiClient.post<ApiResponse<Order>>(
+    `/orders/${orderId}/revise`,
+    payload
+  )
+  return { data: response.data.data, message: response.data.message }
+}
+
+/**
  * Fetch a single product with variants & custom options.
  * GET /api/v1/products/{id}
  */

@@ -1178,6 +1178,64 @@ class TelegramNotificationService
     }
 
     /**
+     * Send a single consolidated Telegram alert for an atomic order revision
+     * (size/color swaps, quantity +/- adjustments, discount, payment method).
+     *
+     * @param  array<int, string>  $changeLines
+     * @return array{sent: int, failed: int}
+     */
+    public function notifyOrderRevised(
+        Order $order,
+        array $changeLines,
+        float $oldTotal,
+        float $newTotal,
+        ?string $actorName,
+        ?string $reason
+    ): array {
+        $num = $order->order_number ?? substr((string) $order->id, 0, 8);
+        $sellerId = $order->seller_id ?? ($order->user_id ?? ($order->created_by ?? null));
+
+        $lines = [
+            '✏️ <b>Order Updated — #' . $this->esc($num) . '</b>',
+            '',
+        ];
+        foreach ($changeLines as $line) {
+            $lines[] = '• ' . $this->esc($line);
+        }
+        if (abs($newTotal - $oldTotal) > 0.001) {
+            $lines[] = '';
+            $lines[] = '💰 <b>Total:</b> $' . number_format($oldTotal, 2) . ' → <b>$' . number_format($newTotal, 2) . '</b>';
+        }
+        if ($actorName) {
+            $lines[] = '🧑‍💼 <b>Updated by:</b> ' . $this->esc($actorName);
+        }
+        if ($reason && trim($reason) !== '') {
+            $lines[] = '📝 <b>Reason:</b> ' . $this->esc(trim($reason));
+        }
+        $lines[] = '🕒 ' . $this->formatCambodiaTime();
+
+        $userFilter = function (User $user) use ($sellerId) {
+            $role = strtoupper(trim((string) $user->role));
+            if ($role === 'CASHIER') {
+                $role = 'SELLER';
+            }
+            if (in_array($role, ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], true)) {
+                return true;
+            }
+            return $role === 'SELLER' && $sellerId !== null && (string) $user->id === (string) $sellerId;
+        };
+
+        $payload = [
+            'title' => "Order Updated — #{$num}",
+            'body'  => implode('; ', array_slice($changeLines, 0, 3)),
+            'html'  => implode("\n", $lines),
+            'data'  => ['type' => 'order_revised', 'order_id' => $order->id, 'to' => '/orders'],
+        ];
+
+        return $this->sendToRoles(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'SELLER'], $payload, $userFilter);
+    }
+
+    /**
      * Notify about an invoice payment being recorded.
      * Targets: SUPER_ADMIN, ADMIN, MANAGER
      *

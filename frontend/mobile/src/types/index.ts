@@ -415,6 +415,24 @@ export interface SwapOrderItemPayload {
   reason: string
 }
 
+export interface ReviseOrderItemPayload {
+  order_item_id: string
+  variant_id: string
+  quantity: number
+  options?: Record<string, string>
+}
+
+export interface ReviseOrderPayload {
+  items?: ReviseOrderItemPayload[]
+  discount?: number
+  delivery_cost?: number
+  delivery_address?: string
+  notes?: string
+  payment_method?: string
+  seller_id?: string | null
+  reason?: string
+}
+
 export interface Order {
   id: string
   order_number: string
