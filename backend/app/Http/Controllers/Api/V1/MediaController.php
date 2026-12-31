@@ -50,7 +50,10 @@ class MediaController extends BaseApiController
         $extension = $optimized['extension'];
         $filename = Str::uuid() . '.' . $extension;
         $storagePath = $folder . '/' . $filename;
-        $options = ['ContentType' => $optimized['mime']];
+        $options = [
+            'ContentType' => $optimized['mime'],
+            'CacheControl' => 'public, max-age=31536000, immutable',
+        ];
 
         if ($useSupabase) {
             try {
