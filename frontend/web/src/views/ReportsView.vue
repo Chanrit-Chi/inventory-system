@@ -7,6 +7,11 @@ import { useAuthStore } from '@/stores/authStore'
 import { usePermissions } from '@/composables/usePermissions'
 import { useToast } from '@/composables/useToast'
 import {
+  DEFAULT_REPORT_PRESETS,
+  getPresetRange,
+  type DatePresetKey,
+} from '@/utils/datePresets'
+import {
   BarChart3,
   Users,
   Package,
@@ -38,7 +43,7 @@ import {
   TableCell,
   EmptyState,
   Skeleton,
-  DatePicker,
+  MetaDateRangePicker,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -70,11 +75,12 @@ const leadDays = ref<string>('7')
 const coverDays = ref<string>('30')
 const selectedDetailProduct = ref<ProductAnalyticsRow | null>(null)
 const detailDialogOpen = ref(false)
-const selectedPeriod = ref<'today' | '7d' | '30d' | '90d' | 'year' | 'custom'>('30d')
+const selectedPeriod = ref<DatePresetKey>('last30')
 
+const initialReportRange = getPresetRange('last30')
 const filters = ref({
-  from: new Date(Date.now() - 29 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
-  to: new Date().toISOString().slice(0, 10),
+  from: initialReportRange.dateFrom,
+  to: initialReportRange.dateTo,
 })
 
 const hoveredBar = ref<{ label: string; val: number } | null>(null)
@@ -187,34 +193,20 @@ const maxChartValue = computed(() => {
   return max > 0 ? max : 100
 })
 
-function onPresetChange(val: string) {
-  const period = val as 'today' | '7d' | '30d' | '90d' | 'year' | 'custom'
-  selectedPeriod.value = period
-  const now = new Date()
-  if (period === 'today') {
-    filters.value.from = now.toISOString().slice(0, 10)
-    filters.value.to = now.toISOString().slice(0, 10)
-  } else if (period === '7d') {
-    const d = new Date(now.getTime() - 6 * 24 * 60 * 60 * 1000)
-    filters.value.from = d.toISOString().slice(0, 10)
-    filters.value.to = now.toISOString().slice(0, 10)
-  } else if (period === '30d') {
-    const d = new Date(now.getTime() - 29 * 24 * 60 * 60 * 1000)
-    filters.value.from = d.toISOString().slice(0, 10)
-    filters.value.to = now.toISOString().slice(0, 10)
-  } else if (period === '90d') {
-    const d = new Date(now.getTime() - 89 * 24 * 60 * 60 * 1000)
-    filters.value.from = d.toISOString().slice(0, 10)
-    filters.value.to = now.toISOString().slice(0, 10)
-  } else if (period === 'year') {
-    const d = new Date(now.getFullYear(), 0, 1)
-    filters.value.from = d.toISOString().slice(0, 10)
-    filters.value.to = now.toISOString().slice(0, 10)
-  }
+function onDateRangeApply(payload: { dateFrom: string; dateTo: string; preset: DatePresetKey }) {
+  selectedPeriod.value = payload.preset
+  filters.value.from = payload.dateFrom
+  filters.value.to = payload.dateTo
+  refreshAll()
 }
 
-function onCustomDateEdited() {
-  selectedPeriod.value = 'custom'
+function mapPresetToBackendPeriod(key: DatePresetKey): string {
+  if (key === 'today') return 'today'
+  if (key === 'last7') return '7d'
+  if (key === 'last30') return '30d'
+  if (key === 'last90') return '90d'
+  if (key === 'thisYear') return 'year'
+  return 'custom'
 }
 
 function sanitizeDays(raw: string, fallback: number, min: number, max: number): number {
@@ -275,7 +267,7 @@ async function loadProducts() {
     coverDays.value = String(cDays)
 
     await store.fetchProductAnalytics({
-      period: selectedPeriod.value,
+      period: mapPresetToBackendPeriod(selectedPeriod.value),
       date_from: filters.value.from,
       date_to: filters.value.to,
       velocity_days: vDays,
@@ -493,30 +485,17 @@ onMounted(() => {
 
     <!-- Unified Filter Bar (matching Google Sheets Apps Script layout) -->
     <div class="rounded-xl border border-border bg-card p-3.5 shadow-xs flex flex-wrap items-end gap-3">
-      <div class="flex flex-col gap-1 min-w-[140px]">
-        <label class="text-xs font-medium text-muted-foreground">Preset</label>
-        <select
-          :value="selectedPeriod"
-          class="h-9 rounded-lg border border-input bg-background px-3 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring/30 cursor-pointer"
-          @change="onPresetChange(($event.target as HTMLSelectElement).value)"
-        >
-          <option value="today">Today</option>
-          <option value="7d">Last 7 Days</option>
-          <option value="30d">Last 30 Days</option>
-          <option value="90d">Last 90 Days</option>
-          <option value="year">This Year</option>
-          <option value="custom">Custom Range</option>
-        </select>
-      </div>
-
       <div class="flex flex-col gap-1">
-        <label class="text-xs font-medium text-muted-foreground">From</label>
-        <DatePicker v-model="filters.from" placeholder="From date" class="h-9 w-36 bg-background text-xs" @update:model-value="onCustomDateEdited" />
-      </div>
-
-      <div class="flex flex-col gap-1">
-        <label class="text-xs font-medium text-muted-foreground">To</label>
-        <DatePicker v-model="filters.to" placeholder="To date" class="h-9 w-36 bg-background text-xs" @update:model-value="onCustomDateEdited" />
+        <label class="text-xs font-medium text-muted-foreground">Date Range</label>
+        <MetaDateRangePicker
+          id="report-date-range"
+          v-model:preset="selectedPeriod"
+          v-model:date-from="filters.from"
+          v-model:date-to="filters.to"
+          :presets="DEFAULT_REPORT_PRESETS"
+          class="h-9 bg-background text-xs"
+          @apply="onDateRangeApply"
+        />
       </div>
 
       <template v-if="canSeeProductAnalytics">

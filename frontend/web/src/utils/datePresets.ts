@@ -5,8 +5,10 @@ export type DatePresetKey =
   | 'yesterday'
   | 'last7'
   | 'last30'
+  | 'last90'
   | 'thisMonth'
   | 'lastMonth'
+  | 'thisYear'
   | 'allTime'
   | 'custom'
 
@@ -21,10 +23,35 @@ export const DATE_PRESET_OPTIONS: DatePresetOption[] = [
   { key: 'yesterday', label: 'Yesterday', group: 'popular' },
   { key: 'last7', label: 'Last 7 days', group: 'popular' },
   { key: 'last30', label: 'Last 30 days', group: 'popular' },
+  { key: 'last90', label: 'Last 90 days', group: 'more' },
   { key: 'thisMonth', label: 'This month', group: 'more' },
   { key: 'lastMonth', label: 'Last month', group: 'more' },
+  { key: 'thisYear', label: 'This year', group: 'more' },
   { key: 'allTime', label: 'All time', group: 'more' },
   { key: 'custom', label: 'Custom', group: 'more' },
+]
+
+export const DEFAULT_ORDER_PRESETS: DatePresetKey[] = [
+  'today',
+  'yesterday',
+  'last7',
+  'last30',
+  'thisMonth',
+  'lastMonth',
+  'allTime',
+  'custom',
+]
+
+export const DEFAULT_REPORT_PRESETS: DatePresetKey[] = [
+  'today',
+  'yesterday',
+  'last7',
+  'last30',
+  'last90',
+  'thisMonth',
+  'lastMonth',
+  'thisYear',
+  'custom',
 ]
 
 export const DEFAULT_STORE_TIMEZONE = 'Asia/Phnom_Penh'
@@ -64,6 +91,9 @@ export function getPresetRange(
   } else if (preset === 'last30') {
     start = now.subtract({ days: 29 })
     end = now
+  } else if (preset === 'last90') {
+    start = now.subtract({ days: 89 })
+    end = now
   } else if (preset === 'thisMonth') {
     start = new CalendarDate(now.year, now.month, 1)
     end = now
@@ -71,6 +101,9 @@ export function getPresetRange(
     const prevMonth = now.subtract({ months: 1 })
     start = new CalendarDate(prevMonth.year, prevMonth.month, 1)
     end = new CalendarDate(now.year, now.month, 1).subtract({ days: 1 })
+  } else if (preset === 'thisYear') {
+    start = new CalendarDate(now.year, 1, 1)
+    end = now
   }
 
   return {

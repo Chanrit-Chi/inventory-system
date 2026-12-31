@@ -24,47 +24,55 @@ class ReportController extends BaseApiController
      */
     public function analytics(Request $request): JsonResponse
     {
+        $tz = 'Asia/Phnom_Penh';
         $period = $request->input('period', '30d');
         $singleDate = $request->input('date');
         $dateFrom = $request->input('date_from') ?: $request->input('from');
         $dateTo = $request->input('date_to') ?: $request->input('to');
 
-        // Resolve Start & End Date based on period / custom inputs
+        // Resolve Start & End Date in Cambodia time (Asia/Phnom_Penh)
         if ($period === 'single' && !empty($singleDate)) {
-            $startDate = Carbon::parse($singleDate)->startOfDay();
-            $endDate = Carbon::parse($singleDate)->endOfDay();
+            $startDate = Carbon::parse($singleDate, $tz)->startOfDay();
+            $endDate = Carbon::parse($singleDate, $tz)->endOfDay();
         } elseif (($period === 'custom' || !empty($dateFrom)) && !empty($dateFrom)) {
-            $startDate = Carbon::parse($dateFrom)->startOfDay();
-            $endDate = !empty($dateTo) ? Carbon::parse($dateTo)->endOfDay() : Carbon::now()->endOfDay();
+            $startDate = Carbon::parse($dateFrom, $tz)->startOfDay();
+            $endDate = !empty($dateTo) ? Carbon::parse($dateTo, $tz)->endOfDay() : Carbon::now($tz)->endOfDay();
             $period = 'custom';
         } else {
             switch ($period) {
                 case 'today':
-                    $startDate = Carbon::today()->startOfDay();
-                    $endDate = Carbon::tomorrow()->startOfDay();
+                    $startDate = Carbon::today($tz)->startOfDay();
+                    $endDate = Carbon::today($tz)->endOfDay();
                     break;
                 case '7d':
                 case 'week':
-                    $startDate = Carbon::now()->subDays(6)->startOfDay();
-                    $endDate = Carbon::now()->endOfDay();
+                    $startDate = Carbon::now($tz)->subDays(6)->startOfDay();
+                    $endDate = Carbon::now($tz)->endOfDay();
+                    break;
+                case '90d':
+                    $startDate = Carbon::now($tz)->subDays(89)->startOfDay();
+                    $endDate = Carbon::now($tz)->endOfDay();
                     break;
                 case 'year':
-                    $startDate = Carbon::now()->startOfYear();
-                    $endDate = Carbon::now()->endOfDay();
+                    $startDate = Carbon::now($tz)->startOfYear();
+                    $endDate = Carbon::now($tz)->endOfDay();
                     break;
                 case '30d':
                 case 'month':
                 default:
-                    $startDate = Carbon::now()->subDays(29)->startOfDay();
-                    $endDate = Carbon::now()->endOfDay();
+                    $startDate = Carbon::now($tz)->subDays(29)->startOfDay();
+                    $endDate = Carbon::now($tz)->endOfDay();
                     break;
             }
         }
 
+        $startUtc = $startDate->copy()->utc();
+        $endUtc = $endDate->copy()->utc();
+
         // 1. Orders & Revenue Query
         $completedOrdersQuery = Order::query()
-            ->where('created_at', '>=', $startDate)
-            ->where('created_at', '<=', $endDate)
+            ->where('created_at', '>=', $startUtc)
+            ->where('created_at', '<=', $endUtc)
             ->whereRaw("UPPER(TRIM(status)) = 'COMPLETED'");
 
         $totalRevenue = (float) (clone $completedOrdersQuery)->sum('total_amount');
@@ -80,8 +88,8 @@ class ReportController extends BaseApiController
             ->join('orders', 'order_items.order_id', '=', 'orders.id')
             ->leftJoin('product_variants', 'order_items.variant_id', '=', 'product_variants.id')
             ->leftJoin('products', 'product_variants.product_id', '=', 'products.id')
-            ->where('orders.created_at', '>=', $startDate)
-            ->where('orders.created_at', '<=', $endDate)
+            ->where('orders.created_at', '>=', $startUtc)
+            ->where('orders.created_at', '<=', $endUtc)
             ->whereRaw("UPPER(TRIM(orders.status)) = 'COMPLETED'")
             ->select([
                 'order_items.quantity',
@@ -109,9 +117,9 @@ class ReportController extends BaseApiController
 
         // 3. Operational Expenses in Period
         $expenses = (float) Expense::query()
-            ->where(function ($q) use ($startDate, $endDate) {
+            ->where(function ($q) use ($startDate, $endDate, $startUtc, $endUtc) {
                 $q->whereBetween('expense_date', [$startDate->format('Y-m-d'), $endDate->format('Y-m-d')])
-                  ->orWhereBetween('created_at', [$startDate, $endDate]);
+                  ->orWhereBetween('created_at', [$startUtc, $endUtc]);
             })
             ->sum('amount');
 
@@ -125,8 +133,8 @@ class ReportController extends BaseApiController
             ->join('orders', 'order_items.order_id', '=', 'orders.id')
             ->leftJoin('product_variants', 'order_items.variant_id', '=', 'product_variants.id')
             ->leftJoin('products', 'product_variants.product_id', '=', 'products.id')
-            ->where('orders.created_at', '>=', $startDate)
-            ->where('orders.created_at', '<=', $endDate)
+            ->where('orders.created_at', '>=', $startUtc)
+            ->where('orders.created_at', '<=', $endUtc)
             ->whereRaw("UPPER(TRIM(orders.status)) = 'COMPLETED'")
             ->groupBy('products.name', 'product_variants.name')
             ->select([
@@ -154,8 +162,8 @@ class ReportController extends BaseApiController
         // 6. Payment Methods Breakdown
         $paymentRows = DB::table('payments')
             ->join('orders', 'payments.order_id', '=', 'orders.id')
-            ->where('orders.created_at', '>=', $startDate)
-            ->where('orders.created_at', '<=', $endDate)
+            ->where('orders.created_at', '>=', $startUtc)
+            ->where('orders.created_at', '<=', $endUtc)
             ->whereRaw("UPPER(TRIM(orders.status)) = 'COMPLETED'")
             ->select([
                 DB::raw("COALESCE(payments.payment_method, 'Cash') as method"),
@@ -184,20 +192,20 @@ class ReportController extends BaseApiController
         if ($diffDays <= 1) {
             $hours = [8, 10, 12, 14, 16, 18, 20];
             foreach ($hours as $h) {
-                $hStart = (clone $startDate)->setHour($h)->startOfHour();
-                $hEnd = (clone $startDate)->setHour($h + 1)->endOfHour();
+                $hStart = (clone $startDate)->setHour($h)->startOfHour()->utc();
+                $hEnd = (clone $startDate)->setHour($h + 1)->endOfHour()->utc();
                 $hVal = (float) Order::where('created_at', '>=', $hStart)
                     ->where('created_at', '<=', $hEnd)
                     ->whereRaw("UPPER(TRIM(status)) = 'COMPLETED'")
                     ->sum('total_amount');
-                $label = Carbon::createFromTime($h, 0)->format('ga');
+                $label = Carbon::createFromTime($h, 0, 0, $tz)->format('ga');
                 $chartBars[] = ['label' => strtoupper($label), 'val' => (float) round($hVal, 2)];
             }
         } elseif ($diffDays <= 31) {
             $cur = clone $startDate;
             while ($cur <= $endDate) {
-                $dayStart = (clone $cur)->startOfDay();
-                $dayEnd = (clone $cur)->endOfDay();
+                $dayStart = (clone $cur)->startOfDay()->utc();
+                $dayEnd = (clone $cur)->endOfDay()->utc();
                 $dayVal = (float) Order::where('created_at', '>=', $dayStart)
                     ->where('created_at', '<=', $dayEnd)
                     ->whereRaw("UPPER(TRIM(status)) = 'COMPLETED'")
@@ -211,8 +219,8 @@ class ReportController extends BaseApiController
         } else {
             $cur = clone $startDate;
             while ($cur <= $endDate) {
-                $mStart = (clone $cur)->startOfMonth();
-                $mEnd = (clone $cur)->endOfMonth();
+                $mStart = (clone $cur)->startOfMonth()->utc();
+                $mEnd = (clone $cur)->endOfMonth()->utc();
                 $mVal = (float) Order::where('created_at', '>=', $mStart)
                     ->where('created_at', '<=', $mEnd)
                     ->whereRaw("UPPER(TRIM(status)) = 'COMPLETED'")
@@ -429,6 +437,7 @@ class ReportController extends BaseApiController
      */
     public function products(Request $request, BarcodeScannerService $scanner): JsonResponse
     {
+        $tz = 'Asia/Phnom_Penh';
         $period = (string) $request->input('period', '30d');
         $velocityDays = max(1, min(180, (int) $request->input('velocity_days', 30)));
         $leadDays = max(1, min(90, (int) $request->input('lead_days', 7)));
@@ -439,15 +448,15 @@ class ReportController extends BaseApiController
 
         if ($rawFrom && $rawTo) {
             try {
-                $currentStart = Carbon::parse((string) $rawFrom)->startOfDay();
-                $currentEnd = Carbon::parse((string) $rawTo)->endOfDay();
+                $currentStart = Carbon::parse((string) $rawFrom, $tz)->startOfDay();
+                $currentEnd = Carbon::parse((string) $rawTo, $tz)->endOfDay();
                 if ($currentStart->gt($currentEnd)) {
                     [$currentStart, $currentEnd] = [$currentEnd->copy()->startOfDay(), $currentStart->copy()->endOfDay()];
                 }
                 $period = 'custom';
             } catch (\Throwable) {
-                $currentEnd = Carbon::now()->endOfDay();
-                $currentStart = Carbon::now()->subDays(29)->startOfDay();
+                $currentEnd = Carbon::now($tz)->endOfDay();
+                $currentStart = Carbon::now($tz)->subDays(29)->startOfDay();
                 $period = '30d';
             }
         } else {
@@ -462,7 +471,7 @@ class ReportController extends BaseApiController
                     $days = 90;
                     break;
                 case 'year':
-                    $days = max(1, (int) Carbon::now()->startOfYear()->diffInDays(Carbon::now()) + 1);
+                    $days = max(1, (int) Carbon::now($tz)->startOfYear()->diffInDays(Carbon::now($tz)) + 1);
                     break;
                 case '30d':
                 default:
@@ -470,8 +479,8 @@ class ReportController extends BaseApiController
                     $days = 30;
                     break;
             }
-            $currentEnd = Carbon::now()->endOfDay();
-            $currentStart = Carbon::now()->subDays($days - 1)->startOfDay();
+            $currentEnd = Carbon::now($tz)->endOfDay();
+            $currentStart = Carbon::now($tz)->subDays($days - 1)->startOfDay();
         }
 
         $reportWindowDays = max(1, (int) $currentStart->copy()->startOfDay()->diffInDays($currentEnd->copy()->startOfDay()) + 1);
@@ -482,13 +491,20 @@ class ReportController extends BaseApiController
         $velocityEnd = $currentEnd->copy()->endOfDay();
         $velocityStart = $velocityEnd->copy()->subDays($velocityDays - 1)->startOfDay();
 
+        $currentStartUtc = $currentStart->copy()->utc();
+        $currentEndUtc = $currentEnd->copy()->utc();
+        $prevStartUtc = $prevStart->copy()->utc();
+        $prevEndUtc = $prevEnd->copy()->utc();
+        $velocityStartUtc = $velocityStart->copy()->utc();
+        $velocityEndUtc = $velocityEnd->copy()->utc();
+
         // 1. Aggregate completed order items for report window, previous window, and velocity window
         $currentItems = OrderItem::query()
             ->join('orders', 'order_items.order_id', '=', 'orders.id')
             ->leftJoin('product_variants', 'order_items.variant_id', '=', 'product_variants.id')
             ->leftJoin('products', 'product_variants.product_id', '=', 'products.id')
-            ->where('orders.created_at', '>=', $currentStart)
-            ->where('orders.created_at', '<=', $currentEnd)
+            ->where('orders.created_at', '>=', $currentStartUtc)
+            ->where('orders.created_at', '<=', $currentEndUtc)
             ->whereRaw("UPPER(TRIM(orders.status)) = 'COMPLETED'")
             ->whereNotNull('order_items.variant_id')
             ->select([
@@ -502,8 +518,8 @@ class ReportController extends BaseApiController
 
         $prevItems = OrderItem::query()
             ->join('orders', 'order_items.order_id', '=', 'orders.id')
-            ->where('orders.created_at', '>=', $prevStart)
-            ->where('orders.created_at', '<=', $prevEnd)
+            ->where('orders.created_at', '>=', $prevStartUtc)
+            ->where('orders.created_at', '<=', $prevEndUtc)
             ->whereRaw("UPPER(TRIM(orders.status)) = 'COMPLETED'")
             ->whereNotNull('order_items.variant_id')
             ->select([
@@ -514,8 +530,8 @@ class ReportController extends BaseApiController
 
         $velocityItems = OrderItem::query()
             ->join('orders', 'order_items.order_id', '=', 'orders.id')
-            ->where('orders.created_at', '>=', $velocityStart)
-            ->where('orders.created_at', '<=', $velocityEnd)
+            ->where('orders.created_at', '>=', $velocityStartUtc)
+            ->where('orders.created_at', '<=', $velocityEndUtc)
             ->whereRaw("UPPER(TRIM(orders.status)) = 'COMPLETED'")
             ->whereNotNull('order_items.variant_id')
             ->select([
@@ -658,7 +674,7 @@ class ReportController extends BaseApiController
                 $vDaysLeft = $vRawRate > 0 ? (int) round($onHand / $vRawRate) : null;
                 $vRestockInDays = $vDaysLeft !== null ? max(0, $vDaysLeft - $leadDays) : null;
                 $vRestockDate = $vRestockInDays !== null
-                    ? Carbon::today()->addDays($vRestockInDays)->format('Y-m-d')
+                    ? Carbon::today('Asia/Phnom_Penh')->addDays($vRestockInDays)->format('Y-m-d')
                     : null;
                 $vSuggestedQty = $vRawRate > 0
                     ? max(0, (int) ceil(($vRawRate * ($leadDays + $coverDays)) - $onHand))

@@ -6,6 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger, Button } from './index'
 import { cn } from '@/lib/utils'
 import {
   DATE_PRESET_OPTIONS,
+  DEFAULT_ORDER_PRESETS,
   DEFAULT_STORE_TIMEZONE,
   getPresetLabel,
   getPresetRange,
@@ -20,6 +21,7 @@ interface Props {
   dateFrom?: string
   dateTo?: string
   preset?: DatePresetKey
+  presets?: DatePresetKey[]
   timezone?: string
   timezoneLabel?: string
   id?: string
@@ -31,6 +33,7 @@ const props = withDefaults(defineProps<Props>(), {
   dateFrom: '',
   dateTo: '',
   preset: 'today',
+  presets: () => DEFAULT_ORDER_PRESETS,
   timezone: DEFAULT_STORE_TIMEZONE,
   timezoneLabel: 'Phnom Penh Time (UTC+7)',
   id: undefined,
@@ -75,8 +78,12 @@ const yearOptions = computed(() => {
 const leftMonthAnchor = computed(() => new CalendarDate(viewYear.value, viewMonth.value, 1))
 const rightMonthAnchor = computed(() => leftMonthAnchor.value.add({ months: 1 }))
 
-const popularPresets = computed(() => DATE_PRESET_OPTIONS.filter((o) => o.group === 'popular'))
-const morePresets = computed(() => DATE_PRESET_OPTIONS.filter((o) => o.group === 'more'))
+const activePresetOptions = computed(() => {
+  const allowed = new Set(props.presets)
+  return DATE_PRESET_OPTIONS.filter((o) => allowed.has(o.key))
+})
+const popularPresets = computed(() => activePresetOptions.value.filter((o) => o.group === 'popular'))
+const morePresets = computed(() => activePresetOptions.value.filter((o) => o.group === 'more'))
 
 const triggerLabel = computed(() =>
   formatDateRangeLabel(props.dateFrom || '', props.dateTo || '', props.preset)

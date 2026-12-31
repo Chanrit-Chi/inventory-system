@@ -139,5 +139,18 @@ class OrderDateFilterTest extends TestCase
         $sumAll->assertStatus(200);
         $this->assertEquals(140.00, (float) $sumAll->json('data.total_amount'));
         $this->assertSame(3, (int) $sumAll->json('data.total_orders'));
+
+        // Report analytics matches Cambodia timezone: Dec 31 COMPLETED = $25 (ORD-TZ-01); Dec 30 = $100 (ORD-TZ-03)
+        $rep31 = $this->actingAs($this->admin, 'sanctum')
+            ->getJson('/api/v1/reports/analytics?period=custom&date_from=2026-12-31&date_to=2026-12-31');
+        $rep31->assertStatus(200);
+        $this->assertEquals(25.00, (float) $rep31->json('data.revenue'));
+        $this->assertSame(1, (int) $rep31->json('data.ordersCount'));
+
+        $rep30 = $this->actingAs($this->admin, 'sanctum')
+            ->getJson('/api/v1/reports/analytics?period=custom&date_from=2026-12-30&date_to=2026-12-30');
+        $rep30->assertStatus(200);
+        $this->assertEquals(100.00, (float) $rep30->json('data.revenue'));
+        $this->assertSame(1, (int) $rep30->json('data.ordersCount'));
     }
 }
