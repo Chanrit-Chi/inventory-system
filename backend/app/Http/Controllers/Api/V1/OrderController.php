@@ -662,6 +662,21 @@ class OrderController extends BaseApiController
                         }
 
                         $actor = $request->user();
+                        $actorRole = strtoupper(trim((string) ($actor?->role ?? '')));
+                        $isPrivileged = in_array($actorRole, ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], true);
+
+                        if (!$isPrivileged) {
+                            $orderDay = $order->created_at?->copy()->setTimezone('Asia/Phnom_Penh')->toDateString();
+                            // 3-day reconciliation window in Cambodia time: today + previous 2 calendar days
+                            $cutoffDay = now()->setTimezone('Asia/Phnom_Penh')->subDays(2)->toDateString();
+                            if (!$orderDay || $orderDay < $cutoffDay) {
+                                return $this->errorResponse(
+                                    'Sellers can only change payment method within 3 days. Please contact a Manager or Admin with a reason for older orders.',
+                                    null,
+                                    403
+                                );
+                            }
+                        }
 
                         $firstPayment->update([
                             'payment_method' => $newMethod,

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onActivated, onDeactivated, computed, nextTick } from 'vue'
 import { useOrderStore, type OrderItem } from '@/stores/orderStore'
+import { useAuthStore } from '@/stores/authStore'
 import { getOrderStatus } from '@/utils/orderStatus'
 import { usePrintStore } from '@/stores/printStore'
 import { useToast } from '@/composables/useToast'
@@ -57,6 +58,7 @@ import {
 
 defineOptions({ name: 'OrdersView' })
 const orderStore = useOrderStore()
+const authStore = useAuthStore()
 const printStore = usePrintStore()
 const toast = useToast()
 const { can } = usePermissions()
@@ -99,10 +101,31 @@ function getPaymentBadgeClass(method: string): string {
   return 'bg-muted/60 text-muted-foreground border-border/60'
 }
 
+const isPrivilegedPaymentEditor = computed(() =>
+  ['SUPER_ADMIN', 'ADMIN', 'MANAGER'].includes(String(authStore.user?.role || '').toUpperCase())
+)
+
+function isWithin3DaysCambodia(isoDate?: string | null): boolean {
+  if (!isoDate) return false
+  try {
+    const fmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Phnom_Penh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    })
+    const orderDay = fmt.format(new Date(isoDate))
+    const cutoff = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)
+    return orderDay >= fmt.format(cutoff)
+  } catch {
+    return false
+  }
+}
+
 const canChangePaymentMethod = computed(() => {
   const o = orderStore.selectedOrder
   if (!o || o.status === 'CANCELLED' || !o.payments || o.payments.length === 0) return false
-  return true
+  return isPrivilegedPaymentEditor.value || isWithin3DaysCambodia(o.created_at)
 })
 
 function openSwapModal(item: OrderItem) {

@@ -132,7 +132,7 @@ class OrderSwapAndPaymentTest extends TestCase
         ]);
     }
 
-    public function test_seller_can_swap_payment_method_anytime_including_past_day(): void
+    public function test_seller_can_swap_payment_method_within_3_days_and_blocked_after(): void
     {
         $mockTelegram = Mockery::mock(TelegramNotificationService::class);
         $mockTelegram->shouldReceive('notifyPaymentMethodChanged')
@@ -182,16 +182,25 @@ class OrderSwapAndPaymentTest extends TestCase
         $this->assertNotEmpty($listedOrder['payments'] ?? []);
         $this->assertSame('ABA QR', $listedOrder['payments'][0]['payment_method']);
 
-        // Move order to 2 days ago — seller can now update payment method anytime
-        Order::where('id', $order->id)->update(['created_at' => now()->subDays(2)]);
-        $resPastDay = $this->actingAs($this->seller, 'sanctum')
+        // Move order to 2 days ago (still within 3-day window: today + previous 2 days) — seller allowed
+        Order::where('id', $order->id)->update(['created_at' => now()->setTimezone('Asia/Phnom_Penh')->subDays(2)->utc()]);
+        $resDay2 = $this->actingAs($this->seller, 'sanctum')
             ->patchJson("/api/v1/orders/{$order->id}", [
                 'payment_method' => 'Wing',
             ]);
-        $resPastDay->assertStatus(200);
+        $resDay2->assertStatus(200);
         $this->assertSame('Wing', $payment->fresh()->payment_method);
 
-        // Manager can still update past-day order
+        // Move order to 3 days ago (outside 3-day window) — seller blocked (403)
+        Order::where('id', $order->id)->update(['created_at' => now()->setTimezone('Asia/Phnom_Penh')->subDays(3)->utc()]);
+        $resBlocked = $this->actingAs($this->seller, 'sanctum')
+            ->patchJson("/api/v1/orders/{$order->id}", [
+                'payment_method' => 'Card',
+            ]);
+        $resBlocked->assertStatus(403);
+        $this->assertSame('Wing', $payment->fresh()->payment_method);
+
+        // Manager can still update older order anytime
         $resManager = $this->actingAs($this->manager, 'sanctum')
             ->patchJson("/api/v1/orders/{$order->id}", [
                 'payment_method' => 'ACLEDA',

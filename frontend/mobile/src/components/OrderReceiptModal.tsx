@@ -313,8 +313,28 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
       : parseFloat(String(activeOrder.total_amount || '0')) || 0
 
   const paymentMethod = activeOrder.payments?.[0]?.payment_method || 'Cash'
+  const roleUpper = String(currentUser?.role || '').trim().toUpperCase()
+  const isPrivilegedPaymentEditor = ['SUPER_ADMIN', 'ADMIN', 'MANAGER'].includes(roleUpper)
+  const isOrderWithin3DaysCambodia = (() => {
+    if (!activeOrder.created_at) return false
+    try {
+      const fmt = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Phnom_Penh',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      })
+      const orderDay = fmt.format(new Date(activeOrder.created_at))
+      const cutoff = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)
+      return orderDay >= fmt.format(cutoff)
+    } catch {
+      return false
+    }
+  })()
   const canChangePaymentMethod =
-    !isCancelled && (activeOrder.payments?.length ?? 0) > 0
+    !isCancelled &&
+    (activeOrder.payments?.length ?? 0) > 0 &&
+    (isPrivilegedPaymentEditor || isOrderWithin3DaysCambodia)
 
   // Resolve customer loyalty tier styling
   const customerObj = activeOrder.customer || matchedCustomer
@@ -1145,49 +1165,69 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
                   </View>
                 )}
 
-                {/* Payment Method (editable anytime for non-cancelled orders) */}
+                {/* Payment Method (3 days for Sellers, anytime for Admin/Super Admin/Manager) */}
                 {Boolean(!isCancelled && (activeOrder.payments?.length ?? 0) > 0) && (
                   <View style={styles.inputGroup}>
                     <Text style={styles.inputLabel}>Payment Method</Text>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                      {PAYMENT_METHODS.map((pm) => {
-                        const isSelected = editPaymentMethod.toLowerCase() === pm.id.toLowerCase()
-                        return (
-                          <TouchableOpacity
-                            key={pm.id}
-                            testID={`btn-edit-pm-${pm.id}`}
-                            style={{
-                              flexDirection: 'row',
-                              alignItems: 'center',
-                              gap: 5,
-                              paddingHorizontal: 10,
-                              paddingVertical: 6,
-                              borderRadius: tokens.borderRadius.pill,
-                              borderWidth: 1,
-                              borderColor: isSelected ? tokens.colors.primaryContainer : tokens.colors.borderSubtle,
-                              backgroundColor: isSelected ? tokens.colors.primaryContainer : tokens.colors.surfaceAlt,
-                            }}
-                            onPress={() => setEditPaymentMethod(pm.id)}
-                            activeOpacity={0.8}
-                          >
-                            <Ionicons
-                              name={pm.icon}
-                              size={13}
-                              color={isSelected ? '#FFFFFF' : pm.color}
-                            />
-                            <Text
+                    {canChangePaymentMethod ? (
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                        {PAYMENT_METHODS.map((pm) => {
+                          const isSelected = editPaymentMethod.toLowerCase() === pm.id.toLowerCase()
+                          return (
+                            <TouchableOpacity
+                              key={pm.id}
+                              testID={`btn-edit-pm-${pm.id}`}
                               style={{
-                                fontSize: 11.5,
-                                fontWeight: '700',
-                                color: isSelected ? '#FFFFFF' : tokens.colors.onBackground,
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 5,
+                                paddingHorizontal: 10,
+                                paddingVertical: 6,
+                                borderRadius: tokens.borderRadius.pill,
+                                borderWidth: 1,
+                                borderColor: isSelected ? tokens.colors.primaryContainer : tokens.colors.borderSubtle,
+                                backgroundColor: isSelected ? tokens.colors.primaryContainer : tokens.colors.surfaceAlt,
                               }}
+                              onPress={() => setEditPaymentMethod(pm.id)}
+                              activeOpacity={0.8}
                             >
-                              {pm.id}
-                            </Text>
-                          </TouchableOpacity>
-                        )
-                      })}
-                    </View>
+                              <Ionicons
+                                name={pm.icon}
+                                size={13}
+                                color={isSelected ? '#FFFFFF' : pm.color}
+                              />
+                              <Text
+                                style={{
+                                  fontSize: 11.5,
+                                  fontWeight: '700',
+                                  color: isSelected ? '#FFFFFF' : tokens.colors.onBackground,
+                                }}
+                              >
+                                {pm.id}
+                              </Text>
+                            </TouchableOpacity>
+                          )
+                        })}
+                      </View>
+                    ) : (
+                      <View
+                        style={[
+                          styles.textInput,
+                          {
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 8,
+                            paddingHorizontal: 12,
+                            backgroundColor: tokens.colors.surfaceAlt,
+                          },
+                        ]}
+                      >
+                        <Ionicons name="lock-closed-outline" size={14} color={tokens.colors.secondary} />
+                        <Text style={{ fontSize: 12, color: tokens.colors.secondary, flex: 1 }}>
+                          {paymentMethod} — older than 3 days. Please contact a Manager or Admin with a reason to update.
+                        </Text>
+                      </View>
+                    )}
                   </View>
                 )}
 
