@@ -120,7 +120,7 @@ export default function App() {
 
 import { NavigationContainer } from '@react-navigation/native'
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
-import { AppProvider, useAppActions, ReportsRouteTarget } from './src/context/AppContext'
+import { AppProvider, useAppActions, ReportsRouteTarget, PosProductTarget } from './src/context/AppContext'
 
 const Tab = createBottomTabNavigator()
 
@@ -177,9 +177,14 @@ const ScreenWrapper = React.memo(({ ScreenComponent }: { ScreenComponent: any })
       onOpenPurchaseOrders={actions.onOpenPurchaseOrders}
       initialSubTab={actions.productsSubTab}
       reportsRouteTarget={actions.reportsRouteTarget}
+      posProductTarget={actions.posProductTarget}
       onOpenReportsProducts={(subTab: 'top' | 'trending' | 'restock' = 'restock') => {
         actions.onOpenReportsProducts?.(subTab)
         navigation.navigate('reports')
+      }}
+      onOpenProductInPOS={(target: Omit<PosProductTarget, 'nonce'>) => {
+        actions.onOpenProductInPOS?.(target)
+        navigation.navigate('pos')
       }}
       onOpenScanner={actions.onOpenScanner}
       onSelectOrder={actions.onSelectOrder}
@@ -462,6 +467,13 @@ function AppShell() {
     },
     []
   )
+  const [posProductTarget, setPosProductTarget] = useState<PosProductTarget | null>(null)
+  const handleOpenProductInPOS = useCallback(
+    (target: Omit<PosProductTarget, 'nonce'>) => {
+      setPosProductTarget({ ...target, nonce: Date.now() })
+    },
+    []
+  )
 
   // Order updates state
   const [orderRefreshTrigger, setOrderRefreshTrigger] = useState(0)
@@ -677,6 +689,8 @@ function AppShell() {
       setProductsSubTab: setProductsSubTab,
       reportsRouteTarget: reportsRouteTarget,
       onOpenReportsProducts: handleOpenReportsProducts,
+      posProductTarget: posProductTarget,
+      onOpenProductInPOS: handleOpenProductInPOS,
       onSelectOrder: handleSelectOrder,
       onConvertQuoteToCart: handleConvertQuoteToCart,
       onCheckoutStateChange: setIsCheckoutActive,
@@ -696,6 +710,8 @@ function AppShell() {
       productsSubTab,
       reportsRouteTarget,
       handleOpenReportsProducts,
+      posProductTarget,
+      handleOpenProductInPOS,
       handleSelectOrder,
       handleConvertQuoteToCart,
       handleSelectCustomerForPOS,

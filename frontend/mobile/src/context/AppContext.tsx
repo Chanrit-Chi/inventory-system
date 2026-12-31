@@ -1,11 +1,19 @@
 import React, { createContext, useContext, ReactNode } from 'react';
-import type { Order, Product, ProductVariant, Customer, PurchaseOrder, UserAccount, TabType, QuotationItem, CartItem, StockInPrefillItem } from '../types';
+import type { Order, Product, ProductVariant, Customer, PurchaseOrder, UserAccount, TabType, QuotationItem, CartItem, StockInPrefillItem, ScannedProduct, ScannedVariant } from '../types';
 import type { useCart } from '../hooks/useCart';
 import type { useOfflineQueue } from '../hooks/useOfflineQueue';
 
 export interface ReportsRouteTarget {
   tab: 'overview' | 'products';
   subTab: 'top' | 'trending' | 'restock';
+  nonce: number;
+}
+
+export interface PosProductTarget {
+  product: ScannedProduct;
+  variants: ScannedVariant[];
+  selectedVariantId?: string | null;
+  mode: 'picker' | 'add';
   nonce: number;
 }
 
@@ -28,6 +36,8 @@ export interface AppContextType {
   setProductsSubTab?: (tab: 'catalog' | 'movements' | 'purchaseOrders') => void;
   reportsRouteTarget?: ReportsRouteTarget | null;
   onOpenReportsProducts?: (subTab?: 'top' | 'trending' | 'restock') => void;
+  posProductTarget?: PosProductTarget | null;
+  onOpenProductInPOS?: (target: Omit<PosProductTarget, 'nonce'>) => void;
   onSelectOrder: (order: Order) => void;
   onConvertQuoteToCart: (quoteItems: QuotationItem[], quoteNumber?: string, preset?: CartCheckoutPreset) => void;
   onCheckoutStateChange: (isActive: boolean) => void;

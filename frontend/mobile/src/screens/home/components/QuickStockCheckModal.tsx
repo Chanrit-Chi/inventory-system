@@ -29,7 +29,7 @@ export interface QuickStockCheckModalProps {
   onClose: () => void
   onSelectSuggestion: (item: ScanSuggestionItem) => void
   onScanNext: () => void
-  onGoToSale: () => void
+  onGoToSale: (selectedVariant: ScannedVariant | null, hasCustomOptions: boolean) => void
 }
 
 function getVariantLabel(v: ScannedVariant): string {
@@ -72,10 +72,26 @@ export const QuickStockCheckModal: React.FC<QuickStockCheckModalProps> = ({
   onGoToSale,
 }) => {
   const [copied, setCopied] = useState(false)
+  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null)
 
   useEffect(() => {
     setCopied(false)
-  }, [productState?.product?.id, visible])
+    if (!productState) {
+      setSelectedVariantId(null)
+      return
+    }
+    const vars = productState.variants || []
+    const hi = productState.highlightedVariantId
+      ? vars.find((v) => v.id === productState.highlightedVariantId && v.quantity_on_hand > 0)
+      : null
+    if (hi) {
+      setSelectedVariantId(hi.id)
+    } else if (vars.length === 1 && vars[0].quantity_on_hand > 0) {
+      setSelectedVariantId(vars[0].id)
+    } else {
+      setSelectedVariantId(null)
+    }
+  }, [productState?.product?.id, productState?.highlightedVariantId, visible])
 
   const buildAvailabilityText = (ps: QuickStockCheckProductState): string => {
     const inStock: string[] = []
@@ -112,6 +128,16 @@ export const QuickStockCheckModal: React.FC<QuickStockCheckModalProps> = ({
     ? productState.variants.reduce((sum, v) => sum + Math.max(0, v.quantity_on_hand), 0)
     : 0
   const customOptions = productState ? getNormalizedOptions(productState.product.custom_options) : []
+  const hasCustomOptions = customOptions.length > 0
+  const selectedVariant =
+    productState && selectedVariantId
+      ? productState.variants.find((v) => v.id === selectedVariantId && v.quantity_on_hand > 0) || null
+      : null
+  const saleButtonLabel = selectedVariant
+    ? hasCustomOptions
+      ? `Sell ${getVariantLabel(selectedVariant)} (Pick Color)`
+      : `Add ${getVariantLabel(selectedVariant)} to Sale`
+    : 'Open Sale'
   const reorderFallback = Number(productState?.product.reorder_level ?? 3) || 3
 
   return (
@@ -192,21 +218,32 @@ export const QuickStockCheckModal: React.FC<QuickStockCheckModalProps> = ({
                 </View>
               </View>
 
-              {/* Size Matrix (S -> 5XL) */}
+              {/* Size Matrix (S -> 5XL) — tap an in-stock size to add straight to Sale */}
               <View style={s.section}>
-                <Text style={s.sectionLabel}>Sizes &amp; Stock</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Text style={s.sectionLabel}>Sizes &amp; Stock</Text>
+                  <Text style={{ fontSize: 10.5, color: tokens.colors.secondary }}>
+                    Tap in-stock size to sell
+                  </Text>
+                </View>
                 <View style={s.sizeGrid}>
                   {productState.variants.map((v) => {
                     const out = v.quantity_on_hand <= 0
                     const low = !out && v.quantity_on_hand <= reorderFallback
-                    const highlighted = v.id === productState.highlightedVariantId
+                    const isSelected = !out && v.id === selectedVariantId
+                    const highlighted = !selectedVariantId && v.id === productState.highlightedVariantId
                     return (
-                      <View
+                      <TouchableOpacity
                         key={v.id}
+                        disabled={out}
+                        activeOpacity={0.75}
+                        onPress={() =>
+                          setSelectedVariantId((prev) => (prev === v.id ? null : v.id))
+                        }
                         style={[
                           s.sizeTile,
                           out ? s.tileOut : low ? s.tileLow : s.tileIn,
-                          highlighted && s.tileHighlighted,
+                          (isSelected || highlighted) && s.tileHighlighted,
                         ]}
                       >
                         <Text style={s.sizeLabel} numberOfLines={1}>
@@ -220,7 +257,7 @@ export const QuickStockCheckModal: React.FC<QuickStockCheckModalProps> = ({
                         >
                           {out ? 'Out' : low ? `${v.quantity_on_hand} Low` : `${v.quantity_on_hand} left`}
                         </Text>
-                      </View>
+                      </TouchableOpacity>
                     )
                   })}
                 </View>
@@ -271,12 +308,24 @@ export const QuickStockCheckModal: React.FC<QuickStockCheckModalProps> = ({
                     <Text style={s.secondaryBtnText}>Scan Next</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={s.outlineBtn}
-                    onPress={onGoToSale}
+                    style={[s.outlineBtn, selectedVariant && s.sellActiveBtn]}
+                    onPress={() => onGoToSale(selectedVariant, hasCustomOptions)}
                     activeOpacity={0.85}
                   >
-                    <Ionicons name="cart-outline" size={17} color={tokens.colors.onBackground} />
-                    <Text style={s.outlineBtnText}>Open Sale</Text>
+                    <Ionicons
+                      name="cart-outline"
+                      size={17}
+                      color={selectedVariant ? '#15803D' : tokens.colors.onBackground}
+                    />
+                    <Text
+                      style={[
+                        s.outlineBtnText,
+                        selectedVariant && { color: '#15803D' },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {saleButtonLabel}
+                    </Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -589,6 +638,10 @@ const s = StyleSheet.create({
     color: tokens.colors.onBackground,
     fontSize: 13,
     fontWeight: '700',
+  },
+  sellActiveBtn: {
+    backgroundColor: '#DCFCE7',
+    borderColor: '#86EFAC',
   },
   sugQuery: {
     fontSize: 12,

@@ -58,11 +58,14 @@ function getCambodiaTodayStr(): string {
   }
 }
 
+import type { PosProductTarget } from '../context/AppContext'
+
 export interface HomeScreenProps {
   onNavigate: (tab: TabType) => void
   onOpenStockIn?: () => void
   onOpenStockAdjustment?: () => void
   onOpenReportsProducts?: (subTab?: 'top' | 'trending' | 'restock') => void
+  onOpenProductInPOS?: (target: Omit<PosProductTarget, 'nonce'>) => void
   onSelectOrder?: (order: Order) => void
   storeName?: string
   staffName?: string
@@ -73,6 +76,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenStockIn,
   onOpenStockAdjustment,
   onOpenReportsProducts,
+  onOpenProductInPOS,
   onSelectOrder,
 }) => {
   const { can, canAccessTab } = usePermissions()
@@ -675,9 +679,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             setStockModalOpen(false)
             setTimeout(() => setStockScannerOpen(true), 180)
           }}
-          onGoToSale={() => {
+          onGoToSale={(selectedVariant, hasCustomOptions) => {
+            const ps = stockProductState
             setStockModalOpen(false)
-            onNavigate('pos')
+            if (ps && onOpenProductInPOS) {
+              const mode = selectedVariant && !hasCustomOptions ? 'add' : 'picker'
+              onOpenProductInPOS({
+                product: ps.product,
+                variants: ps.variants,
+                selectedVariantId: selectedVariant?.id ?? null,
+                mode,
+              })
+            } else {
+              onNavigate('pos')
+            }
           }}
         />
       )}

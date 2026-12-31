@@ -1,5 +1,6 @@
 import React from 'react'
 import { View } from 'react-native'
+import type { PosProductTarget } from '../context/AppContext'
 import { CameraScannerModal } from '../components/CameraScannerModal'
 import { VariantPickerModal } from '../components/VariantPickerModal'
 import { OrderReceiptModal } from '../components/OrderReceiptModal'
@@ -21,6 +22,7 @@ export interface PosScreenProps {
   cartHook?: ReturnType<typeof import('../hooks/useCart').useCart>
   offlineQueueHook?: ReturnType<typeof import('../hooks/useOfflineQueue').useOfflineQueue>
   onCheckoutStateChange?: (isActive: boolean) => void
+  posProductTarget?: PosProductTarget | null
 }
 
 export default function PosScreen({
@@ -30,6 +32,7 @@ export default function PosScreen({
   cartHook,
   offlineQueueHook,
   onCheckoutStateChange,
+  posProductTarget,
 }: PosScreenProps) {
   const {
     // Search & Category
@@ -171,6 +174,32 @@ export default function PosScreen({
     offlineQueueHook,
     onCheckoutStateChange,
   })
+
+  const lastPosTargetNonceRef = React.useRef<number>(0)
+  React.useEffect(() => {
+    if (!posProductTarget || posProductTarget.nonce === lastPosTargetNonceRef.current) {
+      return
+    }
+    lastPosTargetNonceRef.current = posProductTarget.nonce
+    const { product, variants, selectedVariantId, mode } = posProductTarget
+
+    if (mode === 'add' && selectedVariantId) {
+      const targetVar = variants.find((v) => v.id === selectedVariantId)
+      if (targetVar) {
+        addVariantToCart(
+          { ...targetVar, product: targetVar.product ?? product },
+          product.name,
+          product.image_url
+        )
+        return
+      }
+    }
+
+    // Open Variant/Color Picker preloaded with this product (0 extra DB queries)
+    setPickerProduct(product)
+    setPickerVariants(variants)
+    setPickerOpen(true)
+  }, [posProductTarget, addVariantToCart, setPickerProduct, setPickerVariants, setPickerOpen])
 
   const cartQuantityMap = React.useMemo(() => {
     const qtyByVariant: Record<string, number> = {}
