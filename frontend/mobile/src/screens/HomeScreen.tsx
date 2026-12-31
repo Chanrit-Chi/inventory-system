@@ -11,17 +11,52 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useIsFocused } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { tokens } from '../theme/tokens'
-import { getDashboardSummary, fetchProductAnalytics } from '../api/endpoints'
+import { getDashboardSummary, fetchProductAnalytics, fetchDailyPaymentSummary, getOrders, scanBarcode, fetchProductById } from '../api/endpoints'
 import { usePermissions } from '../hooks/usePermissions'
 import { useAuth } from '../context/AuthContext'
 import { ServerErrorState } from '../components/ServerErrorState'
-import type { Order, TabType, DashboardSummary } from '../types'
+import { PaymentBreakdownCard } from '../components/PaymentBreakdownCard'
+import { CameraScannerModal } from '../components/CameraScannerModal'
+import type {
+  Order,
+  TabType,
+  DashboardSummary,
+  DailyPaymentSummary,
+  ScanResult,
+  ScanSuggestionItem,
+  ScannedVariant,
+  ScannedProduct,
+} from '../types'
 import { styles } from './home/HomeScreen.styles'
 import { HeroFinancialCard } from './home/components/HeroFinancialCard'
 import { LowStockBanner } from './home/components/LowStockBanner'
 import { QuickOperationsGrid } from './home/components/QuickOperationsGrid'
 import { ManagementModulesGrid, ModuleItem } from './home/components/ManagementModulesGrid'
 import { DailyTargetModal } from './home/components/DailyTargetModal'
+import { RecentTransactionsFeed } from './home/components/RecentTransactionsFeed'
+import {
+  QuickStockCheckCard,
+  type RecentStockCheckItem,
+} from './home/components/QuickStockCheckCard'
+import {
+  QuickStockCheckModal,
+  type QuickStockCheckProductState,
+} from './home/components/QuickStockCheckModal'
+
+const RECENT_STOCK_CHECKS_KEY = '@kc_seller_recent_stock_checks'
+
+function getCambodiaTodayStr(): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Phnom_Penh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date())
+  } catch {
+    return new Date().toISOString().split('T')[0]
+  }
+}
 
 export interface HomeScreenProps {
   onNavigate: (tab: TabType) => void
@@ -38,6 +73,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenStockIn,
   onOpenStockAdjustment,
   onOpenReportsProducts,
+  onSelectOrder,
 }) => {
   const { can, canAccessTab } = usePermissions()
   const { currentUser } = useAuth()
@@ -46,6 +82,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [dashboardError, setDashboardError] = useState<string | null>(null)
   const [orderSoonCount, setOrderSoonCount] = useState<number>(0)
   const [refreshing, setRefreshing] = useState(false)
+
+  // Seller-only state (Admin/Super Admin/Manager Home remains unchanged)
+  const [sellerPaymentSummary, setSellerPaymentSummary] = useState<DailyPaymentSummary | null>(null)
+  const [sellerPayLoading, setSellerPayLoading] = useState(false)
+  const [sellerOrders, setSellerOrders] = useState<Order[]>([])
+  const [sellerOrdersLoading, setSellerOrdersLoading] = useState(false)
+  const [sellerOrderFilter, setSellerOrderFilter] = useState<'all' | 'completed' | 'pending'>('all')
+
+  // Seller Quick Stock Check state
+  const [stockCheckLoading, setStockCheckLoading] = useState(false)
+  const [stockCheckError, setStockCheckError] = useState<string | null>(null)
+  const [stockScannerOpen, setStockScannerOpen] = useState(false)
+  const [stockModalOpen, setStockModalOpen] = useState(false)
+  const [stockProductState, setStockProductState] = useState<QuickStockCheckProductState | null>(null)
+  const [stockSuggestions, setStockSuggestions] = useState<ScanSuggestionItem[]>([])
+  const [stockSuggestionsQuery, setStockSuggestionsQuery] = useState<string>('')
+  const [recentStockChecks, setRecentStockChecks] = useState<RecentStockCheckItem[]>([])
 
   const canViewFinancials = useMemo(() => {
     return (
@@ -130,9 +183,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     return ((summary?.net_revenue ?? 0) / dailyTarget) * 100
   }, [summary?.net_revenue, dailyTarget])
 
-  // Module items with permission gating
+  // Module items with permission gating (Orders shown for Sellers alongside Customers)
   const allModules: ModuleItem[] = useMemo(
     () => [
+      { tab: 'transactions', title: 'Orders', sub: 'History & edits', icon: 'receipt-outline', color: '#0369A1', bg: '#E0F2FE' },
       { tab: 'quotations', title: 'Quotations', sub: 'Price estimates', icon: 'document-text-outline', color: '#0369A1', bg: '#E0F2FE' },
       { tab: 'invoices', title: 'Invoices', sub: 'Payments & due', icon: 'receipt-outline', color: '#15803D', bg: '#E6F4EA' },
       { tab: 'customers', title: 'Customers', sub: 'CRM & loyalty', icon: 'people-outline', color: '#0369A1', bg: '#E0F2FE' },
@@ -145,7 +199,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const hasInventoryControls = Boolean(can('inventory:restock') || can('inventory:adjust'))
 
-  // Exclude modules that are already prominently shown in Quick Operations to prevent redundancy
+  // Exclude modules already shown in Quick Operations; keep Orders shortcut Seller-only so Admin Home stays untouched
   const quickOpTabs = useMemo<TabType[]>(() => {
     if (hasInventoryControls) {
       return ['pos']
@@ -154,8 +208,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   }, [hasInventoryControls])
 
   const visibleModules = useMemo(() => {
-    return allModules.filter((m) => canAccessTab(m.tab) && !quickOpTabs.includes(m.tab))
-  }, [allModules, canAccessTab, quickOpTabs])
+    return allModules.filter((m) => {
+      if (m.tab === 'transactions' && !isSeller) return false
+      return canAccessTab(m.tab) && !quickOpTabs.includes(m.tab)
+    })
+  }, [allModules, canAccessTab, quickOpTabs, isSeller])
 
   // Fetch dashboard summary KPIs from backend
   const fetchDashboardData = useCallback(async () => {
@@ -185,6 +242,213 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     }
   }, [canSeeProductAnalytics])
 
+  const fetchSellerHomeData = useCallback(async () => {
+    if (!isSeller) return
+    setSellerPayLoading(true)
+    setSellerOrdersLoading(true)
+    const today = getCambodiaTodayStr()
+    try {
+      const [payRes, ordersRes] = await Promise.all([
+        fetchDailyPaymentSummary({ date: today }).catch(() => null),
+        getOrders({ per_page: 5, page: 1 }).catch(() => null),
+      ])
+      if (payRes?.data) {
+        setSellerPaymentSummary(payRes.data)
+      }
+      if (Array.isArray(ordersRes?.data)) {
+        setSellerOrders(ordersRes.data)
+      }
+    } finally {
+      setSellerPayLoading(false)
+      setSellerOrdersLoading(false)
+    }
+  }, [isSeller])
+
+  // Load recent stock checks from device AsyncStorage (0 DB queries)
+  useEffect(() => {
+    if (!isSeller) return
+    AsyncStorage.getItem(RECENT_STOCK_CHECKS_KEY)
+      .then((raw) => {
+        if (!raw) return
+        const parsed = JSON.parse(raw)
+        if (Array.isArray(parsed)) setRecentStockChecks(parsed.slice(0, 5))
+      })
+      .catch(() => null)
+  }, [isSeller])
+
+  const pushRecentStockCheck = useCallback((product: ScannedProduct, variants: ScannedVariant[]) => {
+    const totalStock = variants.reduce((sum, v) => sum + Math.max(0, v.quantity_on_hand), 0)
+    const entry: RecentStockCheckItem = {
+      id: product.id,
+      name: product.name,
+      code: (product.barcode || product.sku || product.name || '').trim(),
+      totalStock,
+    }
+    setRecentStockChecks((prev) => {
+      const next = [entry, ...prev.filter((x) => x.id !== entry.id)].slice(0, 5)
+      AsyncStorage.setItem(RECENT_STOCK_CHECKS_KEY, JSON.stringify(next)).catch(() => null)
+      return next
+    })
+  }, [])
+
+  const resolveProductVariants = useCallback(
+    async (
+      product: ScannedProduct,
+      initialVariants?: ScannedVariant[],
+      highlightedVariantId?: string | null
+    ) => {
+      // If scan returned only 1 variant (no sibling sizes), load full product once so S->5XL always shows
+      let variants = initialVariants || []
+      let resolvedProduct = product
+      if (variants.length <= 1 && product.id) {
+        try {
+          const full = await fetchProductById(product.id)
+          if (full?.variants && full.variants.length > 0) {
+            variants = full.variants.map((fv) => ({
+              id: fv.id,
+              product_id: fv.product_id,
+              name: fv.name,
+              sku: fv.sku,
+              barcode: fv.barcode,
+              quantity_on_hand: fv.quantity_on_hand,
+              selling_price_override: fv.selling_price_override ?? null,
+              selling_price: fv.selling_price ?? null,
+              is_active: fv.is_active,
+              attribute_values: fv.attribute_values,
+            }))
+            resolvedProduct = {
+              ...product,
+              image_url: full.image_url ?? product.image_url,
+              selling_price: String(full.selling_price ?? product.selling_price ?? '0'),
+              custom_options: (full.custom_options as ScannedProduct['custom_options']) ?? product.custom_options,
+              reorder_level: full.default_reorder_level ?? product.reorder_level,
+            }
+          }
+        } catch {
+          // Keep whatever variant(s) scan already returned
+        }
+      }
+      setStockSuggestions([])
+      setStockSuggestionsQuery('')
+      setStockProductState({
+        product: resolvedProduct,
+        variants,
+        highlightedVariantId: highlightedVariantId ?? null,
+      })
+      pushRecentStockCheck(resolvedProduct, variants)
+    },
+    [pushRecentStockCheck]
+  )
+
+  const runQuickStockLookup = useCallback(
+    async (code: string, fromScanner = false): Promise<ScanResult | null> => {
+      const clean = code.trim()
+      if (!clean) return null
+      setStockCheckLoading(true)
+      setStockCheckError(null)
+      if (!fromScanner) {
+        setStockProductState(null)
+        setStockSuggestions([])
+      }
+      try {
+        const res = await scanBarcode(clean)
+        setStockScannerOpen(false)
+        setStockModalOpen(true)
+        if (res.type === 'product') {
+          await resolveProductVariants(res.product, res.variants || [], res.variant?.id ?? null)
+        } else if (res.type === 'variant') {
+          await resolveProductVariants(
+            res.product,
+            res.variants && res.variants.length > 0 ? res.variants : [res.variant],
+            res.variant.id
+          )
+        } else if (res.type === 'suggestions') {
+          setStockProductState(null)
+          setStockSuggestions(res.suggestions || [])
+          setStockSuggestionsQuery(res.query || clean)
+        }
+        return res
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : `No product found matching "${clean}".`
+        setStockCheckError(msg)
+        if (fromScanner) {
+          setStockScannerOpen(false)
+        }
+        return null
+      } finally {
+        setStockCheckLoading(false)
+      }
+    },
+    [resolveProductVariants]
+  )
+
+  const handleSelectStockSuggestion = useCallback(
+    async (item: ScanSuggestionItem) => {
+      setStockCheckLoading(true)
+      setStockModalOpen(true)
+      try {
+        const initVars =
+          item.variants && item.variants.length > 0
+            ? item.variants
+            : item.variant
+              ? [item.variant]
+              : []
+        await resolveProductVariants(item.product, initVars, item.variant?.id ?? null)
+      } finally {
+        setStockCheckLoading(false)
+      }
+    },
+    [resolveProductVariants]
+  )
+
+  const handleSelectRecentStockCheck = useCallback(
+    async (item: RecentStockCheckItem) => {
+      setStockCheckLoading(true)
+      setStockCheckError(null)
+      setStockModalOpen(true)
+      setStockProductState(null)
+      setStockSuggestions([])
+      try {
+        const full = await fetchProductById(item.id)
+        const mappedVars: ScannedVariant[] = (full.variants || []).map((fv) => ({
+          id: fv.id,
+          product_id: fv.product_id,
+          name: fv.name,
+          sku: fv.sku,
+          barcode: fv.barcode,
+          quantity_on_hand: fv.quantity_on_hand,
+          selling_price_override: fv.selling_price_override ?? null,
+          selling_price: fv.selling_price ?? null,
+          is_active: fv.is_active,
+          attribute_values: fv.attribute_values,
+        }))
+        const prod: ScannedProduct = {
+          id: full.id,
+          name: full.name,
+          sku: full.sku,
+          barcode: full.barcode,
+          selling_price: String(full.selling_price ?? '0'),
+          image_url: full.image_url,
+          custom_options: full.custom_options as ScannedProduct['custom_options'],
+          reorder_level: full.default_reorder_level,
+        }
+        setStockProductState({ product: prod, variants: mappedVars })
+        pushRecentStockCheck(prod, mappedVars)
+      } catch {
+        setStockModalOpen(false)
+        setStockCheckError(`Could not load "${item.name}".`)
+      } finally {
+        setStockCheckLoading(false)
+      }
+    },
+    [pushRecentStockCheck]
+  )
+
+  const filteredSellerOrders = useMemo(() => {
+    if (sellerOrderFilter === 'all') return sellerOrders
+    return sellerOrders.filter((o) => (o.status || '').toLowerCase() === sellerOrderFilter)
+  }, [sellerOrders, sellerOrderFilter])
+
   useEffect(() => {
     if (isFocused) {
       if (canViewFinancials) {
@@ -193,8 +457,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       if (canSeeProductAnalytics) {
         fetchOrderSoonCount()
       }
+      if (isSeller) {
+        fetchSellerHomeData()
+      }
     }
-  }, [isFocused, canViewFinancials, canSeeProductAnalytics, fetchDashboardData, fetchOrderSoonCount])
+  }, [isFocused, canViewFinancials, canSeeProductAnalytics, isSeller, fetchDashboardData, fetchOrderSoonCount, fetchSellerHomeData])
 
   const handleLowStockPress = useCallback(() => {
     if (can('products:read')) {
@@ -220,9 +487,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     if (canSeeProductAnalytics) {
       tasks.push(fetchOrderSoonCount())
     }
+    if (isSeller) {
+      tasks.push(fetchSellerHomeData())
+    }
     await Promise.all(tasks)
     setRefreshing(false)
-  }, [canViewFinancials, canSeeProductAnalytics, fetchDashboardData, fetchOrderSoonCount])
+  }, [canViewFinancials, canSeeProductAnalytics, isSeller, fetchDashboardData, fetchOrderSoonCount, fetchSellerHomeData])
 
   return (
     <ScrollView
@@ -304,6 +574,50 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </TouchableOpacity>
       )}
 
+      {/* Seller-Only Whole-Store Today Payment Breakdown (Cash, ABA & Banks) */}
+      {Boolean(isSeller) && (
+        <View style={{ marginBottom: 14 }}>
+          <PaymentBreakdownCard
+            title="Today's Sales & Payment Totals"
+            subtitle="Whole Store"
+            metaLine={
+              sellerPaymentSummary
+                ? `${sellerPaymentSummary.total_orders} paid • $${(
+                    sellerPaymentSummary.total_orders > 0
+                      ? sellerPaymentSummary.total_amount / sellerPaymentSummary.total_orders
+                      : 0
+                  ).toFixed(2)} avg`
+                : undefined
+            }
+            methods={sellerPaymentSummary?.methods || []}
+            totalAmount={sellerPaymentSummary?.total_amount ?? 0}
+            loading={sellerPayLoading && !sellerPaymentSummary}
+            collapsible
+            defaultExpanded={false}
+          />
+        </View>
+      )}
+
+      {/* Seller-Only Fast Read-Only Stock Checker (Search / Scan / Recent 5) */}
+      {Boolean(isSeller) && (
+        <QuickStockCheckCard
+          loading={stockCheckLoading}
+          error={stockCheckError}
+          recentItems={recentStockChecks}
+          onSearch={(code) => {
+            void runQuickStockLookup(code, false)
+          }}
+          onOpenScanner={() => {
+            setStockCheckError(null)
+            setStockScannerOpen(true)
+          }}
+          onSelectRecent={(item) => {
+            void handleSelectRecentStockCheck(item)
+          }}
+          onClearError={() => setStockCheckError(null)}
+        />
+      )}
+
       {/* Quick Operations Grid */}
       <QuickOperationsGrid
         onNavigate={onNavigate}
@@ -318,6 +632,55 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         visibleModules={visibleModules}
         onNavigate={onNavigate}
       />
+
+      {/* Seller-Only Recent Orders Feed (5 latest orders) */}
+      {Boolean(isSeller) && (
+        <RecentTransactionsFeed
+          orders={sellerOrders}
+          filteredOrders={filteredSellerOrders}
+          statusFilter={sellerOrderFilter}
+          setStatusFilter={setSellerOrderFilter}
+          loading={sellerOrdersLoading}
+          refreshing={refreshing}
+          onNavigate={onNavigate}
+          onSelectOrder={onSelectOrder}
+        />
+      )}
+
+      {/* Seller Quick Stock Check Camera Scanner */}
+      {Boolean(isSeller) && (
+        <CameraScannerModal
+          visible={stockScannerOpen}
+          onClose={() => setStockScannerOpen(false)}
+          onScanCode={(code) => runQuickStockLookup(code, true)}
+          isLoading={stockCheckLoading}
+          title="Quick Stock Check"
+          subtitle="Scan barcode or SKU to view S → 5XL sizes"
+        />
+      )}
+
+      {/* Seller Quick Stock Check Result Modal */}
+      {Boolean(isSeller) && (
+        <QuickStockCheckModal
+          visible={stockModalOpen}
+          loading={stockCheckLoading}
+          productState={stockProductState}
+          suggestions={stockSuggestions}
+          suggestionsQuery={stockSuggestionsQuery}
+          onClose={() => setStockModalOpen(false)}
+          onSelectSuggestion={(item) => {
+            void handleSelectStockSuggestion(item)
+          }}
+          onScanNext={() => {
+            setStockModalOpen(false)
+            setTimeout(() => setStockScannerOpen(true), 180)
+          }}
+          onGoToSale={() => {
+            setStockModalOpen(false)
+            onNavigate('pos')
+          }}
+        />
+      )}
 
       {/* Daily Target Customizer Modal */}
       <DailyTargetModal
