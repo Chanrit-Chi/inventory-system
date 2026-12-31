@@ -390,7 +390,10 @@ export const ProductPickerModal: React.FC<ProductPickerModalProps> = ({
     const variants = prod.variants || []
     if (variants.length === 0) return
 
-    const selectableVariants = priceType === 'selling' ? variants.filter(v => (v.quantity_on_hand ?? 0) > 0) : variants
+    const selectableVariants =
+      priceType === 'selling' && !allowExceedStock
+        ? variants.filter((v) => (v.quantity_on_hand ?? 0) > 0)
+        : variants
     if (selectableVariants.length === 0) return
 
     setSelectedMap((prev) => {
@@ -635,8 +638,8 @@ export const ProductPickerModal: React.FC<ProductPickerModalProps> = ({
               const selectedQty = isSelected ? selectedMap.get(key)!.quantity : 0
               const variantPrice = getPrice(prod, v)
               const stock = v.quantity_on_hand ?? 0
-              const isVarOos = priceType === 'selling' && stock <= 0
-              const isAtMax = priceType === 'selling' && selectedQty >= stock
+              const isVarOos = priceType === 'selling' && !allowExceedStock && stock <= 0
+              const isAtMax = priceType === 'selling' && !allowExceedStock && selectedQty >= stock
               const attrString = v.attribute_values?.map((av) => av.value_name || av.attribute?.name).filter(Boolean).join(' / ') || ''
               const varDisplayName = v.name || attrString || v.sku
 
