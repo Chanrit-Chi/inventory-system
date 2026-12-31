@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onActivated, onDeactivated, computed, nextTick } from 'vue'
 import { useOrderStore, type OrderItem } from '@/stores/orderStore'
-import { useAuthStore } from '@/stores/authStore'
 import { getOrderStatus } from '@/utils/orderStatus'
 import { usePrintStore } from '@/stores/printStore'
 import { useToast } from '@/composables/useToast'
@@ -58,7 +57,6 @@ import {
 
 defineOptions({ name: 'OrdersView' })
 const orderStore = useOrderStore()
-const authStore = useAuthStore()
 const printStore = usePrintStore()
 const toast = useToast()
 const { can } = usePermissions()
@@ -101,29 +99,10 @@ function getPaymentBadgeClass(method: string): string {
   return 'bg-muted/60 text-muted-foreground border-border/60'
 }
 
-const isPrivilegedPaymentEditor = computed(() =>
-  ['SUPER_ADMIN', 'ADMIN', 'MANAGER'].includes(String(authStore.user?.role || '').toUpperCase())
-)
-
-function isSameDayCambodia(isoDate?: string | null): boolean {
-  if (!isoDate) return false
-  try {
-    const fmt = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Phnom_Penh',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    })
-    return fmt.format(new Date(isoDate)) === fmt.format(new Date())
-  } catch {
-    return false
-  }
-}
-
 const canChangePaymentMethod = computed(() => {
   const o = orderStore.selectedOrder
   if (!o || o.status === 'CANCELLED' || !o.payments || o.payments.length === 0) return false
-  return isPrivilegedPaymentEditor.value || isSameDayCambodia(o.created_at)
+  return true
 })
 
 function openSwapModal(item: OrderItem) {

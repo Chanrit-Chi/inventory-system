@@ -132,7 +132,7 @@ class OrderSwapAndPaymentTest extends TestCase
         ]);
     }
 
-    public function test_seller_can_swap_payment_method_same_day_and_blocked_past_day(): void
+    public function test_seller_can_swap_payment_method_anytime_including_past_day(): void
     {
         $mockTelegram = Mockery::mock(TelegramNotificationService::class);
         $mockTelegram->shouldReceive('notifyPaymentMethodChanged')
@@ -141,7 +141,11 @@ class OrderSwapAndPaymentTest extends TestCase
             ->andReturn(['sent' => 1, 'failed' => 0]);
         $mockTelegram->shouldReceive('notifyPaymentMethodChanged')
             ->once()
-            ->withArgs(fn ($order, $old, $new, $actor) => $old === 'ABA QR' && $new === 'ACLEDA' && $actor === 'Mina Manager')
+            ->withArgs(fn ($order, $old, $new, $actor) => $old === 'ABA QR' && $new === 'Wing' && $actor === 'Dara Seller')
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+        $mockTelegram->shouldReceive('notifyPaymentMethodChanged')
+            ->once()
+            ->withArgs(fn ($order, $old, $new, $actor) => $old === 'Wing' && $new === 'ACLEDA' && $actor === 'Mina Manager')
             ->andReturn(['sent' => 1, 'failed' => 0]);
         $this->app->instance(TelegramNotificationService::class, $mockTelegram);
 
@@ -178,16 +182,16 @@ class OrderSwapAndPaymentTest extends TestCase
         $this->assertNotEmpty($listedOrder['payments'] ?? []);
         $this->assertSame('ABA QR', $listedOrder['payments'][0]['payment_method']);
 
-        // Move order to 2 days ago — seller must be blocked (403)
+        // Move order to 2 days ago — seller can now update payment method anytime
         Order::where('id', $order->id)->update(['created_at' => now()->subDays(2)]);
-        $resBlocked = $this->actingAs($this->seller, 'sanctum')
+        $resPastDay = $this->actingAs($this->seller, 'sanctum')
             ->patchJson("/api/v1/orders/{$order->id}", [
                 'payment_method' => 'Wing',
             ]);
-        $resBlocked->assertStatus(403);
-        $this->assertSame('ABA QR', $payment->fresh()->payment_method);
+        $resPastDay->assertStatus(200);
+        $this->assertSame('Wing', $payment->fresh()->payment_method);
 
-        // Manager can still fix past-day order
+        // Manager can still update past-day order
         $resManager = $this->actingAs($this->manager, 'sanctum')
             ->patchJson("/api/v1/orders/{$order->id}", [
                 'payment_method' => 'ACLEDA',

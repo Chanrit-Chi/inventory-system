@@ -313,26 +313,8 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
       : parseFloat(String(activeOrder.total_amount || '0')) || 0
 
   const paymentMethod = activeOrder.payments?.[0]?.payment_method || 'Cash'
-  const roleUpper = String(currentUser?.role || '').trim().toUpperCase()
-  const isPrivilegedPaymentEditor = ['SUPER_ADMIN', 'ADMIN', 'MANAGER'].includes(roleUpper)
-  const isOrderSameDayCambodia = (() => {
-    if (!activeOrder.created_at) return false
-    try {
-      const fmt = new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Asia/Phnom_Penh',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-      })
-      return fmt.format(new Date(activeOrder.created_at)) === fmt.format(new Date())
-    } catch {
-      return false
-    }
-  })()
   const canChangePaymentMethod =
-    !isCancelled &&
-    (activeOrder.payments?.length ?? 0) > 0 &&
-    (isPrivilegedPaymentEditor || isOrderSameDayCambodia)
+    !isCancelled && (activeOrder.payments?.length ?? 0) > 0
 
   // Resolve customer loyalty tier styling
   const customerObj = activeOrder.customer || matchedCustomer
@@ -1163,69 +1145,49 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({
                   </View>
                 )}
 
-                {/* Payment Method (Same-day for Sellers, Anytime for Admin/Manager) */}
+                {/* Payment Method (editable anytime for non-cancelled orders) */}
                 {Boolean(!isCancelled && (activeOrder.payments?.length ?? 0) > 0) && (
                   <View style={styles.inputGroup}>
                     <Text style={styles.inputLabel}>Payment Method</Text>
-                    {canChangePaymentMethod ? (
-                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                        {PAYMENT_METHODS.map((pm) => {
-                          const isSelected = editPaymentMethod.toLowerCase() === pm.id.toLowerCase()
-                          return (
-                            <TouchableOpacity
-                              key={pm.id}
-                              testID={`btn-edit-pm-${pm.id}`}
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                      {PAYMENT_METHODS.map((pm) => {
+                        const isSelected = editPaymentMethod.toLowerCase() === pm.id.toLowerCase()
+                        return (
+                          <TouchableOpacity
+                            key={pm.id}
+                            testID={`btn-edit-pm-${pm.id}`}
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 5,
+                              paddingHorizontal: 10,
+                              paddingVertical: 6,
+                              borderRadius: tokens.borderRadius.pill,
+                              borderWidth: 1,
+                              borderColor: isSelected ? tokens.colors.primaryContainer : tokens.colors.borderSubtle,
+                              backgroundColor: isSelected ? tokens.colors.primaryContainer : tokens.colors.surfaceAlt,
+                            }}
+                            onPress={() => setEditPaymentMethod(pm.id)}
+                            activeOpacity={0.8}
+                          >
+                            <Ionicons
+                              name={pm.icon}
+                              size={13}
+                              color={isSelected ? '#FFFFFF' : pm.color}
+                            />
+                            <Text
                               style={{
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                gap: 5,
-                                paddingHorizontal: 10,
-                                paddingVertical: 6,
-                                borderRadius: tokens.borderRadius.pill,
-                                borderWidth: 1,
-                                borderColor: isSelected ? tokens.colors.primaryContainer : tokens.colors.borderSubtle,
-                                backgroundColor: isSelected ? tokens.colors.primaryContainer : tokens.colors.surfaceAlt,
+                                fontSize: 11.5,
+                                fontWeight: '700',
+                                color: isSelected ? '#FFFFFF' : tokens.colors.onBackground,
                               }}
-                              onPress={() => setEditPaymentMethod(pm.id)}
-                              activeOpacity={0.8}
                             >
-                              <Ionicons
-                                name={pm.icon}
-                                size={13}
-                                color={isSelected ? '#FFFFFF' : pm.color}
-                              />
-                              <Text
-                                style={{
-                                  fontSize: 11.5,
-                                  fontWeight: '700',
-                                  color: isSelected ? '#FFFFFF' : tokens.colors.onBackground,
-                                }}
-                              >
-                                {pm.id}
-                              </Text>
-                            </TouchableOpacity>
-                          )
-                        })}
-                      </View>
-                    ) : (
-                      <View
-                        style={[
-                          styles.textInput,
-                          {
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            gap: 8,
-                            paddingHorizontal: 12,
-                            backgroundColor: tokens.colors.surfaceAlt,
-                          },
-                        ]}
-                      >
-                        <Ionicons name="lock-closed-outline" size={14} color={tokens.colors.secondary} />
-                        <Text style={{ fontSize: 12, color: tokens.colors.secondary, flex: 1 }}>
-                          {paymentMethod} — past-day orders can only be updated by Admin or Manager.
-                        </Text>
-                      </View>
-                    )}
+                              {pm.id}
+                            </Text>
+                          </TouchableOpacity>
+                        )
+                      })}
+                    </View>
                   </View>
                 )}
 

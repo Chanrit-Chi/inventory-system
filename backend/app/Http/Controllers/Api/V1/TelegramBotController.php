@@ -1006,9 +1006,7 @@ class TelegramBotController extends Controller
 
         $user = $auth['user'];
         $roleUpper = strtoupper(trim((string) $user->role));
-        $isPrivileged = in_array($roleUpper, ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], true);
         $canCancel = $roleUpper === 'SUPER_ADMIN' || $user->hasPermission('orders:cancel') || $user->hasPermission('orders:*') || $user->hasPermission('sales:*') || $user->hasPermission('*');
-        $todayKh = Carbon::now('Asia/Phnom_Penh')->toDateString();
         $page = (int) $request->input('page', 1);
         $perPage = (int) $request->input('per_page', 20);
 
@@ -1060,10 +1058,9 @@ class TelegramBotController extends Controller
                     'total'        => $paginator->total(),
                     'last_page'    => $paginator->lastPage(),
                 ],
-                'orders' => $orders->map(function (Order $o) use ($isPrivileged, $canCancel, $todayKh) {
+                'orders' => $orders->map(function (Order $o) use ($canCancel) {
                     $status = strtoupper((string) ($o->status instanceof \App\Enums\OrderStatus ? $o->status->value : $o->status));
-                    $orderDay = $o->created_at?->copy()->setTimezone('Asia/Phnom_Penh')->toDateString();
-                    $canChangePayment = $status !== 'CANCELLED' && $o->payments->isNotEmpty() && ($isPrivileged || $orderDay === $todayKh);
+                    $canChangePayment = $status !== 'CANCELLED' && $o->payments->isNotEmpty();
                     $disc = (float) ($o->discount ?? 0) > 0 ? (float) $o->discount : (float) ($o->discount_amount ?? 0);
 
                     return [

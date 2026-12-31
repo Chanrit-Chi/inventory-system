@@ -662,20 +662,6 @@ class OrderController extends BaseApiController
                         }
 
                         $actor = $request->user();
-                        $actorRole = strtoupper(trim((string) ($actor?->role ?? '')));
-                        $isPrivileged = in_array($actorRole, ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], true);
-
-                        if (!$isPrivileged) {
-                            $orderDay = $order->created_at?->copy()->setTimezone('Asia/Phnom_Penh')->toDateString();
-                            $today = now()->setTimezone('Asia/Phnom_Penh')->toDateString();
-                            if ($orderDay !== $today) {
-                                return $this->errorResponse(
-                                    'Sellers can only change payment method on same-day orders. Ask an Admin or Manager for older orders.',
-                                    null,
-                                    403
-                                );
-                            }
-                        }
 
                         $firstPayment->update([
                             'payment_method' => $newMethod,
