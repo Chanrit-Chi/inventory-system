@@ -272,11 +272,10 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
           onExport={handleExport}
         />
       ) : (
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.title}>Reports & Analytics</Text>
-            <Text style={styles.subtitle}>Top selling, trends & restock planner</Text>
-          </View>
+        <View style={[styles.header, { paddingVertical: 6 }]}>
+          <Text style={[styles.subtitle, { marginTop: 0 }]}>
+            Top selling, trends &amp; restock planner
+          </Text>
         </View>
       )}
 
@@ -388,14 +387,12 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
             <ReportRevenueKPICards reportData={reportData} />
 
             {/* Cash, ABA & Bank Payment Breakdown */}
-            <View style={{ paddingHorizontal: tokens.spacing.md }}>
-              <PaymentBreakdownCard
-                title="Cash, ABA & Bank Totals"
-                subtitle={`Whole Store • ${filterDisplayLabel}`}
-                methods={reportData.payment_breakdown || reportData.paymentBreakdown || []}
-                loading={loading}
-              />
-            </View>
+            <PaymentBreakdownCard
+              title="Cash, ABA & Bank Totals"
+              subtitle={`Whole Store • ${filterDisplayLabel}`}
+              methods={reportData.payment_breakdown || reportData.paymentBreakdown || []}
+              loading={loading}
+            />
 
             {/* Sales Trends Chart */}
             <ReportSalesTrendsChart

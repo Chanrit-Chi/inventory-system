@@ -33,11 +33,10 @@ export const ReportDateFilterBar: React.FC<ReportDateFilterBarProps> = ({
 }) => {
   return (
     <>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>Reports & Analytics</Text>
-          <Text style={styles.subtitle}>Financial performance & sales data</Text>
-        </View>
+      <View style={[styles.header, { paddingVertical: 6 }]}>
+        <Text style={[styles.subtitle, { marginTop: 0, flex: 1 }]}>
+          Financial performance &amp; sales data
+        </Text>
         {Boolean(canExport) && (
           <TouchableOpacity
             style={styles.exportTopBtn}

@@ -331,14 +331,6 @@ export const SuppliersScreen: React.FC<SuppliersScreenProps> = ({
     <View style={styles.container}>
       {/* Sticky Top Toolbar with same background as main */}
       <View style={styles.stickyToolbar}>
-        <TouchableOpacity
-          style={styles.backBtn}
-          onPress={() => onNavigate('hub')}
-          accessibilityLabel="Back to Hub"
-        >
-          <Ionicons name="arrow-back" size={20} color={tokens.colors.onSurface} />
-        </TouchableOpacity>
-
         <SearchBar
           value={search}
           onChangeText={setSearch}
